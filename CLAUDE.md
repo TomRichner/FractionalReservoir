@@ -291,6 +291,27 @@ How to use the worker agents:
   worker is running. **They are listed only in a session started with this
   repo as the working directory, after the files existed**; if they are
   missing from the agent list, restart the session here.
+- **Three things found on 2026-11-30** (in FractionalReservoirRust, on the
+  Mac mini; MatlabAgenticOrg's README has the measurements):
+  - **Listed is not enough.** A worker gets its MATLAB only when this
+    folder itself is trusted in `~/.claude.json` (run `claude` once in a
+    terminal here and accept the trust dialog; the user does that, not an
+    agent). Without it the worker starts with no `mcp__matlab_*` tool and
+    nothing says why.
+  - **Workers started together can run each other's code**, silently,
+    when their calls arrive at the same moment (a fault in the MATLAB MCP
+    server's helper, not fixed in v0.16.2). The worker prompt's first
+    MATLAB call, `mcp_private_session()`, prevents it: look for
+    `private ids set` in the report of every worker started in one
+    message with another. A session keeps the worker prompts it started
+    with, so after `setup_repo.py --force` start a new session, or put
+    that call in each brief. Workers were started together on the
+    workstation before this was known; run
+    `uv run <MatlabAgenticOrg clone>/tests/crosstalk.py` there to see
+    whether it happens on that machine.
+  - **A pool is held only while it is needed** (Tom): a worker releases
+    its pool when the parallel part of its job is over, not only before it
+    finishes.
 - A brief follows Plan A, section 7.4: `pool: N` on the first line, the
   goal and its issue number, what to read, the files it may edit, the
   acceptance commands, the commit rules, what to report.
