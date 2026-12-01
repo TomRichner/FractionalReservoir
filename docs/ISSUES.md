@@ -2735,9 +2735,13 @@ number of its 4 GB runs. Still open: a worker count per stage from a memory esti
   preset" goes).
 - **To be settled with Tom before it is built** (these are the lead's
   questions, not decisions):
-  - The length of the finite window. The caption says "finite-window" and
-    names no length. Lengths the code already uses: 0.2 s (`lya_summary`'s
-    `p95_finite_0p2s`) and the 5 s between input switches.
+  - ~~The length of the finite window.~~ **Settled: 5 s.** Tom,
+    2026-11-30: "you need like 5 seconds to accumulate a good lyapunov
+    spectrum." (It is also the time between input switches.) Still open
+    within that: whether the 5 s windows slide along the run, as
+    `lya_summary`'s finite-time windows do (many overlapping values), or
+    are the eight disjoint windows of the 40 s run (eight values per
+    condition, a thin histogram).
   - Whether the local rate is the leading direction's alone (as now) or
     the positive-sum expansion of Figure 3 B.
   - What becomes of `fig_local_vs_finite_lle`: its header argues that the
