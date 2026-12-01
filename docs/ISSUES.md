@@ -2702,3 +2702,49 @@ number of its 4 GB runs. Still open: a worker count per stage from a memory esti
   `ow_cost_fd057`), bounded by the longest reference run with multiple
   timescales (245 min in `fastmedium`); and that the figures draw from data in
   which the two full networks have different windows.
+
+### FD-058 S5 panel B on the switching-input run, as its caption says
+
+- **Status:** open. Raised 2026-11-30 from the Rust port
+  (`FractionalReservoirRust`, `docs/ISSUES.md` FR-019); nothing is changed
+  in this repo yet.
+- **Serves:** Supplementary Figure S5 (`fig_supp5_grouped`, the joint
+  sample), panel B, and the sentence of the Results that cites it
+  (`{supFig:joint_sample}B`, in the paragraph on the switching-input run of
+  Figure 3).
+- **Found.** The caption of S5 in `Manuscript6.md` says panel B compares
+  "instantaneous local growth rates (pale histograms) against finite-window
+  accumulated growth rates (dark histograms) along the switching-input
+  run". The figure does not show that run. `fig_supp5_grouped` draws
+  `fig_local_vs_finite_lle` (line 54), which reads the 1-D sensitivity
+  sweeps at the level nearest the preset: 49 networks per condition at
+  `fastmedium`, 10 s each, no input; pale is the leading local rate pooled
+  over time and networks, dark is one `lambda_1` per network. The function's
+  header and the figure's own table say so ("the networks near the
+  preset").
+- **Decided.** Tom, 2026-11-30, first "Keep the figure", then: "actually,
+  i've change my mind. we should go with the caption actually. I need to
+  fix that in the matlab code too then." So the caption stands and the
+  panel changes: panel B is to show the switching-input run of the stage
+  `local_lyapunov` (the run of Figure 3).
+- **To do.** In `fig_supp5_grouped`, draw panel B from the `local_lyapunov`
+  stage file instead of from the sweeps: per condition, the pale histogram
+  of the leading direction's local rate over the run, and the dark
+  histogram of its finite-window accumulated rate over the same run; update
+  the figure's table and its provenance text ("the networks near the
+  preset" goes).
+- **To be settled with Tom before it is built** (these are the lead's
+  questions, not decisions):
+  - The length of the finite window. The caption says "finite-window" and
+    names no length. Lengths the code already uses: 0.2 s (`lya_summary`'s
+    `p95_finite_0p2s`) and the 5 s between input switches.
+  - Whether the local rate is the leading direction's alone (as now) or
+    the positive-sum expansion of Figure 3 B.
+  - What becomes of `fig_local_vs_finite_lle`: its header argues that the
+    claim needs many networks, not one trace. It can stay as a stand-alone
+    figure with its table, or go.
+- **Done when:** S5 panel B is drawn from the switching-input run on a
+  `fastmedium` run, its table gives the numbers drawn, and the caption and
+  the panel agree. The Rust port then follows (its `sweeps/near_preset.h5`
+  reproduces the present panel's 18 table numbers to every printed digit;
+  FR-019 there).
