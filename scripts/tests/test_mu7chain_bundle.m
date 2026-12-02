@@ -305,6 +305,46 @@ assert(~any(ismember(spectral, paper_stage_plan(rg).stages)) && ~any(ismember(sp
 assert(throws_id(@() with_spectral_supplement(cfg3), 'with_spectral_supplement:AlreadyAdded'));
 assert(throws_id(@() with_switch_spectra(cfg3), 'with_switch_spectra:AlreadyAdded'));
 
+%% FD-059: the directional input switches are the default (Tom, 2026-12-01)
+% In every mode the local_lyapunov stage runs, its input is the directional
+% list, the worst case read from the same run's transient_gain stage (an
+% empty source, resolved by run_all_paper_analyses), and transient_gain runs
+% before local_lyapunov (paper_stage_names' order; switch_boundary is
+% opt-in, so after both).
+want_dirs = {'random', 'random', 'push_pull', 'random', 'shared', 'random', 'worst_case', 'random'};
+[st_names, ~, opt_names] = paper_stage_names();
+assert(find(strcmp(st_names, 'transient_gain')) < find(strcmp(st_names, 'local_lyapunov')) && ...
+    ismember('switch_boundary', opt_names), 'transient_gain must run before local_lyapunov, switch_boundary after');
+for mode = run_mode_names()
+    k = mu7chain_config(mode{1});
+    pl = paper_stage_plan(k);
+    if ~ismember('local_lyapunov', pl.stages); continue; end
+    assert(isequal(k.local_lyapunov_input_directions, want_dirs) && isempty(k.local_lyapunov_input_worst_case), ...
+        '%s: the directional input', mode{1});
+    assert(ismember('transient_gain', pl.stages), '%s: worst case without transient_gain', mode{1});
+    ac = mu7chain_AC_config(mode{1});
+    assert(isequal(ac.local_lyapunov_input_directions, want_dirs) && ismember('transient_gain', paper_stage_plan(ac).stages), ...
+        'mu7chain_AC_config(%s): the directional input', mode{1});
+end
+% The other bundles keep the random input (bit-identical to before).
+for other = {regression_fast_config(), mu7revisedMedium_config()}
+    assert(~isfield(other{1}, 'local_lyapunov_input_directions') && ~isfield(other{1}, 'local_lyapunov_input_worst_case'), ...
+        'a bundle other than mu7chain sets the directional input');
+end
+% A bundle that selects local_lyapunov with a worst-case step and no source
+% but not transient_gain is refused in the pre-flight, before the run
+% directory exists.
+bad = mu7chain_config('essential');
+bad.stages = setdiff(bad.stages, {'transient_gain'}, 'stable');
+bad.run_dir = fullfile(tempdir, sprintf('mu7chain_worstcase_preflight_%s', char(java.util.UUID.randomUUID)));
+assert(throws_id(@() run_all_paper_analyses(bad), 'run_all_paper_analyses:WorstCaseNeedsTransientGain'), ...
+    'worst case without transient_gain must fail in the pre-flight');
+assert(~isfolder(bad.run_dir), 'a refused bundle must not create its run directory');
+% switch_boundary alone (local_lyapunov not selected) is refused the same way.
+bad.stages = setdiff(bad.stages, {'local_lyapunov'}, 'stable');
+assert(throws_id(@() run_all_paper_analyses(bad), 'run_all_paper_analyses:WorstCaseNeedsTransientGain'));
+assert(~isfolder(bad.run_dir));
+
 %% Every preset the config names exists and validates
 stage_presets = {cfg.preset_name, cfg.mc_preset, cfg.local_lyapunov_preset, ...
                  cfg.single_neuron_preset, cfg.lyapunov_spectrum_n80_preset};
@@ -447,7 +487,7 @@ for c = {{cfg3, 'c3', 3}, {cfg4, 'c4', 4}}
     assert(n_ax == 6 * n_col, '%s set: %d axes, want %d columns', k.figure_set, n_ax, n_col);
 end
 
-disp('PASS: test_mu7chain_bundle -- two figure sets, conditions per mode, presets, conditions, name maps, chain and single-neuron runs, the spectral and Figure 3 defaults (FD-046).');
+disp('PASS: test_mu7chain_bundle -- two figure sets, conditions per mode, presets, conditions, name maps, chain and single-neuron runs, the spectral and Figure 3 defaults (FD-046), the directional input and its pre-flight (FD-059).');
 
 function names = spectral_entry_names()
 % The entries with_spectral_supplement appends, in order.

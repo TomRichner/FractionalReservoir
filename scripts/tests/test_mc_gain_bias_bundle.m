@@ -72,9 +72,11 @@ all10 = {'sweeps', 'memory_capacity', 'mc_example', 'eig_heatmap', 'numerics', .
     'lyapunov_spectrum', 'transient_gain', 'local_lyapunov', 'dc_lle', 'paper_illustrations'};
 sw3 = {'sensitivity', 'tau', 'param_space'};
 full = plan_literal(all10, cell(1, 0), sw3, cell(1, 0), false, all10);
-ess_stages = {'sweeps', 'eig_heatmap', 'local_lyapunov', 'paper_illustrations'};
+% transient_gain at 'essential' since Plan 4 (FD-059): the source of the
+% local_lyapunov stage's worst-case input step.
+ess_stages = {'sweeps', 'eig_heatmap', 'transient_gain', 'local_lyapunov', 'paper_illustrations'};
 ess  = plan_literal(ess_stages, ...
-    {'memory_capacity', 'mc_example', 'numerics', 'lyapunov_spectrum', 'transient_gain', 'dc_lle'}, ...
+    {'memory_capacity', 'mc_example', 'numerics', 'lyapunov_spectrum', 'dc_lle'}, ...
     {'sensitivity', 'param_space'}, {'tau'}, true, all10);
 % mu7chain_config adds, in every mode, the opt-in lyapunov_spectrum_n80
 % (FD-032) and the four spectral stages (FD-046) after the literal's

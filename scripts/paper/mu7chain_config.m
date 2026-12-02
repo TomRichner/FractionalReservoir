@@ -23,11 +23,12 @@ function cfg = mu7chain_config(run_mode, figure_set)
 % bundle that does not run every stage or draw every figure:
 %   runs     sweeps (the seven 1-D sensitivity sweeps and the joint
 %            parameter-space sample), eig_heatmap (the reference example
-%            only), local_lyapunov, paper_illustrations, and the opt-in
-%            lyapunov_spectrum_n80 that every mode runs (FD-032)
+%            only), transient_gain (since Plan 4, FD-059: the source of the
+%            worst-case input step), local_lyapunov, paper_illustrations,
+%            and the opt-in stages every mode runs (FD-032 and later)
 %   skips    the tau sweep, memory_capacity, mc_example, numerics,
-%            lyapunov_spectrum, transient_gain, dc_lle (the data of main
-%            figures 5 and 6 and of the supplementary checks)
+%            lyapunov_spectrum, dc_lle (the data of the memory figures and
+%            of the supplementary checks)
 %   sizes    1-D sweeps 4 levels x 2 reps (fast: 5 x 5); joint sample 32
 %            points (fast: 128); every window, integrator and stage size
 %            otherwise is fast's (analysis_run_config, run_mode_names)
@@ -238,7 +239,10 @@ cfg.stages = [paper_stage_names(), NEW_STAGES];
 cfg.sweeps = {};
 cfg.eig_heatmap_examples = [];
 if is_essential
-    cfg.stages = [{'sweeps', 'eig_heatmap', 'local_lyapunov', 'paper_illustrations'}, NEW_STAGES];
+    % transient_gain since Plan 4 (FD-059, 2026-12-01): the worst-case step
+    % of the local_lyapunov stage's directional input is read from it (see
+    % cfg.local_lyapunov_input_directions below). It is minutes at this size.
+    cfg.stages = [{'sweeps', 'eig_heatmap', 'transient_gain', 'local_lyapunov', 'paper_illustrations'}, NEW_STAGES];
     cfg.sweeps = {'sensitivity', 'param_space'};
     % The reference network alone: fig_eig_heatmap (and figure 3 through it)
     % reads the reference; the two E:I-imbalanced examples feed only
@@ -338,6 +342,25 @@ cfg.local_lyapunov_step_duration_s = 5; % 8 steps over 40 s
 cfg.local_lyapunov_accumulation_start_s = 0;
 cfg.local_lyapunov_warmup_s = 10;
 cfg.local_lyapunov_simulation_start_s = -15; % alignment [-10,0]
+% The DIRECTIONAL input switches (Tom's choice, 2026-12-01, Plan 4, FD-059:
+% the merged Figure 5, fig_main_transients, shows them as P, S and W). Of
+% the 8 steps, the 2nd is the push-pull direction (E up, I down), the 4th
+% the shared direction (E and I up), the 6th the worst case (the optimal
+% input of the active propagator saved by this run's transient_gain stage),
+% each at the L2 norm of the random pattern it replaces; the others stay
+% random (run_local_lyapunov, switch_direction_input). The switch_boundary
+% stage reads the same fields. Until then the input was random at every step.
+cfg.local_lyapunov_input_directions = {'random', 'random', 'push_pull', 'random', 'shared', 'random', 'worst_case', 'random'};
+% EMPTY = THIS RUN'S transient_gain STAGE: <run_dir>/transient_gain/
+% transient_gain_data.mat. The config cannot name the run directory (it is
+% made at run time), so run_all_paper_analyses resolves the empty value
+% against it, as run_switch_boundary_stage does; it refuses, before any
+% compute, a bundle that selects local_lyapunov (or switch_boundary) with a
+% 'worst_case' step and an empty source but not transient_gain. transient_gain
+% runs before local_lyapunov (paper_stage_names' order) and switch_boundary
+% after both (an opt-in stage). An explicit path or an n x 1 vector here
+% overrides it.
+cfg.local_lyapunov_input_worst_case = [];
 cfg.illustration_lya_start_s = 0; % first finite estimate after the [0,0.05] s segment
 cfg.illustration_lya_warmup_s = 10; % alignment over [-10,0] s; simulation starts -15
 % 20 s shown, in every run mode (Tom, 2026-11-22, second round on Figure 2:
@@ -484,8 +507,10 @@ F = [F, grouped_figure_registry(cfg.preset_name, cfg.fig_root)];
 %   fig_supp5_grouped                 the joint sample and the 1-D sweeps
 % (main Figure 5, S6, S7 and, in the appendix, S8 are added by
 % with_spectral_supplement in
-% every mode; Figures 6 and 7, S2, S9 and fig_supp_leading_grouped need
-% stages this mode skips: the leading-direction figure reads the tau sweep.)
+% every mode; since this mode runs transient_gain (Plan 4, FD-059), so are
+% the merged transients figure and the old Figure 6, appendix; Figure 7,
+% S2, S9 and fig_supp_leading_grouped need stages this mode skips: the
+% leading-direction figure reads the tau sweep.)
 if is_essential
     keep = {'fig_sensitivity_analysis_allStd', 'fig_sensitivity_medians', ...
             'fig_param_space_allStd', 'fig_EI_weights_param_space', 'fig_lle_vs_rate', ...

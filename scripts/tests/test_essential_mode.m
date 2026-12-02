@@ -307,18 +307,19 @@ assert(strcmp(cfg.run_dir, 'data/mu7chain_essential'));
 assert(strcmp(cfg.fig_root, 'figs/mu7chain_essential_4cond'));
 assert(isequal(cfg.figure_sets, {'4cond'}), 'essential draws the four-condition set only');
 assert(isequal(cfg.conditions, {'no_adaptation', 'sfa1_std1', 'sfa3_stdc2', 'sfa3_std2'}));
-assert(isequal(cfg.stages, {'sweeps', 'eig_heatmap', 'local_lyapunov', 'paper_illustrations', ...
+assert(isequal(cfg.stages, {'sweeps', 'eig_heatmap', 'transient_gain', 'local_lyapunov', 'paper_illustrations', ...
     'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'switch_boundary', ...
     'outlier_spectra', 'frequency_response', 'eigenvalue_density', 'outlier_structures'}));
 % the last eight are opt-in and run in every mode (FD-032; Plan 2; Plan 4;
-% FD-046, with_spectral_supplement)
+% FD-046, with_spectral_supplement); transient_gain since Plan 4 (FD-059),
+% the source of the local_lyapunov stage's worst-case input step
 assert(isequal(cfg.sweeps, {'sensitivity', 'param_space'}));
 ex = cfg.eig_heatmap_examples;
 assert(isstruct(ex) && isscalar(ex) && strcmp(ex.label, 'reference') && ...
     isstruct(ex.overrides) && isempty(fieldnames(ex.overrides)), 'the reference example only');
 pl = paper_stage_plan(cfg);
 assert(isequal(pl.stages, cfg.stages) && isequal(pl.sweeps, cfg.sweeps) && ...
-    isequal(pl.sweeps_skipped, {'tau'}) && numel(pl.stages_skipped) == 6);
+    isequal(pl.sweeps_skipped, {'tau'}) && numel(pl.stages_skipped) == 5);
 
 % The registry, exactly, in order: the essential selection, with the
 % switching Figure 3's entries (fig_eig_heatmap_switch,
@@ -336,10 +337,13 @@ want_figs = {'fig_sensitivity_analysis_allStd', 'fig_sensitivity_medians', 'fig_
     'fig_eigdens_plane_EEx1p5', 'fig_eigdens_theory_check', 'fig_ostruct_summary', ...
     'fig_ostruct_plane_rotation', 'fig_ostruct_plane_local', 'fig_ostruct_plane_blockmean', ...
     'fig_ostruct_rotation', 'fig_ostruct_h1', ...
-    'fig_main5_grouped', 'fig_supp6_grouped', 'fig_supp7_grouped', 'fig_supp8_grouped'};
+    'fig_main5_grouped', 'fig_main6_grouped', 'fig_main_transients_grouped', ...
+    'fig_supp6_grouped', 'fig_supp7_grouped', 'fig_supp8_grouped'};
 % (Plan 2: Figures 1 to 5 and S1, S3 to S8 are drawn at 'essential' too, S8
-% in the appendix since Plan 3; Figure 6 needs transient_gain, Figure 7,
-% S2, S9 and fig_supp_leading_grouped the stages it skips.)
+% in the appendix since Plan 3; since Plan 4 (FD-059) the mode runs
+% transient_gain, so the old Figure 6 (appendix) and the merged transients
+% figure are drawn too; Figure 7, S2, S9 and fig_supp_leading_grouped need
+% the stages it skips.)
 names = cellfun(@(f) f.name, cfg.figures, 'UniformOutput', false);
 assert(isequal(names, want_figs), 'the essential registry is: %s', strjoin(names, ', '));
 % Each entry is the fast registry's own, except that a grouped entry reads
