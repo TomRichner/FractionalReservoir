@@ -7,7 +7,7 @@ function H = draw_neuron_adaptation_schematic(ax, origin, scale, opts)
 %   ax      an axes whose two data units have the same length on the page
 %           (see schematic_arrow)
 %   origin  [x y], the drawing's bottom-left corner, data units
-%   scale   data units per drawing unit. The drawing is H.size = [4.0 3.3]
+%   scale   data units per drawing unit. The drawing is H.size = [4.0 3.53]
 %           drawing units (2.75 without the legend); with the axes in
 %           inches and scale 1 the type sizes of manuscript_style fit it.
 %
@@ -74,7 +74,7 @@ if isempty(opts.I_color); opts.I_color = st.I_color; end
 if isempty(opts.font_size); opts.font_size = st.tick_fs; end
 fs = opts.font_size;
 at = @(p) origin + scale * p;               % drawing units to data units
-y0 = 0; if opts.legend; y0 = 0.62; end      % the legend's two lines sit under the drawing
+y0 = 0; if opts.legend; y0 = 0.78; end      % the legend's two lines sit under the drawing
 core_w = max(opts.effective * opts.band_width, 0.75);
 th = linspace(0, 2 * pi, 73)';
 was_held = ishold(ax);
@@ -84,10 +84,9 @@ txt = gobjects(1, 0);
 %% Geometry (drawing units; the drawing proper is 4.0 x 2.75)
 soma_c = [1.45, 1.30 + y0]; soma_r = 0.34;
 branch = [2.45, soma_c(2)];
-term_x = 3.18;
+term_x = 3.12; bouton_r = 0.085;
 term_y = soma_c(2) + [0.78, 0, -0.78];
-target_r = 0.21; target_x = term_x + 0.1 + target_r + 0.06;
-bouton_r = 0.085;
+target_r = 0.21; target_x = term_x + 2 * bouton_r + target_r + 0.07;
 
 %% The drive
 drive = gobjects(1, 0);
@@ -137,9 +136,9 @@ txt(end + 1) = text(ax, c(1), c(2), 'E', 'Color', 'w', 'FontSize', fs, 'FontWeig
 
 %% The STD loop, at the lowest terminal
 b = [term_x + bouton_r, term_y(3)];
-q0 = b + (bouton_r + 0.04) * [cosd(-62), sind(-62)];
+q0 = b + (bouton_r + 0.04) * [cosd(-80), sind(-80)];
 q3 = b + (bouton_r + 0.08) * [cosd(-140), sind(-140)];
-A_std = schematic_arrow(ax, [at(q0); at(q0 + [0.30 -0.62]); at(q3 + [-0.62 -0.50]); at(q3)], 'color', opts.std_color, ...
+A_std = schematic_arrow(ax, [at(q0); at(q0 + [0.12 -0.66]); at(q3 + [-0.70 -0.46]); at(q3)], 'color', opts.std_color, ...
     'line_width', 2.5, 'head', 'bar', 'head_size', 0.2 * scale, 'tag', 'neuron_std');
 
 %% Words
@@ -150,7 +149,7 @@ if opts.labels
     p = at([0.05, soma_c(2) - 0.82]);
     txt(end + 1) = text(ax, p(1), p(2), 'Strong drive', 'Color', opts.drive_color, 'FontSize', fs, ...
         'HorizontalAlignment', 'left', 'VerticalAlignment', 'top', 'Tag', 'neuron_text');
-    p = at([term_x - 0.28, term_y(3) - 0.52]);
+    p = at([term_x - 0.34, term_y(3) - 0.5]);
     txt(end + 1) = text(ax, p(1), p(2), 'STD (presynaptic)', 'Color', opts.std_color, 'FontSize', fs, ...
         'HorizontalAlignment', 'right', 'VerticalAlignment', 'middle', 'Tag', 'neuron_text');
 end

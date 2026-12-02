@@ -25,8 +25,10 @@ function out = fig_main_roadmap(cfg)
 %      of a recurrent E/I network (draw_network_schematic) whose line widths
 %      say weak, strong, or E stronger than I (cfg.regime_widths). Right,
 %      the SIMULATED dendritic potential x_i of n_E E and n_I I neurons of
-%      the unadapted network over t_window, E in reds and I in blues, ALL
-%      THREE ON ONE y RANGE, with one time bar and one bar for x_i. The
+%      the unadapted network over t_window, E in reds and I in blues, the
+%      weak and the strong row on ONE y range and the runaway on its own
+%      (the rule of fig_main1_concept_networks), a bar for x_i at the right
+%      of every row and one time bar. The
 %      traces are the stage's; nothing here is drawn by hand.
 %   B  Adaptation adds a dynamic layer. One strongly driven E neuron with
 %      its two local negative-feedback loops, SFA at the soma and STD at
@@ -46,7 +48,7 @@ function out = fig_main_roadmap(cfg)
 % each panel shows and where each trace comes from).
 %
 % out.figs, out.files, out.source, out.axes (canvas, traces, concepts),
-% out.regimes (the examples drawn), out.y_lim (panel A's shared range).
+% out.regimes (the examples drawn), out.y_lim (3 x 2, panel A's range per row).
 %
 % See also: concept_examples_stage_plan, run_concept_examples_stage, cx_load,
 %           draw_network_schematic, draw_neuron_adaptation_schematic,
@@ -62,11 +64,11 @@ arguments
     cfg.preset_name (1,:) char    = ''    % panel C's depression endpoint; '' = the stage's preset
     cfg.regimes (1,3) cell        = {'decay', 'irregular', 'runaway'}   % keys of the stage's examples, top to bottom
     cfg.regime_labels (1,3) cell  = {'Too weak: quiescent', 'Too strong: chaotic', 'Imbalanced: runaway'}
-    cfg.regime_widths (3,2) double = [0.6 0.6; 2.0 2.0; 3.6 2.0]       % points: the diagrams' [E I] line widths
+    cfg.regime_widths (3,2) double = [0.5 0.5; 1.6 1.6; 3.0 1.6]       % points: the diagrams' [E I] line widths
     cfg.t_window (1,2) double     = [0 6]
     cfg.n_E (1,1) double          = 4
     cfg.n_I (1,1) double          = 4
-    cfg.scale_bar_s (1,1) double  = 2     % seconds, panel A's time bar
+    cfg.scale_bar_s (1,1) double  = 1     % seconds, panel A's time bar
     cfg.scale_bar_x (1,1) double  = 10    % panel A's bar for x_i
     cfg.effective (1,1) double    = 0.3   % panel B: the core's width over the band's
     cfg.predictions (3,2) cell    = { ...
@@ -100,7 +102,7 @@ mx = 0.15; col_gap = 0.3;
 pw = (W_in - 2 * mx - col_gap) / 2;         % a panel's width
 xP = [mx, mx + pw + col_gap];               % left edges of the two columns
 title_h = 0.42;                             % the strip for a panel's letter and title
-h_row2 = 2.85; h_row1 = 3.65; row_gap = 0.3;
+h_row2 = 2.7; h_row1 = 3.75; row_gap = 0.3;
 y2 = 0.12;                                  % bottom of row 2's content
 y1 = y2 + h_row2 + title_h + row_gap;       % bottom of row 1's content
 H_in = y1 + h_row1 + title_h + 0.08;
@@ -129,8 +131,8 @@ end
 %% Panel A: three structures, three simulated activities
 head_h = 0.3; bar_h = 0.4;                  % the column headings; the strip for the scale bars
 row_h = (h_row1 - head_h - bar_h) / 3;
-net_r = 0.36; net_x = xP(1) + 0.62;
-tr_x = xP(1) + 1.45; tr_w = pw - 1.45 - 0.1; tr_h = row_h - 0.36;
+net_r = 0.4; net_x = xP(1) + 0.64;
+tr_x = xP(1) + 1.45; tr_w = pw - 1.45 - 0.18; tr_h = row_h - 0.36;
 words(net_x, y1 + h_row1 - head_h / 2, 'Structure W', 'HorizontalAlignment', 'center', 'Color', sub_color, 'Tag', 'A_heading');
 words(tr_x + tr_w / 2, y1 + h_row1 - head_h / 2, 'Activity without adaptation', 'HorizontalAlignment', 'center', ...
     'Color', sub_color, 'Tag', 'A_heading');
@@ -148,13 +150,25 @@ for k = 1:3
     sel{k} = struct('in_w', in_w, 'iE', iE, 'iI', iI);
     span(k, :) = [min(v(:)), max(v(:))];
 end
-y_lim = [min(span(:, 1)), max(span(:, 2))];
-y_lim = y_lim + [-1 1] * 0.03 * diff(y_lim);  % ONE range for the three regimes
+% One y range for the rows whose traces fit within 1.5 times the median
+% span, a range of its own for a row that does not (the runaway, whose x
+% runs to 30 and would flatten the chaotic row): the rule of
+% fig_main1_concept_networks. Every row carries its own bar for x_i.
+width = diff(span, 1, 2);
+own = width > 1.5 * median(width);
+shared = [min(span(~own, 1)), max(span(~own, 2))];
+y_lim = repmat(shared, 3, 1);
+y_lim(own, :) = span(own, :);
+y_lim = y_lim + [-1 1] .* (0.04 * diff(y_lim, 1, 2));
+per_s = tr_w / diff(cfg.t_window);
 ax_tr = gobjects(1, 3); nets = cell(1, 3);
 for k = 1:3
     yb = y1 + bar_h + (3 - k) * row_h;        % bottom of this row
     nets{k} = draw_network_schematic(cv, [net_x, yb + row_h / 2 - 0.04], net_r, 'e_width', cfg.regime_widths(k, 1), ...
-        'i_width', cfg.regime_widths(k, 2), 'heads', false, 'tag', sprintf('A_net%d', k));
+        'i_width', cfg.regime_widths(k, 2), 'heads', false, 'offsets', [1 3], 'bend', 0.2, 'tag', sprintf('A_net%d', k));
+    % this row's bar for x_i, at the right end of its trace, at mid-height
+    bar_len = cfg.scale_bar_x * tr_h / diff(y_lim(k, :));
+    plot(cv, (tr_x + tr_w + 0.06) * [1 1], yb + 0.04 + tr_h / 2 + [-0.5 0.5] * bar_len, 'k-', 'LineWidth', 2.5, 'Tag', 'A_x_bar');
     words(tr_x, yb + row_h - 0.16, cfg.regime_labels{k}, 'Tag', 'A_regime_label');
     ax = axes(fig, 'Units', 'inches', 'Position', [tr_x, yb + 0.04, tr_w, tr_h], 'Color', 'none', ...
         'Tag', sprintf('A_trace_%s', X(k).key));
@@ -168,17 +182,14 @@ for k = 1:3
     for j = numel(s.iE):-1:1
         plot(ax, tt, X(k).x_trace(s.iE(j), s.in_w), '-', 'Color', colE(j, :), 'LineWidth', 1, 'Tag', 'trace_E');
     end
-    set(ax, 'XLim', cfg.t_window, 'YLim', y_lim, 'Visible', 'off');
+    set(ax, 'XLim', cfg.t_window, 'YLim', y_lim(k, :), 'Visible', 'off');
 end
-% The scale bars, in the strip under the last trace: time at its left end,
-% x_i at its right end (the bars are in inches, sized from the axes).
-per_s = tr_w / diff(cfg.t_window); per_x = tr_h / diff(y_lim);
-yb = y1 + 0.24;
+% The strip under the last trace: the time bar at its left end, and what
+% the vertical bars at the right of every row measure.
+yb = y1 + 0.2;
 plot(cv, tr_x + [0, cfg.scale_bar_s * per_s], [yb yb], 'k-', 'LineWidth', 2.5, 'Tag', 'A_time_bar');
 words(tr_x + cfg.scale_bar_s * per_s + 0.08, yb, sprintf('%g s', cfg.scale_bar_s), 'Color', sub_color, 'Tag', 'A_bar_label');
-xb = tr_x + tr_w - 0.04;
-plot(cv, [xb xb], yb + [-0.5 0.5] * cfg.scale_bar_x * per_x, 'k-', 'LineWidth', 2.5, 'Tag', 'A_x_bar');
-words(xb - 0.1, yb, sprintf('Dendritic potential x_i, %g', cfg.scale_bar_x), 'Color', sub_color, ...
+words(tr_x + tr_w + 0.08, yb, sprintf('Bars: x_i = %g', cfg.scale_bar_x), 'Color', sub_color, ...
     'HorizontalAlignment', 'right', 'Interpreter', 'tex', 'Tag', 'A_bar_label');
 
 %% Panel B: the neuron and its two loops
@@ -187,8 +198,8 @@ nb = draw_neuron_adaptation_schematic(cv, [xP(2) + 0.12, y1 + 0.02], nb_scale, '
     'font_size', fs, 'sfa_color', sfa_color, 'std_color', std_color);
 
 %% Panel C: the response curves, without the eigenvalue discs
-sig_w = 1.42; sig_h = 1.42; yC = y2 + 0.72;
-xC = xP(1) + [0.78, 0.78 + sig_w + 0.5];
+sig_w = 1.42; sig_h = 1.4; yC = y2 + 0.72;
+xC = xP(1) + [0.78, 0.78 + sig_w + 0.45];
 in2n = @(x, y, w, h) [x / W_in, y / H_in, w / W_in, h / H_in];
 posC = zeros(4, 4);
 posC(1, :) = in2n(xC(1), yC, sig_w, sig_h);
@@ -205,6 +216,10 @@ hx = A.axes(1).XLabel;
 mid_in = (xC(1) + xC(2) + sig_w) / 2;         % the middle of the two axes, inches
 hx.Units = 'data';
 hx.Position(1) = A.axes(1).XLim(1) + (mid_in - xC(1)) / sig_w * diff(A.axes(1).XLim);
+% 'Increasing STD' is centered over its arrow near the axes' right end and
+% would run into panel D: it ends at the axes' right end instead.
+ht = findobj(A.arrows, 'Tag', 'text_std');
+set(ht, 'HorizontalAlignment', 'right', 'Position', [A.axes(2).XLim(2), ht.Position(2:3)]);
 
 %% Panel D: three predictions
 rowD = h_row2 / 3;
@@ -286,7 +301,7 @@ switch k
         calm = 0.06 * sin(2 * pi * 9 * t) .* (t >= 0.5);
         plot(cv, x0 + w * t, y0 + 0.05 + 0.6 * h * burst + 0.6 * h * (0.08 + calm), '-', 'Color', st.E_color, ...
             'LineWidth', 1.5, 'Tag', 'D_icon');
-        plot(cv, x0 + w * [0.5 1], y0 + h * [0.97 0.97], '-', 'Color', dark, 'LineWidth', 4, 'Tag', 'D_icon');
+        plot(cv, x0 + w * [0.5 1], y0 + h * [0.86 0.86], '-', 'Color', dark, 'LineWidth', 4, 'Tag', 'D_icon');
 end
 end
 
@@ -294,11 +309,11 @@ function s = panel_A_text(C, X, cfg, y_lim, nE, nI)
 % Where every trace of panel A comes from.
 s = sprintf(['Source: `%s` (stage concept_examples), preset `%s`, condition `%s` (no adaptation), the preset''s noise, ' ...
     'from the class''s initial state. Each row: the dendritic potential x_i of the first %d E (reds) and %d I (blues) ' ...
-    'saved neurons, t in [%g, %g] s, ONE y range for the three rows, [%.3g, %.3g]; bars: %g s and %g units of x_i. ' ...
+    'saved neurons, t in [%g, %g] s, y ranges per row %s (one range for the rows whose traces fit within 1.5 times the median span, a range of its own for a row that does not); bars: %g s, and at the right of every row %g units of x_i. ' ...
     'Simulated by the stage; nothing is drawn by hand and nothing is simulated in the figure function. The network ' ...
     'diagrams are drawings (draw_network_schematic): the line widths of the E and I connections, in points, are a ' ...
     'drawing choice that says weak, strong, and E stronger than I.\n\n'], C.file, C.settings.preset_name, ...
-    C.settings.condition, nE, nI, cfg.t_window, y_lim, cfg.scale_bar_s, cfg.scale_bar_x);
+    C.settings.condition, nE, nI, cfg.t_window, mat2str(y_lim, 3), cfg.scale_bar_s, cfg.scale_bar_x);
 s = [s, sprintf(['| Row | Label | Example (key) | Network | Level of chaos | Seed | n | lambda_1 (s^-1) | Mean rate E | ' ...
     'Mean rate I | At the floor | At the ceiling | SD of x | Diagram widths E, I (pt) |\n'])];
 s = [s, sprintf('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n')];
