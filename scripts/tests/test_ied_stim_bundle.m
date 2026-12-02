@@ -49,8 +49,8 @@ assert(burst_mode_stage_plan(ied_stim_config('essential').burst_mode_stage).n_se
 c = ied_stim_config('fast', 'burst_mode_dir', 'X:/paper_run');
 a = struct(c.figures{5}.args{:});
 assert(strcmp(a.burst_mode_dir, 'X:/paper_run'), 'burst_mode_dir override must reach the new Fig 8');
-assert(endsWith(ied_stim_config().clinical_dir, 'manuscript_stim/tica_awake_best'), ...
-    'clinical default is tica_awake_best (Tom, 2026-11-17)');
+assert(endsWith(ied_stim_config().clinical_dir, 'manuscript_stim/tica_awake_best_fig8_drawn_only'), ...
+    'clinical default is the folder drawn for Figure 8, tica_awake_best_fig8_drawn_only (8043521, 2026-11-24)');
 c = ied_stim_config('fast', 'clinical_dir', 'X:/elsewhere');
 a = struct(c.figures{4}.args{:});
 assert(strcmp(a.clinical_dir, 'X:/elsewhere'), 'clinical_dir override must reach Fig 8');
