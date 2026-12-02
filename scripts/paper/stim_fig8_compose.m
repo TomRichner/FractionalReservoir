@@ -11,7 +11,7 @@ function files = stim_fig8_compose(r, B, out_dir, tag, clinical_note, model_note
 % THE ORDER (Tom, 2026-11-22, Plan 2 notes on Figure 8, note 1: "I do want
 % the real data first, the human data first, followed by model data"):
 %
-%   A | B/C  the patients: SEEG traces, no stimulation beside stimulation
+%   A | B/C  the patients: iEEG traces, no stimulation beside stimulation
 %            (left); the IED rate (B) over the SOZ spectrum (C) at the right
 %   D | E/F  the same three for the modular model
 %   G        the bursting example: the time course and, at its right, the
