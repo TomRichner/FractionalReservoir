@@ -139,6 +139,15 @@ o = draw(@fig_main5_mechanism, common, fullfile(fig_dir, 'main5'), 'Fig_Main5_Gr
 insets = findall(o.figs, 'Tag', 'fig_outlier_plane_inset');
 marks = findall(o.figs, 'Tag', 'fig_outlier_plane_inset_mark');
 assert(numel(insets) == 6 && numel(marks) == 12, 'six insets, each with an E and an I');
+% Plan 4 (FD-059): A's first column is the linear network; the only
+% diamonds left in the figure are B's curve of the linear network; nothing
+% written names the rms-gain reference.
+assert(numel(findall(o.figs, 'Tag', 'fig_outlier_plane_linear')) == 2, 'Figure 5 (A): a linear panel per row');
+dm = findall(o.figs, 'Type', 'line', 'Marker', 'diamond');
+assert(isscalar(dm) && strcmp(dm.Tag, 'linear_network_ratio'), 'Figure 5: the one diamond curve is the linear network of (B)');
+txt5 = fileread(fullfile(fig_dir, 'main5', 'Fig_Main5_Grouped_table.md'));
+assert(~contains(txt5, 'd_rms') && ~contains(lower(txt5), 'uniform-gain') && ~contains(lower(txt5), 'equal-gain') && ...
+    ~contains(lower(txt5), 'grey'), 'Figure 5: the sidecar names no rms-gain quantity');
 assert(isequal(sort(get(marks, 'String')), sort(repmat({'E'; 'I'}, 6, 1))));
 st_ei = manuscript_style();
 ei = [st_ei.E_color; st_ei.I_color];
@@ -251,8 +260,18 @@ assert(any(arrayfun(@(l) isequal(l.String, {'Gains frozen', 'Full Jacobian'}), l
 assert(contains(fileread(fullfile(fig_dir, 'supp7', 'Fig_Supp7_Grouped_table.md')), '(C) How long the rightmost eigenvalue'), ...
     'S7: the caption paragraph of panel C');
 % Without a gallery in the run, B draws every network of the stage under the stage's names.
-assert(isempty(o.gallery_keys) && numel(findall(o.figs, 'Tag', 'slow_variables_filtered')) >= 1, ...
-    'S7: no gallery, the stage''s own list; the filtered eigenvalues are drawn in A');
+assert(isempty(o.gallery_keys) && isempty(findall(o.figs, 'Tag', 'slow_variables_filtered')) && ...
+    numel(findall(o.figs, 'Tag', 'slow_variables_spectrum')) == 6, ...
+    'S7: no gallery, the stage''s own list; A draws every eigenvalue as one cloud per panel, no gray layer');
+% Plan 4 (FD-059): B's diamonds are the linear network (the structural
+% eigenvalue over the bulk radius of W); the sidecar says how many seeds
+% are behind the DRAWN networks and names no rms-gain quantity.
+dm = findall(o.figs, 'Type', 'line', 'Marker', 'diamond');
+assert(~isempty(dm) && all(strcmp(get(dm, 'Tag'), 'linear_network_ratio')), 'S7 (B): the diamonds are the linear network');
+txt7 = fileread(fullfile(fig_dir, 'supp7', 'Fig_Supp7_Grouped_table.md'));
+assert(~contains(txt7, 'd_rms') && ~contains(lower(txt7), 'uniform-gain') && ~contains(lower(txt7), 'rms gain') && ...
+    ~contains(lower(txt7), 'grey') && ~contains(txt7, 'mode_rho_uniform') && contains(txt7, 'network realization'), ...
+    'S7: the sidecar names no rms-gain quantity and says how many realizations the bars span');
 % The common canvas (Plan 2, 2026-11-22) replaces the polish's "under 0.9
 % of the screen": canvas_w wide, at most canvas_max_h tall.
 st = manuscript_style(); o.figs.Units = 'inches';
@@ -345,7 +364,10 @@ o = fig_ostruct_summary('run_dir', tmp, 'visible', false, 'save', false);
 F = ostruct_figure_data(struct('data_file', '', 'run_dir', tmp, 'conditions', {{}}), 'test');
 ax = findall(o.figs, 'Type', 'axes');
 top = ax(arrayfun(@(a) contains(strjoin(cellstr(a.YLabel.String), ' '), 'bulk radius'), ax));
-lo = min([F.lo.mode_rho(:); -1], [], 'omitnan'); hi = max([F.hi.mode_rho_uniform(:); F.hi.mode_rho(:); 1], [], 'omitnan');
+lo = min([F.lo.mode_rho(:); -1], [], 'omitnan'); hi = max([F.hi.lam0_re_R(:); F.hi.mode_rho(:); 1], [], 'omitnan');
+dm = findall(o.figs, 'Tag', 'linear_network_ratio');
+assert(numel(dm) == nnz(F.n_seed > 0) && all(ismember(round([dm.YData], 9), round(F.med.lam0_re_R(:)', 9))), ...
+    'the diamonds are the structural eigenvalue over the bulk radius of W, one per network and condition');
 assert(isscalar(top) && strcmp(top.YScale, 'linear') && top.YLim(1) < lo && top.YLim(2) > hi, ...
     'every detachment is inside the axis (%.3g to %.3g in [%.3g, %.3g])', lo, hi, top.YLim);
 assert(isequal(top.XLim, [0.4, numel(F.keys) + 0.6]), 'the default draws every network of the stage');

@@ -1,5 +1,5 @@
 function out = fig_outlier_slow_variables(cfg)
-% FIG_OUTLIER_SLOW_VARIABLES What the slow variables do to the rightmost frozen-gain mode: the full Jacobian's spectrum near zero.
+% FIG_OUTLIER_SLOW_VARIABLES What the slow variables do to the structural mode: the full Jacobian's spectrum near zero, the mode with the gains frozen and its continuation.
 %
 %   out = FIG_OUTLIER_SLOW_VARIABLES('run_dir', d)
 %   out = FIG_OUTLIER_SLOW_VARIABLES('run_dir', d, 'seed', [1 2], 're_lim', [-14 10], 'im_lim', [-9 9])
@@ -15,33 +15,50 @@ function out = fig_outlier_slow_variables(cfg)
 % of the FULL Jacobian (adaptation and depression free to respond) at the
 % calibration states of ONE seed (cfg.seed; the first of the index),
 % overlaid, in 1/s:
-%   dots            the network modes: eigenvalues whose eigenvector has at
-%                   least x_thr (0.1) of its squared norm in the dendritic
-%                   variables. The single-neuron slow modes, thousands on
-%                   the negative real axis, are not network modes.
-%   gray dots       those left-out eigenvalues (dendritic share below
-%                   x_thr), faint and under everything else, so that
-%                   the picture is the whole spectrum of the window.
-%                   Until 2026-11-22 they were not drawn, which left
-%                   white lens-shaped voids about the negative real
-%                   axis in the adapting conditions: eigenvalues there
-%                   are mostly slow single-neuron modes with a small
-%                   imaginary part, and a reader took the hole for a
-%                   feature of the spectrum. cfg.show_filtered = false
-%                   leaves them out again.
-%   open circles    the rightmost eigenvalue of the FROZEN-gain matrix at
-%                   each state, as a rate, with its conjugate when complex
+%   dots            EVERY eigenvalue of the full Jacobian in the window, in
+%                   the condition's color (Plan 4, FD-059). Until then the
+%                   eigenvalues with less than x_thr (0.1) of their
+%                   eigenvector's squared norm in the dendritic variables
+%                   (mostly slow modes of single neurons, on and near the
+%                   negative real axis) were a separate faint gray layer,
+%                   and before 2026-11-22 they were not drawn at all, which
+%                   left white lens-shaped voids there. The threshold is
+%                   no longer used in the drawing.
+%   open circles    THE STRUCTURAL MODE WITH THE GAINS FROZEN: at each
+%                   state, the eigenvalue of the frozen-gain matrix whose
+%                   eigenvector overlaps most with that of the structural
+%                   mode (the eigenvalue of the weights that the network's
+%                   structure makes: the outlier for E-to-E x 1.5, the
+%                   rightmost eigenvalue of W for the reference; the
+%                   stage's ospec_snapshot), as a rate, with its conjugate
+%                   when complex. This is the mode S8 panel B follows
+%                   (fig_ostruct_summary), on the same seed. Until Plan 4
+%                   the open circles were the RIGHTMOST frozen-gain
+%                   eigenvalue, which is the structural mode only where
+%                   the mode stays the rightmost (E-to-E x 1.5 with
+%                   multiple timescales; without adaptation and with one
+%                   timescale the structural mode is deep in the left half
+%                   plane there and the rightmost eigenvalue is some bulk
+%                   edge mode, so A and B showed different things: Tom's
+%                   decision, handoff of 2026-12-01).
 %   filled circles  its CONTINUATION: the eigenvalue of the full Jacobian
 %                   whose dendritic pattern overlaps most with that frozen
 %                   mode, with its conjugate (condition color, black edge)
-% Without adaptation there are no slow variables and the two coincide (the
-% open circle is under the filled one).
+%   arrows          at an edge of the window, pointing out, open and
+%                   filled: the frozen mode or its continuation lies
+%                   beyond that edge (the sidecar says where). The fitted
+%                   window follows the panels with slow variables, and a
+%                   mark left of mark_floor does not widen it.
+% The circles and arrows are drawn last, over the cloud. Without adaptation
+% there are no slow variables and the two coincide (the open circle is
+% under the filled one).
 %
 % AXES (complex_plane_axes; docs/Figure_style_guide.md): through the
 % origin, 1:1, IDENTICAL in every panel, no break. The window is given
-% (re_lim, im_lim) or fitted once to the marks of the drawn panels: it
-% holds every open and filled circle, with room above and below, and
-% extends one half-height left of the leftmost mark. The imaginary axis is
+% (re_lim, im_lim) or fitted once to the marks of the drawn panels that
+% lie right of mark_floor: it holds every such open and filled circle,
+% with room above and below, and
+% extends one half-height left of the leftmost of them. The imaginary axis is
 % the stability boundary. Ticks only where the spectrum is not: one on the
 % real axis right of zero, one near each end of the imaginary axis (the
 % window is a cut through the bulk, which fills its left side, so there
@@ -73,11 +90,15 @@ function out = fig_outlier_slow_variables(cfg)
 % Text on the figure: the condition names, in their colors, the network
 % names, the axis names and ticks. Fig_Outlier_Slow_Variables_table.md has
 % a caption paragraph and, per panel, median [min, max] over ALL seeds of
-% the per-run medians: the frozen rightmost rate, the continuation and its
-% OVERLAP with the frozen mode (how safely it is identified), the number
-% of eigenvalues beyond zero, the full Jacobian's abscissa, and how often
-% the continuation is the same eigenvalue when the dendritic fraction
-% that admits a candidate is 0.02 or 0.3 in place of 0.1.
+% the per-run medians: the structural mode frozen, its continuation, the
+% two overlaps (frozen mode with the structural eigenvector; continuation
+% with the frozen mode: how safely each is identified) and how often the
+% mode is the rightmost frozen-gain eigenvalue; then the same for the
+% RIGHTMOST frozen-gain eigenvalue (what the circles showed until Plan 4),
+% the number of eigenvalues beyond zero, the full Jacobian's abscissa, and
+% how often the rightmost one's continuation is the same eigenvalue when
+% the dendritic fraction that admits a candidate is 0.02 or 0.3 in place
+% of x_thr.
 %
 % See also: outlier_fig_data, complex_plane_axes, ospec_dense_spectrum,
 %           fig_outlier_plane, fig_outlier_dwell
@@ -94,15 +115,14 @@ arguments
     cfg.networks                  = {'reference', 'EEx1p5'}
     cfg.conditions                = {}
     cfg.seed double               = []    % the seed drawn; [] = the first of the index
-    cfg.x_thr (1,1) double {mustBeGreaterThanOrEqual(cfg.x_thr, 0), mustBeLessThanOrEqual(cfg.x_thr, 1)} = 0.1
+    cfg.x_thr (1,1) double {mustBeGreaterThanOrEqual(cfg.x_thr, 0), mustBeLessThanOrEqual(cfg.x_thr, 1)} = 0.1   % the table's count of network modes only; not used in the drawing
     cfg.re_lim double             = []    % [lo hi] 1/s; [] = fitted to the marks of the drawn panels
     cfg.im_lim double             = []
+    cfg.mark_floor double         = []    % 1/s; a mark with a real part below it does not widen the fitted window (an arrow at the left edge); [] = -1.5/tau_d
+    cfg.im_pad (1,1) double {mustBeGreaterThanOrEqual(cfg.im_pad, 1)} = 1.45   % the fitted half-height, in largest |Im| of the fitted marks
     cfg.dot_size (1,1) double     = 5
     cfg.dot_alpha (1,1) double    = 0.2
     cfg.mark_size (1,1) double    = 7
-    cfg.show_filtered (1,1) logical = true    % the eigenvalues below x_thr, faint gray, under the network modes
-    cfg.filtered_color (1,3) double = [0.62 0.62 0.62]
-    cfg.filtered_alpha (1,1) double = 0.18
     cfg.fig_w double = []                   % inches; [] = manuscript_style canvas_w (a composite passes its block's width)
     cfg.panel_w double = []                 % inches; [] = the panels fill the width. Smaller: the same columns (titles), wider gaps, shorter rows (S7, FD-057)
     cfg.row_gap (1,1) double = 0.25         % inches between the network rows
@@ -120,9 +140,25 @@ drawn = [P{~cellfun(@isempty, P)}];
 if isempty(drawn)
     error('fig_outlier_slow_variables:NoSeed', 'No finished run of seed [%d %d] among the panels.', F.seeds(F.i_seed, 1), F.seeds(F.i_seed, 2));
 end
-marks = [drawn.frozen, drawn.cont];
-marks = marks(isfinite(marks));
-half = 1.45 * max([abs(imag(marks)), 1]);
+% The marks are the structural mode with the gains frozen and its
+% continuation. One far in the left half plane (the mode of a pinned
+% network: tens of 1/s left of the bulk's center) would stretch the window
+% until nothing near zero could be read; it gets an arrow at the left edge.
+mark_floor = cfg.mark_floor;
+if isempty(mark_floor); mark_floor = -1.5 / drawn(1).tau_d; end
+% The window is fitted to the panels WITH slow variables, the subject of
+% the figure. Without adaptation the frozen matrix is the full Jacobian;
+% that column is the control and takes the others' window. (In the
+% reference network without adaptation the structural mode is a bulk-edge
+% eigenvalue with an overlap of about 0.15, which lands anywhere on the
+% bulk's right side from state to state, up to 16 1/s off the real axis:
+% fitted to it, the window was twice as high and the continuations near
+% zero could not be read.) A mark outside the window gets an arrow.
+fit_to = drawn([drawn.has_slow]);
+if isempty(fit_to); fit_to = drawn; end
+marks = [fit_to.mode_frozen, fit_to.mode_cont];
+marks = marks(isfinite(marks) & real(marks) >= mark_floor);
+half = cfg.im_pad * max([abs(imag(marks)), 1]);
 im_lim = [-half, half];
 re_lim = [min([real(marks), 0]) - half, max([real(marks), 0]) + 0.15 * half];
 if ~isempty(cfg.im_lim); im_lim = cfg.im_lim(:)'; end
@@ -158,7 +194,8 @@ if ~isempty(cfg.panel_w) && cfg.panel_w < pw
 end
 ph = pw * diff(g.y_lim) / diff(g.x_lim);
 upi = diff(g.x_lim) / pw;                           % axis units per inch (1:1)
-marks_of = @(D) cellfun(@(d) [with_conjugates(d.frozen), with_conjugates(d.cont)], D(~cellfun(@isempty, D)), 'UniformOutput', false);
+in_view = @(m) m(real(m) >= re_lim(1) & real(m) <= re_lim(2) & abs(imag(m)) <= im_lim(2));   % the circles drawn (the others are arrows at the edges)
+marks_of = @(D) cellfun(@(d) in_view([with_conjugates(d.mode_frozen), with_conjugates(d.mode_cont)]), D(~cellfun(@isempty, D)), 'UniformOutput', false);
 m_re = marks_of(P(n_net, :)); m_im = marks_of(P(:, 1));
 % The Im name (first column): right of the top of the imaginary axis, as
 % high in the window as it goes, raised over the highest open or filled
@@ -195,7 +232,9 @@ fig_h = top_m + n_net * ph + (n_net - 1) * row_gap + bottom;
 vis = 'on'; if ~cfg.visible; vis = 'off'; end
 fig = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 fig_w fig_h], 'Visible', vis);
 n_marks_out = zeros(n_net, n_cond);
-n_filtered = zeros(n_net, n_cond);
+n_dots = zeros(n_net, n_cond);
+off_left = cell(n_net, n_cond);                     % the marks left of the window: [frozen; continuation] as [n, min Re, max Re]
+r_arrow = (cfg.mark_size / 2 + 1) / 72 * upi;       % a mark's radius with its edge, axis units
 for w = 1:n_net
     for c = 1:n_cond
         ax = axes(fig, 'Units', 'inches', 'Position', ...
@@ -210,22 +249,47 @@ for w = 1:n_net
         d = P{w, c};
         if ~isempty(d)
             col = F.colors{c};
-            if cfg.show_filtered
-                zf = filtered_modes(F.folder, d);
-                zf = zf(real(zf) >= re_lim(1) & real(zf) <= re_lim(2) & abs(imag(zf)) <= im_lim(2));
-                n_filtered(w, c) = numel(zf);
-                scatter(ax, cp.x(real(zf)), imag(zf), cfg.dot_size, cfg.filtered_color, 'filled', ...
-                    'MarkerFaceAlpha', cfg.filtered_alpha, 'MarkerEdgeColor', 'none', 'Tag', 'slow_variables_filtered');
-            end
-            z = d.net(~isnan(d.net));
+            % Every eigenvalue of the full Jacobian in the window, one color.
+            z = d.lam(isfinite(d.lam));
             z = z(real(z) >= re_lim(1) & real(z) <= re_lim(2) & abs(imag(z)) <= im_lim(2));
-            scatter(ax, cp.x(real(z)), imag(z), cfg.dot_size, col, 'filled', 'MarkerFaceAlpha', cfg.dot_alpha, 'MarkerEdgeColor', 'none');
-            fr = with_conjugates(d.frozen);
-            ct = with_conjugates(d.cont);
-            plot(ax, cp.x(real(fr)), imag(fr), 'o', 'MarkerSize', cfg.mark_size, 'MarkerFaceColor', 'w', 'MarkerEdgeColor', 'k', 'LineWidth', 1.25);
-            plot(ax, cp.x(real(ct)), imag(ct), 'o', 'MarkerSize', cfg.mark_size, 'MarkerFaceColor', col, 'MarkerEdgeColor', 'k', 'LineWidth', 0.75);
+            n_dots(w, c) = numel(z);
+            scatter(ax, cp.x(real(z)), imag(z), cfg.dot_size, col, 'filled', 'MarkerFaceAlpha', cfg.dot_alpha, ...
+                'MarkerEdgeColor', 'none', 'Tag', 'slow_variables_spectrum');
+            % The structural mode, frozen (open) and free (filled), LAST and
+            % with black edges, so that it reads on the cloud.
+            fr = with_conjugates(d.mode_frozen);
+            ct = with_conjugates(d.mode_cont);
+            in = @(m) real(m) >= re_lim(1) & real(m) <= re_lim(2) & abs(imag(m)) <= im_lim(2);
+            plot(ax, cp.x(real(fr(in(fr)))), imag(fr(in(fr))), 'o', 'MarkerSize', cfg.mark_size, 'MarkerFaceColor', 'w', ...
+                'MarkerEdgeColor', 'k', 'LineWidth', 1.25, 'Tag', 'slow_variables_frozen');
+            plot(ax, cp.x(real(ct(in(ct)))), imag(ct(in(ct))), 'o', 'MarkerSize', cfg.mark_size, 'MarkerFaceColor', col, ...
+                'MarkerEdgeColor', 'k', 'LineWidth', 1.0, 'Tag', 'slow_variables_continuation');
+            % A mark outside the window: an arrow at the edge it lies beyond,
+            % pointing out, at the mark's place along that edge; the open
+            % one (frozen) nearer the edge than the filled (free).
+            kinds = {fr, 'w', 1.25, 1.3; ct, col, 1.0, 3.9};
+            off_left{w, c} = zeros(2, 5);
+            x_top = [];                                 % the arrows at the top edge
+            for q = 1:2
+                m = kinds{q, 1}; m = m(~in(m));
+                if isempty(m); continue; end
+                off_left{w, c}(q, :) = [numel(m), min(real(m)), max(real(m)), min(abs(imag(m))), max(abs(imag(m)))];
+                x_top = [x_top; offscale_arrows(ax, m, re_lim, im_lim, r_arrow, kinds{q, 4}, cfg.mark_size + 1, kinds{q, 2}, kinds{q, 3})]; %#ok<AGROW>
+            end
+            % The Im name hangs from the top of the window right of the
+            % imaginary axis, where an arrow at the top edge may be: it then
+            % begins right of the arrow (and may run into the gap between
+            % the columns, which is empty at that height).
+            if c == 1 && im_y < im_lim(2) && ~isempty(x_top)
+                hit = x_top(x_top >= 1.2 * tl - r_mark & x_top <= 1.2 * tl + name_sz(2, 1) * upi + r_mark);
+                if ~isempty(hit)
+                    for h = cp.handles(isgraphics(cp.handles, 'text'))
+                        if isequal(h.String, IM_NAME); h.Position(1) = max(hit) + r_mark; end
+                    end
+                end
+            end
             m = [fr, ct];
-            n_marks_out(w, c) = nnz(real(m) < re_lim(1) | real(m) > re_lim(2) | abs(imag(m)) > im_lim(2));
+            n_marks_out(w, c) = nnz(~in(m));
         end
         set(ax, 'XLim', cp.x_lim, 'YLim', cp.y_lim);
         if w == 1
@@ -248,6 +312,17 @@ for w = 1:n_net
         runs = [runs{:}];
         s = struct();
         s.n_seeds = numel(runs);
+        % The structural mode (the circles)
+        s.mode_frozen_re = arrayfun(@(d) median(real(d.mode_frozen)), runs);
+        s.mode_frozen_im = arrayfun(@(d) median(abs(imag(d.mode_frozen))), runs);
+        s.mode_cont_re = arrayfun(@(d) median(real(d.mode_cont)), runs);
+        s.mode_cont_im = arrayfun(@(d) median(imag(d.mode_cont)), runs);
+        s.mode_ov_M = arrayfun(@(d) median(d.mode_ov_M), runs);
+        s.mode_cont_ov = arrayfun(@(d) median(d.mode_cont_ov), runs);
+        s.mode_cont_ov_all = [runs.mode_cont_ov];                     % every state of every seed
+        s.mode_is_rightmost = arrayfun(@(d) mean(d.mode_is_rightmost), runs);
+        s.lam0_re = arrayfun(@(d) real(d.lam0_rate), runs);
+        % The rightmost frozen-gain eigenvalue (the circles until Plan 4)
         s.frozen_re = arrayfun(@(d) median(real(d.frozen)), runs);
         s.cont_re = arrayfun(@(d) median(real(d.cont)), runs);
         s.cont_im = arrayfun(@(d) median(imag(d.cont)), runs);
@@ -264,7 +339,8 @@ for w = 1:n_net
 end
 
 fig_tag = 'Fig_Outlier_Slow_Variables';
-out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'window', g, 'numbers', {S});
+out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'window', g, 'numbers', {S}, 'seed', F.seeds(F.i_seed, :), ...
+    'off_left', {off_left}, 'mark_floor', mark_floor);
 if cfg.save
     if cfg.images; save_figure_stable(out_dir, fig_tag, fig); end
     out.files = existing_outputs(out_dir, fig_tag);
@@ -276,28 +352,49 @@ if cfg.save
         fprintf(fid, '# %s\n\n', fig_tag);
         fprintf(fid, ['Rows: the networks (%s). Columns: the conditions. A close-up near the origin of the spectrum of ' ...
             'the FULL Jacobian (adaptation and depression variables free to respond), in 1/s, at the %d calibration ' ...
-            'states of one run, network seed [%d %d] (%d neurons), overlaid. DOTS: eigenvalues whose eigenvector has ' ...
-            'at least %g of its squared norm in the dendritic variables (network modes; the single-neuron slow modes ' ...
-            'on the negative real axis are left out). OPEN CIRCLES: the rightmost eigenvalue of the frozen-gain ' ...
-            'effective connectivity at each state, as a rate (lambda - 1)/tau_d (slow variables held), with its ' ...
-            'conjugate when it is complex. FILLED CIRCLES: the eigenvalue of the full Jacobian whose dendritic ' ...
-            'pattern overlaps most with that frozen mode (its continuation), with its conjugate. Without adaptation ' ...
-            'there are no slow variables, the two coincide, and the open circle lies under the filled one. With ' ...
-            'adaptation the full spectrum solves z = (lambda(M(z)) - 1)/tau_d with the gains filtered by the slow ' ...
-            'variables, so a frozen mode that is real, or nearly so, can continue as a complex pair, a slow ' ...
-            'oscillation in the band between the adaptation filter and the dendritic low-pass; the table says ' ...
-            'where each panel''s continuation lies.\n\n'], ...
-            strjoin(F.networks, ', '), first.n_cal, F.seeds(F.i_seed, :), first.n, cfg.x_thr);
-        if cfg.show_filtered
-            fprintf(fid, ['GRAY DOTS, faint and under the others: the eigenvalues that filter leaves out (dendritic share ' ...
-                'below %g), mostly the slow modes of single neurons, on and close to the negative real axis. They are ' ...
-                'drawn so that the window shows the whole spectrum: without them the adapting conditions have white ' ...
-                'lens-shaped holes about the real axis, which are the filter and no property of the network modes. ' ...
-                'Drawn in the window, per panel in reading order: %s.\n\n'], cfg.x_thr, ...
-                strjoin(arrayfun(@(v) sprintf('%d', v), reshape(n_filtered.', 1, []), 'UniformOutput', false), ', '));
+            'states of one run, network seed [%d %d] (%d neurons), overlaid. DOTS: every eigenvalue of the full ' ...
+            'Jacobian in the window, in the condition''s color (dots drawn, per panel in reading order: %s). OPEN ' ...
+            'CIRCLES: the STRUCTURAL MODE with the gains frozen: at each state, the eigenvalue of the frozen-gain ' ...
+            'effective connectivity whose eigenvector overlaps most with the eigenvector of the structural mode, as a ' ...
+            'rate (lambda - 1)/tau_d (slow variables held), with its conjugate when it is complex. The structural mode ' ...
+            'is the eigenvalue of the weight matrix that the network''s structure makes: the outlier of the block ' ...
+            'means where there is one (E-to-E x 1.5), the rightmost eigenvalue of the weights in the reference ' ...
+            'network, which has no outlier. It is the mode the summary of the structures follows (fig_ostruct_summary), ' ...
+            'not in general the rightmost frozen-gain eigenvalue: the table says how often the two are the same. FILLED ' ...
+            'CIRCLES: the eigenvalue of the full Jacobian whose dendritic pattern overlaps most with that frozen mode ' ...
+            '(its continuation), with its conjugate. The circles are drawn last, with black edges. ARROWS at an ' ...
+            'edge of the window, pointing out: the mode lies beyond that edge, open for the frozen mode and filled ' ...
+            'for its continuation; the next paragraph says where. Without adaptation there are no slow variables, the ' ...
+            'two coincide, and the open circle lies under the filled one. With adaptation the full spectrum solves ' ...
+            'z = (lambda(M(z)) - 1)/tau_d with the gains filtered by the slow variables, so a frozen mode that is real, ' ...
+            'or nearly so, can continue as a complex pair, a slow oscillation in the band between the adaptation ' ...
+            'filter and the dendritic low-pass; the table says where each panel''s continuation lies.\n\n'], ...
+            strjoin(F.networks, ', '), first.n_cal, F.seeds(F.i_seed, :), first.n, ...
+            strjoin(arrayfun(@(v) sprintf('%d', v), reshape(n_dots.', 1, []), 'UniformOutput', false), ', '));
+        off_txt = {};
+        kind_names = {'frozen mode', 'continuation'};
+        for w = 1:n_net
+            for c = 1:n_cond
+                if isempty(off_left{w, c}); continue; end
+                for q = 1:2
+                    v = off_left{w, c}(q, :);
+                    if v(1) == 0; continue; end
+                    off_txt{end + 1} = sprintf(['%s, %s: the %s at %d of the marks (conjugates counted), real parts from ' ...
+                        '%.3g to %.3g 1/s, |Im| from %.3g to %.3g 1/s'], ...
+                        F.networks{w}, F.cond_names{c}, kind_names{q}, v(1), v(2), v(3), v(4), v(5)); %#ok<AGROW>
+                end
+            end
+        end
+        if isempty(off_txt)
+            fprintf(fid, 'OFF SCALE: no mark lies outside the window; no arrow is drawn.\n\n');
         else
-            fprintf(fid, ['The eigenvalues that filter leaves out are not drawn (show_filtered false): white holes ' ...
-                'about the negative real axis in the adapting conditions are the filter, not the spectrum.\n\n']);
+            fprintf(fid, ['OFF SCALE (the arrows, at the edge the mark lies beyond; the window is fitted to the panels with ' ...
+                'slow variables, and a mark with a real part below %.3g 1/s does not widen it): %s. A structural mode ' ...
+                'tens of 1/s left of zero belongs to a network whose carrier neurons sit on the floor or the ceiling of ' ...
+                'the nonlinearity: stable because pinned. Where the overlap of the frozen mode with the structural ' ...
+                'eigenvector is low (the table), as for the bulk-edge mode of the reference network without ' ...
+                'adaptation, the mark is a different eigenvalue of the bulk''s edge from state to state.\n\n'], ...
+                mark_floor, strjoin(off_txt, '; '));
         end
         fprintf(fid, ['AXES: through the origin (`complex_plane_axes`), one unit of Re as long as one unit of Im, ' ...
             'identical in every panel, no break: real axis [%.3g, %.3g] 1/s, imaginary axis [%.3g, %.3g] 1/s. The ' ...
@@ -306,8 +403,33 @@ if cfg.save
             'the bulk, labelled on the outer panels only (real: the bottom row; imaginary: the first column). %s ' ...
             'Marks (open or filled) outside the view, per panel in reading order: %s. Data: `%s`.\n\n'], ...
             g.re_lim, g.y_lim, hidden_ticks_text(g), strjoin(arrayfun(@(v) sprintf('%d', v), reshape(n_marks_out.', 1, []), 'UniformOutput', false), ', '), F.file);
-        fprintf(fid, ['Per panel, over the %d seed(s) of the index: each run gives the median over its calibration ' ...
-            'states, and the table the median of those over seeds with [min, max]. `frozen` is the real part of the ' ...
+        fprintf(fid, ['THE STRUCTURAL MODE (the circles and arrows), per panel, over the %d seed(s) of the index: each run ' ...
+            'gives the median over its calibration states, and the table the median of those over seeds with [min, ' ...
+            'max]. `structural` is the real part of the structural eigenvalue of the weights as a rate, ' ...
+            '(lambda_0 - 1)/tau_d: the linear network; `frozen Re`, `frozen |Im|` the mode with the gains frozen; ' ...
+            '`free Re`, `free Im` its continuation in the full Jacobian; `overlap, frozen` the modulus of the inner ' ...
+            'product of the frozen mode''s eigenvector with the structural one, each normalized (1: the same pattern; ' ...
+            'low: the pattern is spread over several eigenvalues and the choice among them is not sharp, as for the ' ...
+            'bulk-edge mode of the reference network); `overlap, free` the same between the continuation''s dendritic ' ...
+            'pattern and the frozen mode''s, per run and, in the next column, the smallest and largest over every ' ...
+            'state of every seed; `rightmost` the fraction of states at which the mode is the rightmost frozen-gain ' ...
+            'eigenvalue. Rates in 1/s.\n\n'], n_seed);
+        fprintf(fid, ['| network | condition | seeds | structural | frozen Re | frozen \\|Im\\| | free Re | free Im | ' ...
+            'overlap, frozen | overlap, free | overlap, free, all states | rightmost |\n']);
+        fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|\n');
+        for w = 1:n_net
+            for c = 1:n_cond
+                s = S{w, c};
+                if isempty(s); continue; end
+                fprintf(fid, '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | [%.2f, %.2f] | %s |\n', ...
+                    F.networks{w}, F.cond_names{c}, s.n_seeds, mmm(s.lam0_re, '%.3g'), mmm(s.mode_frozen_re, '%.3g'), ...
+                    mmm(s.mode_frozen_im, '%.3g'), mmm(s.mode_cont_re, '%.3g'), mmm(s.mode_cont_im, '%.3g'), ...
+                    mmm(s.mode_ov_M, '%.2f'), mmm(s.mode_cont_ov, '%.2f'), min(s.mode_cont_ov_all), max(s.mode_cont_ov_all), ...
+                    mmm(s.mode_is_rightmost, '%.2f'));
+            end
+        end
+        fprintf(fid, ['\nTHE RIGHTMOST FROZEN-GAIN EIGENVALUE (not drawn; the circles of this figure until Plan 4) and the ' ...
+            'spectrum, the same way. `frozen` is the real part of the ' ...
             'rightmost frozen-gain rate; `continuation` the real and imaginary part of the full-Jacobian eigenvalue ' ...
             'that carries its pattern; `overlap` the modulus of the inner product of the two dendritic patterns, ' ...
             'each normalized (1: the same pattern), per run and, in the next column, the smallest and largest over ' ...
@@ -316,7 +438,7 @@ if cfg.save
             '`unstable states` the fraction of states with any; `abscissa` its rightmost real part (with adaptation, ' ...
             'in a stable network, a single-neuron slow mode); `same at 0.02`, `same at 0.3` the fraction of states ' ...
             'at which the continuation is the same eigenvalue when a candidate needs that dendritic fraction ' ...
-            'instead of 0.1. Rates in 1/s.\n\n'], n_seed);
+            'instead of %g. Rates in 1/s.\n\n'], cfg.x_thr);
         fprintf(fid, ['| network | condition | seeds | frozen Re | continuation Re | continuation Im | overlap | ' ...
             'overlap, all states | x fraction | beyond zero | unstable states | abscissa | same at 0.02 | same at 0.3 |\n']);
         fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n');
@@ -348,20 +470,25 @@ end
 end
 
 %% ------------------------------------------------------------------------
-function z = filtered_modes(folder, d)
-% The eigenvalues of the dense full-Jacobian spectra of d's run that the
-% dendritic-share filter leaves out (xfrac below d.x_thr), every
-% calibration state, as a row. outlier_fig_data keeps the network modes
-% only, so the run's file is read once more here.
-runs = ospec_read_index(folder);
-k = find(strcmp(runs.network, d.network) & strcmp(runs.condition, d.condition) & ...
-    runs.seed1 == d.seed(1) & runs.seed2 == d.seed(2) & runs.ok, 1);
-z = zeros(1, 0);
-if isempty(k); return; end
-R = ospec_load_run(folder, runs(k, :));
-if ~R.has_dense || isempty(R.dense); return; end
-lam = double([R.dense.lam]); xf = double([R.dense.xfrac]);
-z = reshape(lam(xf < d.x_thr & isfinite(lam)), 1, []);
+function x_top = offscale_arrows(ax, m, re_lim, im_lim, r, k, ms, face, lw)
+% Arrows for the marks m that lie outside the window: beyond the left or
+% right edge, a triangle pointing that way at the mark's height (kept
+% inside the window); else beyond the top or bottom, one at the mark's real
+% part. k radii r inside the edge, so that the open and the filled arrow of
+% one mode stand side by side. Marks at one place give one arrow.
+clampy = @(y) min(max(y, im_lim(1) + r), im_lim(2) - r);
+side = {real(m) < re_lim(1), '<', @(z) [repmat(re_lim(1) + k * r, numel(z), 1), clampy(imag(z(:)))]; ...
+    real(m) > re_lim(2), '>', @(z) [repmat(re_lim(2) - k * r, numel(z), 1), clampy(imag(z(:)))]; ...
+    real(m) >= re_lim(1) & real(m) <= re_lim(2) & imag(m) > im_lim(2), '^', @(z) [real(z(:)), repmat(im_lim(2) - k * r, numel(z), 1)]; ...
+    real(m) >= re_lim(1) & real(m) <= re_lim(2) & imag(m) < im_lim(1), 'v', @(z) [real(z(:)), repmat(im_lim(1) + k * r, numel(z), 1)]};
+x_top = zeros(0, 1);                                    % where the arrows at the top edge are (the Im name is up there)
+for q = 1:size(side, 1)
+    if ~any(side{q, 1}); continue; end
+    xy = unique(round(side{q, 3}(m(side{q, 1})), 6), 'rows');
+    if side{q, 2} == '^'; x_top = xy(:, 1); end
+    plot(ax, xy(:, 1), xy(:, 2), side{q, 2}, 'MarkerSize', ms, 'MarkerFaceColor', face, 'MarkerEdgeColor', 'k', ...
+        'LineWidth', lw, 'Clipping', 'off', 'Tag', 'slow_variables_offscale');
+end
 end
 
 function [hidden_re, hidden_im] = covered_ticks(g, z, mark_size, fs, units_per_inch)

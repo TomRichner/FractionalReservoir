@@ -10,11 +10,15 @@ function out = fig_supp7_grouped(cfg)
 % one; simulates nothing; errors (resolve_data_file, in the source
 % figures) when the run lacks one of the first two.
 %
-%   (A)  fig_outlier_slow_variables: the full Jacobian near zero, the
-%        frozen-gain mode and its continuation, networks by conditions.
-%        One seed (the stage's first; cfg.seed picks another). The
-%        eigenvalues its dendritic-share filter leaves out are drawn
-%        faintly in gray (see that function).
+%   (A)  fig_outlier_slow_variables: the full Jacobian near zero, every
+%        eigenvalue in its condition's color; the STRUCTURAL mode with the
+%        gains frozen (open circles) and its continuation (filled),
+%        networks by conditions; an arrow at an edge where the mode lies
+%        beyond it. One seed (the stage's first; cfg.seed
+%        picks another), which is one of the seeds behind B. Plan 4
+%        (FD-059): until then the circles followed the RIGHTMOST
+%        frozen-gain eigenvalue while B followed the structural mode, and
+%        the eigenvalues with a small dendritic share were a gray layer.
 %   (B)  fig_ostruct_summary for THE STRUCTURES OF THE GALLERY S3, in the
 %        gallery's order and under its tile titles (cx_gallery_names): the
 %        detachment of the intended mode (linear axis, the bulk shaded),
@@ -37,6 +41,14 @@ function out = fig_supp7_grouped(cfg)
 %        drawing C from a longer run while A and B read run_dir), else
 %        run_dir. The stand-alone fig_outlier_dwell stays, and the spectral
 %        supplement still draws it as its own figure.
+%
+% SINCE PLAN 4 (FD-059) A's window is fitted to the structural mode's marks
+% and is nearly square, where the one fitted to the rightmost eigenvalue
+% was wide and low, so its rows are taller: the planes are 1.8 in wide
+% (cfg.panel_w_a) and the fitted half-height is 1.25 times the largest
+% |Im| of the marks (cfg.im_pad_a), which keeps the figure under
+% canvas_max_h on the fastmedium run (the text below gives the sizes
+% before that).
 %
 % LAYOUT WITH PANEL C (2026-11-23). To fit 11.8 in (canvas_max_h) with C,
 % A's planes are cfg.panel_w_a wide (1.95 in, centered in their columns,
@@ -89,7 +101,8 @@ arguments
     cfg.height_b    (1,1) double  = 4.7   % inches, B with its structure names (5.7 before panel C)
     cfg.label_rotation (1,1) double = 22  % degrees, the structure names under B (28 before panel C)
     cfg.gallery     (1,1) logical = true
-    cfg.panel_w_a   (1,1) double  = 1.95  % inches, each plane of A (they filled their columns, 2.6 in, before panel C)
+    cfg.panel_w_a   (1,1) double  = 1.8   % inches, each plane of A (they filled their columns, 2.6 in, before panel C; 1.95 until Plan 4, when the window following the structural mode became nearly square)
+    cfg.im_pad_a    (1,1) double  = 1.25  % A's fitted half-height, in largest |Im| of its fitted marks (the source's own default is 1.45)
     cfg.row_gap_a   (1,1) double  = 0.18  % inches between A's two rows (0.25 before)
     cfg.height_c    (1,1) double  = 2.4   % inches, panel C
     cfg.axes_w_c    (1,1) double  = 4.3   % inches, C's axes (about half the canvas; its key to the right)
@@ -123,7 +136,7 @@ width_a = width; width_b = width;
 % Smaller marks than the stand-alone figure's 7 pt: at this width they
 % would reach the tick labels beside the origin.
 [f_slow, t_slow, o_slow] = composite_part(@fig_outlier_slow_variables, cfg, 'networks', cfg.networks, 'seed', cfg.seed, ...
-    'mark_size', 5.5, 'fig_w', width_a, 'panel_w', cfg.panel_w_a, 'row_gap', cfg.row_gap_a);
+    'mark_size', 5.5, 'fig_w', width_a, 'panel_w', cfg.panel_w_a, 'row_gap', cfg.row_gap_a, 'im_pad', cfg.im_pad_a);
 
 % (B): the gallery's structures, when the run has a gallery; drawn at its
 % place's size (its three rows share the structures' axis).
@@ -156,15 +169,18 @@ else
         'kind of structure changes (the balanced reference network; outliers of the block means; a local outlier of ' ...
         'the sparse matrix; low-rank structure added to the weights)'], strjoin(labels, ', '));
 end
-caption = sprintf(['Supplementary Figure S7. (A) The reined-in mode once the adaptive variables respond: the full ' ...
-    'Jacobian''s eigenvalues near zero as rates, rows the networks %s, columns the conditions; the frozen-gain mode ' ...
-    '(open markers) and the eigenvalue of the full Jacobian it continues into (filled), one seed; faint gray: the ' ...
-    'eigenvalues with little weight in the dendritic variables (slow modes of single neurons). (B) The same test ' ...
-    'for other structures: %s. Top: detachment of the intended mode, its real part over the bulk radius, on a ' ...
-    'linear axis with the bulk (-1 to 1) shaded; open diamonds: the same with every gain equal. Middle: responsive ' ...
-    'share of the E (filled) and I (open) neurons. Bottom: the mode''s rate with the slow variables frozen (open) ' ...
-    'and free (filled). Conditions in their colors. %s Figure %.2f by %.2f in.'], ...
-    strjoin(cfg.networks, ', '), what_b, dwell_caption(o_dw), fig.Position(3), fig.Position(4));
+caption = sprintf(['Supplementary Figure S7. (A) The structural mode once the adaptive variables respond: every ' ...
+    'eigenvalue of the full Jacobian near zero as a rate (s^-1), in the condition''s color; rows the networks %s, ' ...
+    'columns the conditions; one seed, network seed [%d %d]. Open circles: the structural mode with the gains frozen ' ...
+    '(the frozen-gain eigenvalue whose eigenvector overlaps most with the structural mode''s; the mode panel B ' ...
+    'follows); filled circles: the eigenvalue of the full Jacobian it continues into; both drawn over the cloud ' ...
+    'with black edges. An arrow at an edge of a panel, pointing out, open or filled: that mark lies beyond the edge ' ...
+    '(panel A''s section says where). (B) The same test for other structures: %s. Top: detachment of the intended ' ...
+    'mode, its real part over the bulk radius, on a linear axis with the bulk (-1 to 1) shaded; open diamonds: the ' ...
+    'linear network of the same weights, Re lambda_mode(W)/R_W. Middle: responsive share of the E (filled) and I ' ...
+    '(open) neurons. Bottom: the mode''s rate with the slow variables frozen (open) and free (filled). Markers: ' ...
+    'median; bars: range (min-max) over %s. Conditions in their colors. %s Figure %.2f by %.2f in.'], ...
+    strjoin(cfg.networks, ', '), o_slow.seed, what_b, realizations_text(o_sum), dwell_caption(o_dw), fig.Position(3), fig.Position(4));
 note = '';
 if ~isempty(gallery_file)
     note = sprintf('The structures of panel B are those of the gallery in `%s`, keys in the outlier_structures stage: %s.', ...
@@ -183,6 +199,16 @@ out.gallery_missing = missing;
 end
 
 %% ------------------------------------------------------------------------
+function s = realizations_text(o_sum)
+% '5 network realizations', from the seeds behind the networks B draws.
+n = o_sum.n_seed_drawn;
+if isscalar(n)
+    s = sprintf('%d network realization%s', n, repmat('s', 1, n ~= 1));
+else
+    s = sprintf('%d to %d network realizations', min(n), max(n));
+end
+end
+
 function s = dwell_caption(o)
 % Panel C's caption paragraph, with the window, seeds and steps of the data drawn.
 q = o.curves(~cellfun(@isempty, o.curves));

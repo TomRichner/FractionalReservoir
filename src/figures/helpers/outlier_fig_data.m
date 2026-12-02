@@ -24,7 +24,9 @@ function F = outlier_fig_data(cfg, caller, kind, want)
 %            in the order to draw; or 'dose': the reference and every
 %            E-to-E level (EEx<a>p<b>) the index holds, by level
 %   x_thr    (name-value; 'slow') the dendritic fraction that makes an
-%            eigenvalue of the full Jacobian a network mode (0.1)
+%            eigenvalue of the full Jacobian a network mode (0.1). It
+%            enters the table's checks of the continuation only; the
+%            figure draws every eigenvalue (d.lam) whatever its share.
 %
 % OUTPUT F
 %   file, folder      the index file and the stage's folder
@@ -48,7 +50,8 @@ function F = outlier_fig_data(cfg, caller, kind, want)
 % Errors (identifier <caller>:...): NoNetwork (a named network is not in
 % the index), NoRuns (nothing finished in the selection), NoSeed (cfg.seed
 % is not a seed of the selection), NeedsDense / NeedsFull (kind 'slow' on
-% runs without the dense full-Jacobian spectra; a figure may ask).
+% runs without the dense full-Jacobian spectra; a figure may ask),
+% NeedsMode (kind 'slow' on runs that did not save the structural mode).
 %
 % See also: ospec_read_index, ospec_load_run, ospec_measures,
 %           ospec_excursions, fig_outlier_plane, fig_outlier_dose,
@@ -161,8 +164,12 @@ end
 %% ------------------------------------------------------------------------
 function d = reduce_plane(R, caller)
 % The frozen-gain spectra at the calibration states as RATES (1/s), each
-% state's own theoretical radius, the null spectra, the uniform-gain
-% rightmost eigenvalue, and the neurons' operating points.
+% state's own theoretical radius, the null spectra, and the neurons'
+% operating points; and THE LINEAR NETWORK of the same weights (f(x) = x:
+% no adaptation, no depression, unit slope), whose Jacobian is
+% (-I + W)/tau_d: its spectrum (R.ref.ev_W - 1)/tau_d and the theoretical
+% bulk radius R.ref.R_struct/tau_d (Plan 4, FD-059). The weights are the
+% same in every condition of a network and seed, so these two are too.
 tau = R.tau_d;
 if ~isequal(R.cell_type_names(:)', {'E', 'I'})
     error([caller ':Types'], 'The figure colors E and I; the run has types %s.', strjoin(R.cell_type_names, ', '));
@@ -172,7 +179,8 @@ d.center = -1 / tau;
 d.z = (R.cal.ev_M - 1) ./ tau;                          % n x n_cal
 d.rad = R.cal.R_eff ./ tau;                             % 1 x n_cal: each state's own theoretical radius
 d.kappa = R.kappa;                                      % the null-calibrated reach, as a factor on the radius
-d.z_uniform = ([R.null.uniform_re] - 1) ./ tau;         % 1 x n_cal: rightmost real part with uniform gains
+d.z_lin = (R.ref.ev_W(:) - 1) ./ tau;                   % n x 1: the linear network's eigenvalues
+d.rad_lin = R.ref.R_struct / tau;                       % its theoretical bulk radius
 nul = cat(3, R.null.ev_null);                           % n x n_draws x n_cal
 d.z_null = (nul - 1) ./ tau;
 d.ratio_theory_med = median(R.ratio_theory, 'omitnan'); % over the whole window
@@ -184,9 +192,15 @@ end
 
 function d = reduce_dose(R)
 % One row of measures (ospec_measures), the ones the dose figure plots or
-% tabulates.
+% tabulates, and linear_ratio: the rightmost real part of the eigenvalues of
+% W over the structural bulk radius, the detachment of the LINEAR network
+% (f(x) = x) of the same weights. (structural_ratio, the horizontal
+% position, is the outlier of the block-mean matrix over that radius: the
+% same where the structure makes an outlier, but about 0.2 in the reference
+% network, whose rightmost eigenvalue is the edge of the bulk, about 1.)
 m = ospec_measures(R);
 r = m.row;
+d.linear_ratio = max(real(R.ref.ev_W)) / R.ref.R_struct;
 keep = {'structural_ratio', 'ratio_theory_med', 'ratio_theory_p05', 'ratio_theory_p95', 'rho_uniform_theory', ...
     'reined_theory', 'frac_on_E', 'frac_on_I', 'gain_ratio_EI', 'kappa', 'lambda_1', 'rate_top_med', 'frac_unstable'};
 for k = 1:numel(keep)
@@ -195,8 +209,12 @@ end
 end
 
 function d = reduce_slow(R, x_thr, caller)
-% The dense full-Jacobian spectra at the calibration states (1/s), the
-% rightmost frozen-gain eigenvalue as a rate, and its continuation.
+% The dense full-Jacobian spectra at the calibration states (1/s): every
+% eigenvalue (lam); the STRUCTURAL mode, the frozen-gain eigenvalue whose
+% eigenvector overlaps most with the structural mode's (ospec_snapshot;
+% the mode S8 panel B follows), as a rate, and its continuation in the full
+% Jacobian; and the same pair for the RIGHTMOST frozen-gain eigenvalue,
+% which the table still reports.
 if ~R.has_dense || isempty(R.dense)
     error([caller ':NeedsDense'], ['The run %s, %s, seed [%d %d] has no dense full-Jacobian spectra: the stage ' ...
         'computes them for its full networks only (cfg.outlier_spectra_full_networks).'], ...
@@ -206,8 +224,18 @@ D = R.dense;
 lam = double([D.lam]); xf = double([D.xfrac]); ov = double([D.ov]);   % N x n_cal
 d.tau_d = R.tau_d;
 d.x_thr = x_thr;
-d.net = lam; d.net(xf < x_thr) = NaN;                   % the network modes; NaN the single-neuron slow ones
-d.n_net = sum(xf >= x_thr, 1);
+d.lam = lam;                                            % N x n_cal: the whole spectrum
+d.n_net = sum(xf >= x_thr, 1);                          % eigenvalues with at least x_thr of their norm^2 in the dendritic variables
+if ~isfield(D, 'mode_lam_M') || ~isfield(D, 'mode_cont')
+    error([caller ':NeedsMode'], ['The run %s, %s, seed [%d %d] did not save the structural mode at its calibration ' ...
+        'states (dense.mode_lam_M, dense.mode_cont): rerun the stage.'], R.network, R.condition, R.seed(1), R.seed(2));
+end
+d.mode_frozen = ([D.mode_lam_M] - 1) ./ R.tau_d;        % 1 x n_cal complex: the structural mode with the gains frozen
+d.mode_cont = [D.mode_cont]; d.mode_cont_ov = [D.mode_cont_ov];
+d.mode_ov_M = [D.mode_ov_M];                            % overlap of that frozen mode with the structural eigenvector
+d.mode_is_rightmost = logical([D.mode_is_rightmost]);
+d.lam0_rate = (R.ref.lam0 - 1) / R.tau_d;               % the structural eigenvalue itself (of W), as a rate
+d.has_slow = R.N > R.n;                                 % adaptation or depression variables beside the dendritic ones
 d.frozen = ([D.lam1_M] - 1) ./ R.tau_d;                 % 1 x n_cal complex
 d.cont = [D.cont]; d.cont_ov = [D.cont_ov]; d.cont_xfrac = [D.cont_xfrac];
 d.n_pos = [D.n_pos]; d.abscissa = [D.abscissa];

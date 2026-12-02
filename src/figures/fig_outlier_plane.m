@@ -11,8 +11,28 @@ function out = fig_outlier_plane(cfg)
 % outliers_complex_plane_v3_alt: "looks awesome ... should go in the paper,
 % or at least the supplement").
 %
-% ROWS are the networks (cfg.networks; the reference and E-to-E x 1.5),
-% COLUMNS the conditions. Each panel overlays the calibration states of ONE
+% ROWS are the networks (cfg.networks; the reference and E-to-E x 1.5).
+% COLUMNS: first THE LINEAR NETWORK of the row's weights (cfg.linear; Plan
+% 4, FD-059), then the conditions.
+%
+% THE LINEAR COLUMN, "Linear (f(x) = x)": the eigenvalues of the Jacobian
+% of the network with no adaptation, no depression and unit slope,
+% (-I + W)/tau_d, in 1/s, from the weights' spectrum the stage saved with
+% every run (no state enters: one spectrum per network and seed). Solid
+% gray circle: the theoretical bulk, radius R_W/tau_d about -1/tau_d. Dots
+% left of the imaginary axis gray, right of it black (they would grow), an
+% outlier clear of the bulk larger and green, as in Figure 1. It replaces
+% the open diamonds the other columns carried until Plan 4 (the rightmost
+% eigenvalue with every gain set to the rms gain): what the weights alone
+% do is now shown as the spectrum of the weights. THE COLUMN HAS ITS OWN
+% WINDOW AND SCALE: its bulk is about three times as wide as the frozen-gain
+% ones (the gains there are well below 1), and a structural outlier is far
+% out, shown beyond a BREAK in the real axis in the rows that have one (the
+% room of the far segment is kept, empty, in the other rows, so the rows
+% share one scale). One unit of Re is as long as one of Im there too. No
+% inset: a linear unit has no operating point.
+%
+% THE CONDITION COLUMNS. Each panel overlays the calibration states of ONE
 % seed (cfg.seed; the first seed of the index by default):
 %   dots      every eigenvalue of the frozen-gain effective connectivity
 %             M = W D at each state, as a rate (lambda - 1)/tau_d in 1/s,
@@ -32,33 +52,33 @@ function out = fig_outlier_plane(cfg)
 %             gains reaches (95th percentile of the null draws).
 %             dashed_circle = false leaves it out (main Figure 5; Tom,
 %             2026-11-22); the window is still sized from that radius.
-%   diamond   where the rightmost eigenvalue would be with every gain equal
-%             (the rms gain): the outlier the weights alone make. Median
-%             over the drawn states.
-%   No ringed markers for the rightmost eigenvalue (Tom, 2026-11-20).
+%   No ringed markers for the rightmost eigenvalue (Tom, 2026-11-20), and
+%   no mark for where the mode would be with equal gains (Plan 4: the linear
+%   column shows what the weights alone do).
 %
-% AXES (complex_plane_axes; docs/Figure_style_guide.md): through the
-% origin, 1:1, IDENTICAL in every panel, ticks only outside the largest
-% dashed circle. The imaginary axis is the stability boundary. The window
-% is fitted once to the six drawn panels (or given: re_lim, im_lim,
-% far_lim): `margin` bulk radii around the center, widened on the right to
-% the rightmost eigenvalue and to any diamond within half a radius of it;
-% diamonds farther out are shown beyond a BREAK in the real axis. There is
-% no break on the left (lead's decision): eigenvalues left of the window
-% (with E-to-E x 1.5 and adaptation, one real eigenvalue per state) are not
-% drawn; the table counts them, over every seed, and the caption paragraph
-% names them.
+% AXES of the condition columns (complex_plane_axes;
+% docs/Figure_style_guide.md): through the origin, 1:1, IDENTICAL in every
+% condition panel, ticks only outside the largest dashed circle. The
+% imaginary axis is the stability boundary. The window is fitted once to
+% the drawn panels (or given: re_lim, im_lim): `margin` bulk radii around
+% the center, widened on the right to the rightmost eigenvalue. NO BREAK in
+% the real axis (until Plan 4 the diamonds needed one); far_lim still
+% draws one when it is given. There is no break on the left (lead's
+% decision): eigenvalues left of the window (with E-to-E x 1.5 and
+% adaptation, one real eigenvalue per state) are not drawn; the table counts
+% them, over every seed, and the caption paragraph names them.
 %
 % SIZE: the figure is manuscript_style canvas_w wide (or fig_w, which a
 % composite sets to its block), laid out for that width, never a wider
-% layout shrunk. Real-axis tick labels sit low enough to clear a diamond on
-% the axis, and ticks whose labels would run together at this width are
+% layout shrunk. Ticks whose labels would run together at this width are
 % left out from the left (the sidecar names them).
 %
-% THE INSET, lower right of each panel (inset = false leaves it out): its
-% top right corner at the panel's right edge, inset_height radii above the
-% panel's bottom edge; it is inset_box inches large and hangs down and left
-% from that corner, below the panel if need be (Tom, 2026-11-22: "bigger";
+% THE INSET, at the lower right corner of each condition panel (inset =
+% false leaves it out): its top right corner at the panel's right edge,
+% inset_height radii above the panel's bottom edge; it is inset_box inches
+% large and hangs down and left from that corner, nearly all of it below
+% the panel since Plan 4: the window has no far segment any more whose
+% empty lower right held it, so the bulk fills the panel (Tom, 2026-11-22: "bigger";
 % the rows are spaced for it: inset_clear inches from an inset's bottom to
 % the top of the row below, 0.08 by default). The
 % firing-rate nonlinearity, the piecewise sigmoid centered on 0, and one
@@ -82,7 +102,7 @@ function out = fig_outlier_plane(cfg)
 % (below it is the inset).
 % Fig_Outlier_Plane_table.md has a caption paragraph and, per panel, as
 % the median and range over ALL seeds of the index: the radius, kappa, the
-% detachment, the diamond, the marked eigenvalues per state (all, right of
+% detachment, the marked eigenvalues per state (all, right of
 % the center, right of zero) with the null's count, the eigenvalues left
 % of the window, and the fractions of E and I neurons on the sloped part,
 % the floor and the ceiling.
@@ -105,7 +125,15 @@ arguments
     cfg.outlier_factor (1,1) double {mustBePositive} = 1.03
     cfg.re_lim double             = []    % [lo hi] 1/s; [] = fitted to the drawn panels
     cfg.im_lim double             = []
-    cfg.far_lim double            = []    % [f1 f2] beyond a break; [] = fitted (a break only if a diamond is far out)
+    cfg.far_lim double            = []    % [f1 f2] beyond a break in the condition columns; [] = no break
+    cfg.linear (1,1) logical      = true  % the leftmost column: the linear network of the row's weights
+    cfg.lin_title (1,:) char      = 'Linear (f(x) = x)'
+    cfg.lin_margin (1,1) double {mustBePositive} = 1.15   % the linear column's window, in its largest bulk radii from the center
+    cfg.lin_far_width double      = []    % width of its far segment, 1/s; [] = 0.6 of its largest bulk radius
+    cfg.lin_dot_size (1,1) double = 6
+    cfg.lin_outlier_size (1,1) double = 36
+    cfg.lin_left_gray (1,1) double {mustBeGreaterThanOrEqual(cfg.lin_left_gray, 0), mustBeLessThanOrEqual(cfg.lin_left_gray, 1)} = 0.62   % gray level of its dots left of the boundary
+    cfg.lin_outlier_color (1,3) double = [0 0.6 0]   % its outlier far to the right (Figure 1's green)
     cfg.margin (1,1) double {mustBePositive} = 1.2     % the fitted window, in largest dashed radii from the center
     cfg.tick_step double          = []
     cfg.dot_size (1,1) double     = 5
@@ -117,8 +145,8 @@ arguments
     cfg.inset_size (1,1) double   = 1.5
     cfg.inset_alpha (1,1) double  = 0.2
     cfg.inset_seed (1,1) double   = 1
-    cfg.inset_height (1,1) double {mustBePositive} = 0.62   % the inset's TOP, in largest dashed radii above the panel's bottom edge
-    cfg.inset_box (1,2) double {mustBePositive} = [1.3 1.05] % the inset's [width height], inches, hanging from its top right corner
+    cfg.inset_height (1,1) double {mustBePositive} = 0.06  % the inset's TOP, in largest dashed radii above the panel's bottom edge (0.62 while a far segment kept the lower right of the panel empty)
+    cfg.inset_box (1,2) double {mustBePositive} = [1.2 0.97] % the inset's [width height], inches, hanging from its top right corner ([1.3 1.05] with three columns)
     cfg.inset_marks (1,1) logical = true    % the letters E and I on the inset
     cfg.inset_mark_fs double = []           % [] = manuscript_style tick_fs
     cfg.inset_mark_pull (1,1) double {mustBeNonnegative, mustBeLessThan(cfg.inset_mark_pull, 1)} = 0   % share of the white gap between each letter and the curve taken out (0: as placed)
@@ -142,8 +170,19 @@ for w = 1:n_net
         d = F.D{w, c, F.i_seed};
         if isempty(d); continue; end
         p = struct('d', d, 'center', d.center, 'rad', median(d.rad), 'rad_cal', d.kappa * median(d.rad), ...
-            'diamond', median(d.z_uniform), 'is_out', abs(d.z - d.center) > f .* d.rad);
+            'is_out', abs(d.z - d.center) > f .* d.rad);
         P{w, c} = p;
+    end
+end
+% The linear network of each row: the weights are the same in every
+% condition of a network and seed, so the first condition that ran has them.
+L = cell(n_net, 1);
+if cfg.linear
+    for w = 1:n_net
+        c = find(~cellfun(@isempty, P(w, :)), 1);
+        if isempty(c); continue; end
+        d = P{w, c}.d;
+        L{w} = struct('z', d.z_lin, 'rad', d.rad_lin, 'center', d.center);
     end
 end
 drawn = [P{~cellfun(@isempty, P)}];
@@ -169,18 +208,23 @@ g = complex_plane_axes([], axes_args{:});
 fig_w = cfg.fig_w; if isempty(fig_w); fig_w = st.canvas_w; end
 if isempty(cfg.inset_mark_fs); cfg.inset_mark_fs = st.tick_fs; end
 left = 0.5; right = 0.05; col_gap = 0.22; bottom = 0.08;
-pw = (fig_w - left - right - (n_cond - 1) * col_gap) / n_cond;
+n_lin = double(cfg.linear && any(~cellfun(@isempty, L)));   % 1: the linear column is drawn, left of the conditions
+n_col = n_cond + n_lin;
+pw = (fig_w - left - right - (n_col - 1) * col_gap) / n_col;
 ph = pw * diff(g.y_lim) / diff(g.x_lim);
 pt_in = 1 / 72;
-% A tick whose label a dot or a diamond of ANY panel would lie on is left out
-% of every panel (the panels share their ticks); the sidecar names it.
-% The real-axis tick labels sit low enough to clear a diamond on the axis
-% (MarkerSize 9 reaches about 6.5 pt from its center), not at the 1.5 tick
-% lengths of complex_plane_axes, where at 9 in every far tick was under one.
-re_label_y = -max(1.5 * 0.018 * diff(g.y_lim), 7.5 / 72 * diff(g.x_lim) / pw);
+% The linear column's own window, for a panel of this shape.
+G = [];
+if n_lin; G = linear_window(cfg, L, ph / pw, st.tick_fs, st.axis_lw, pw); end
+% A tick whose label a dot of ANY condition panel would lie on is left out
+% of every condition panel (they share their ticks); the sidecar names it.
+% The real-axis tick labels are where complex_plane_axes puts them, 1.5
+% tick lengths under the axis (until Plan 4 they were lowered to clear a
+% diamond on the axis).
+re_label_y = -1.5 * 0.018 * diff(g.y_lim);
 [hidden_re, hidden_im] = covered_ticks(g, P, cfg, st.tick_fs, diff(g.x_lim) / pw, re_label_y);
 % Of the real-axis ticks left, the labels must not run into each other at
-% this width (the far segment beyond a break held 30, 35 and 40 within half
+% this width (a far segment beyond a break held 30, 35 and 40 within half
 % an inch): from the left, a tick is kept when its label clears the last
 % one kept. The sidecar names those left out.
 [keep_re, thinned_re] = spaced_ticks(g, setdiff(g.re_ticks, hidden_re), st.tick_fs, pw / diff(g.x_lim));
@@ -200,6 +244,8 @@ for c = 1:n_cond
     if ~isempty(k) && numel(t) > 16; t = {t(1:k - 1), t(k + 1:end)}; end
     titles{c} = t;
 end
+if n_lin; titles = [{cfg.lin_title}, titles]; end
+title_colors = [repmat({[0 0 0]}, 1, n_lin), F.colors];
 n_title_lines = max(cellfun(@(t) numel(cellstr(t)), titles));
 top_m = 0.5 * st.tick_fs * pt_in + 0.06 + 1.25 * n_title_lines * st.title_fs * pt_in;
 % The inset hangs from its top right corner (inset_height radii above the
@@ -218,22 +264,40 @@ ei_col = [st.E_color; st.I_color];                % the manuscript's one E and o
 rs = RandStream('mt19937ar', 'Seed', cfg.inset_seed);   % private: the jitter does not touch the global stream
 th = linspace(0, 2 * pi, 361);
 n_not_drawn = zeros(n_net, n_cond); n_marked_drawn = zeros(n_net, n_cond);
+% THE AXIS NAMES ONCE, on the first panel (as Figure 1): with the linear
+% column, Re is written in its top panel, under the tick labels at the
+% right edge of the panel, where the room of the far segment is empty or
+% holds one dot on the axis; no condition panel has room for it (until Plan
+% 4 it sat above the real axis in the bottom row, over the far segment
+% beyond the break; in the window without a break the bulk is there, and
+% below the axis too). Without the linear column: under the tick labels of
+% the bottom row (complex_plane_axes' 'below').
+RE_NAME = {'', 'Re (s^{-1})'};
+if n_lin; RE_NAME{2} = ''; end
+lin_drawn = repmat(struct('n_left', 0, 'n_right', 0, 'n_outlier', 0, 'n_not_drawn', 0), n_net, 1);
 for w = 1:n_net
-    for c = 1:n_cond
-        ax = axes(fig, 'Units', 'inches', 'Position', ...
-            [left + (c - 1) * (pw + col_gap), bottom + (n_net - w) * (ph + row_gap), pw, ph]);
-        names = {'re_label', '', 'im_label', ''};       % the names once per row and per column
-        if c == 1;     names{4} = 'Im (s^{-1})'; end
-        cp = complex_plane_axes(ax, axes_args{:}, names{:});
-        if w == n_net
-            % Re at the right end of the real axis, ABOVE it, since below it
-            % is the inset; high enough to clear a diamond on the axis.
-            text(ax, cp.x_lim(2), 7.5 * pt_in * diff(cp.x_lim) / pw, 'Re (s^{-1})', 'HorizontalAlignment', 'right', ...
-                'VerticalAlignment', 'bottom', 'FontSize', st.label_fs, 'Interpreter', 'tex', 'Tag', 'complex_plane_axes', ...
+    y_row = bottom + (n_net - w) * (ph + row_gap);
+    if n_lin
+        % The linear network of this row's weights, on its own window.
+        ax = axes(fig, 'Units', 'inches', 'Position', [left, y_row, pw, ph], 'Tag', 'fig_outlier_plane_linear');
+        [lin_drawn(w), cl] = draw_linear(ax, G, w, L{w}, cfg, gray, th, '');
+        if w == 1
+            text(ax, cl.x_lim(2), -1.5 * 0.018 * diff(cl.y_lim), {' ', 'Re (s^{-1})'}, 'HorizontalAlignment', 'right', ...
+                'VerticalAlignment', 'top', 'FontSize', st.tick_fs, 'Interpreter', 'tex', 'Tag', 'complex_plane_axes', ...
                 'HandleVisibility', 'off', 'Clipping', 'off');
+            title(ax, titles{1}, 'FontSize', st.title_fs, 'FontWeight', 'normal', 'Color', title_colors{1}, ...
+                'Units', 'data', 'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center', 'Interpreter', 'none', ...
+                'Position', [mean(cl.x_lim), cl.y_lim(2) + (0.5 * st.tick_fs * pt_in + 0.06) * diff(cl.x_lim) / pw, 0]);
         end
+        set(ax.YLabel, 'String', F.net_labels{w}, 'FontSize', st.label_fs, 'Visible', 'on', 'Color', 'k');
+    end
+    for c = 1:n_cond
+        k_col = c + n_lin;                              % the column on the page
+        ax = axes(fig, 'Units', 'inches', 'Position', [left + (k_col - 1) * (pw + col_gap), y_row, pw, ph]);
+        names = {'re_label', RE_NAME{1 + (w == n_net)}, 'im_label', ''};   % the names once per row and per column
+        if k_col == 1; names{4} = 'Im (s^{-1})'; end
+        cp = complex_plane_axes(ax, axes_args{:}, names{:});
         remove_ticks(cp, hidden_re, hidden_im);
-        lower_re_labels(cp, re_label_y);
         p = P{w, c};
         if ~isempty(p)
             col = F.colors{c};
@@ -248,7 +312,6 @@ for w = 1:n_net
             zs = z(shown & ~is_out); zo = z(shown & is_out);
             scatter(ax, cp.x(real(zs)), imag(zs), cfg.dot_size, col, 'filled', 'MarkerFaceAlpha', cfg.dot_alpha, 'MarkerEdgeColor', 'none');
             scatter(ax, cp.x(real(zo)), imag(zo), cfg.outlier_size, col, 'filled', 'MarkerFaceAlpha', 1, 'MarkerEdgeColor', 'none');
-            plot(ax, cp.x(p.diamond), 0, 'd', 'MarkerSize', 9, 'MarkerFaceColor', 'w', 'MarkerEdgeColor', 'k', 'LineWidth', 1.25);
         end
         set(ax, 'XLim', cp.x_lim, 'YLim', cp.y_lim);    % plotting must not have moved them
         if cfg.inset && ~isempty(p)
@@ -260,11 +323,11 @@ for w = 1:n_net
         end
         if w == 1
             % Raised above the top tick label of the imaginary axis.
-            title(ax, titles{c}, 'FontSize', st.title_fs, 'FontWeight', 'normal', 'Color', F.colors{c}, ...
+            title(ax, titles{k_col}, 'FontSize', st.title_fs, 'FontWeight', 'normal', 'Color', title_colors{k_col}, ...
                 'Units', 'data', 'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center', ...
                 'Position', [mean(cp.x_lim), cp.y_lim(2) + (0.5 * st.tick_fs * pt_in + 0.06) * diff(cp.x_lim) / pw, 0]);
         end
-        if c == 1
+        if k_col == 1
             set(ax.YLabel, 'String', F.net_labels{w}, 'FontSize', st.label_fs, 'Visible', 'on', 'Color', 'k');
         end
     end
@@ -277,9 +340,15 @@ for w = 1:n_net
         S{w, c} = panel_numbers(squeeze(F.D(w, c, :)), f, g.re_lim(1), cfg.inset_u_lim);
     end
 end
+% The linear network of each row, over every seed (one spectrum per seed).
+SL = cell(n_net, 1);
+for w = 1:n_net
+    SL{w} = linear_numbers(squeeze(F.D(w, :, :)));
+end
 
 fig_tag = 'Fig_Outlier_Plane';
-out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'window', g, 'numbers', {S}, 'seed', F.seeds(F.i_seed, :));
+out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'window', g, 'numbers', {S}, 'seed', F.seeds(F.i_seed, :), ...
+    'linear_window', G, 'linear_numbers', {SL});
 if cfg.save
     if cfg.images; save_figure_stable(out_dir, fig_tag, fig); end
     out.files = existing_outputs(out_dir, fig_tag);
@@ -287,7 +356,7 @@ if cfg.save
     fid = fopen(fullfile(out_dir, table_name), 'w');
     if fid > 0
         closer = onCleanup(@() fclose(fid));
-        write_table(fid, fig_tag, F, P, S, g, W, cfg, rad_max, c0, n_not_drawn, n_marked_drawn);
+        write_table(fid, fig_tag, F, P, S, g, cfg, rad_max, c0, n_not_drawn, n_marked_drawn, G, L, SL, lin_drawn);
         clear closer
         out.files{end + 1} = table_name;
     end
@@ -307,8 +376,13 @@ end
 
 %% ------------------------------------------------------------------------
 function W = fit_window(cfg, drawn, c0, rad_max)
-% The window of every panel: given, or fitted to the drawn panels. Also the
-% left edge of the inset (plotted x) and the room the inset needs.
+% The window of every condition panel: given, or fitted to the drawn
+% panels: `margin` largest bulk radii around the center, the right end at
+% least a little right of zero and of the rightmost eigenvalue in view. No
+% break unless far_lim is given. (Until Plan 4 the window was also widened
+% to the equal-gain diamonds, with a break for the far ones, and to give
+% the inset 1.1 radii of width right of the bulk; without the far segment
+% the inset hangs from the panel's lower right corner instead.)
 m = cfg.margin;
 im_lim = [-m, m] * rad_max;
 re_lim = [c0 - m * rad_max, max(c0 + m * rad_max, 0.1 * rad_max)];
@@ -316,47 +390,164 @@ if ~isempty(cfg.im_lim); im_lim = cfg.im_lim(:)'; end
 if ~isempty(cfg.re_lim); re_lim = cfg.re_lim(:)'; end
 far_lim = cfg.far_lim(:)';
 pad = 0.08 * rad_max;
-diamonds = [drawn.diamond];
 if isempty(cfg.re_lim)
     z = [];
     for k = 1:numel(drawn); z = [z; drawn(k).d.z(:)]; end %#ok<AGROW>
     z = z(abs(imag(z)) <= im_lim(2));
     re_lim(2) = max(re_lim(2), max(real(z)) + pad);
-    if isempty(far_lim)
-        near = diamonds <= re_lim(2) + 0.5 * rad_max;       % a diamond this close widens the window; farther, a break
-        while any(near & diamonds + 2 * pad > re_lim(2))
-            re_lim(2) = max(diamonds(near)) + 2 * pad;
-            near = diamonds <= re_lim(2) + 0.5 * rad_max;
-        end
-        if any(~near)
-            far_lim = [min(diamonds(~near)) - 0.22 * rad_max, max(diamonds(~near)) + 0.22 * rad_max];
-        end
-    end
 end
 if ~isempty(far_lim) && far_lim(1) <= re_lim(2)
     error('fig_outlier_plane:Window', 'far_lim must begin right of the main window, which ends at %.3g 1/s.', re_lim(2));
 end
-visible = diamonds >= re_lim(1) & diamonds <= re_lim(2);
-if ~isempty(far_lim); visible = visible | (diamonds >= far_lim(1) & diamonds <= far_lim(2)); end
-if any(~visible)
-    error('fig_outlier_plane:MarkOutside', 'A uniform-gain diamond (%.3g 1/s) is outside the window: widen re_lim or move far_lim.', ...
-        diamonds(find(~visible, 1)));
-end
 W.gap = 0.16 * rad_max;
-% The inset begins just right of the largest dashed circle and runs to the
-% right edge; it gets at least 1.1 radii of width (fitted windows only).
-W.inset_x = min(c0 + 1.03 * rad_max, re_lim(2));
-need = 1.1 * rad_max;
-if cfg.inset && isempty(cfg.re_lim) && isempty(cfg.far_lim)
-    width = re_lim(2) - W.inset_x;
-    if ~isempty(far_lim); width = width + W.gap + diff(far_lim); end
-    if width < need
-        if isempty(far_lim); re_lim(2) = re_lim(2) + need - width; else; far_lim(2) = far_lim(2) + need - width; end
-    end
-end
 W.re_lim = re_lim; W.im_lim = im_lim; W.far_lim = far_lim;
 W.tick_step = cfg.tick_step;
 if isempty(W.tick_step); W.tick_step = nice_step(rad_max / 1.8); end
+end
+
+function G = linear_window(cfg, L, aspect, fs, lw, pw)
+% The window of the linear column, one geometry for every row: lin_margin
+% largest bulk radii about the center; eigenvalues a little outside the
+% bulk widen it; an eigenvalue farther right (a structural outlier) gets a
+% far segment beyond a break, placed per row about that row's outlier(s)
+% and of one width, whose room every row keeps. The imaginary limits make
+% the window the shape of the panel (aspect = height / width), so that one
+% unit of Re is as long as one of Im and the panel is filled.
+% Ticks, the fewest that give the scale: one pair on the imaginary axis
+% just outside the bulk, one on the real axis right of the bulk, and one
+% round value in a far segment (the main one gives way to it where their
+% labels would meet).
+have = find(~cellfun(@isempty, L))';
+c0 = L{have(1)}.center;
+rad = max(cellfun(@(l) l.rad, L(have)));
+m = cfg.lin_margin;
+pad = 0.08 * rad;
+step = nice_step(rad / 1.8);
+re_lim = [c0 - m * rad, max(c0 + m * rad, 0.1 * rad)];
+re_tick = step * ceil((c0 + 1.02 * rad) / step);            % the first round value right of the bulk
+re_lim(2) = max(re_lim(2), re_tick + pad);
+near_hi = max(c0 + 1.6 * rad, re_lim(2));                   % farther right than this: beyond a break
+z_far = cell(numel(L), 1);
+for w = have
+    zr = real(L{w}.z);
+    if any(zr > re_lim(2) - pad & zr <= near_hi); re_lim(2) = max(zr(zr <= near_hi)) + pad; end
+    z_far{w} = zr(zr > near_hi);
+end
+has_far = ~cellfun(@isempty, z_far);
+far_w = cfg.lin_far_width; if isempty(far_w); far_w = 0.6 * rad; end
+gap = 0.12 * rad;
+% The imaginary half-height: the bulk with its margin and every eigenvalue
+% in view, and no less than the panel's shape asks; when the eigenvalues
+% ask for more, the real window grows on both sides to keep the shape.
+z_all = cell2mat(cellfun(@(l) l.z(:), L(have), 'UniformOutput', false));
+half = max(m * rad, 1.06 * max(abs(imag(z_all))));
+x_span = diff(re_lim) + any(has_far) * (gap + far_w);
+if 2 * half / aspect > x_span
+    re_lim = re_lim + [-1 1] * (2 * half / aspect - x_span) / 2;
+    near_hi = max(near_hi, re_lim(2));
+else
+    half = x_span * aspect / 2;
+end
+far = cell(numel(L), 1);
+for w = find(has_far)'
+    zr = z_far{w}(z_far{w} > near_hi);
+    if isempty(zr); has_far(w) = false; continue; end
+    span = [min(zr), max(zr)];
+    if diff(span) > 0.8 * far_w
+        error('fig_outlier_plane:LinearFarSpread', ['The linear network of row %d has eigenvalues from %.3g to %.3g 1/s ' ...
+            'right of the window; the far segment is %.3g wide (lin_far_width).'], w, span(1), span(2), far_w);
+    end
+    f1 = max(re_lim(2) + 1e-6 * rad, mean(span) - far_w / 2);
+    far{w} = [f1, f1 + far_w];
+end
+im_tick = step * ceil(1.15 * rad / step);                   % its label clear of the top of the circle
+if im_tick > 0.95 * half; im_tick = step * ceil(1.02 * rad / step); end
+if im_tick > 0.95 * half; im_tick = []; end
+im_ticks = [-im_tick, im_tick];
+in_per_unit = pw / (diff(re_lim) + any(has_far) * (gap + far_w));
+label_w = @(t) 0.56 * fs / 72 * (numel(sprintf('%g', abs(t))) + (t < 0));
+G = struct('re_lim', re_lim, 'im_lim', [-half, half], 'gap', gap, 'far_width', far_w, 'rad', rad, 'center', c0, ...
+    'tick_step', step, 'im_ticks', im_ticks, 'in_per_unit', in_per_unit, 'has_far', has_far);
+G.far = far; G.re_ticks = cell(numel(L), 1); G.args = cell(numel(L), 1); G.dropped_re_tick = nan(numel(L), 1);
+base = {'re_lim', re_lim, 'im_lim', [-half, half], 'tick_step', step, 'im_ticks', im_ticks, 'font_size', fs, 'line_width', lw};
+proto = far(find(has_far, 1));
+for w = have
+    ticks = re_tick;
+    args = base;
+    if has_far(w)
+        tf = round(mean(far{w}) / 10) * 10;                 % a round value at the outlier
+        if tf < far{w}(1) || tf > far{w}(2); tf = round(mean(far{w})); end
+        x_far = re_lim(2) + gap + (tf - far{w}(1));
+        if (x_far - re_tick) * in_per_unit < (label_w(re_tick) + label_w(tf)) / 2 + 0.1
+            G.dropped_re_tick(w) = re_tick; ticks = [];     % the far value is the one labeled
+        end
+        ticks = [ticks, tf]; %#ok<AGROW>
+        args = [args, {'far_lim', far{w}, 'gap', gap}]; %#ok<AGROW>
+    elseif ~isempty(proto)
+        args = [args, {'far_lim', proto{1}, 'gap', gap, 'draw_far', false}]; %#ok<AGROW>
+    end
+    G.re_ticks{w} = ticks;
+    G.args{w} = [args, {'re_ticks', ticks}];
+end
+end
+
+function [s, cp] = draw_linear(ax, G, w, l, cfg, gray, th, re_label)
+% One panel of the linear column: the bulk circle, the eigenvalues left of
+% the stability boundary gray and first, right of it black on top, an
+% outlier clear of the bulk and right of it larger and green (Figure 1's
+% rule and colors: fig_main1_concept_networks).
+s = struct('n_left', 0, 'n_right', 0, 'n_outlier', 0, 'n_not_drawn', 0);
+if isempty(l)
+    cp = complex_plane_axes(ax, 're_lim', G.re_lim, 'im_lim', G.im_lim, 're_ticks', [], 'im_ticks', G.im_ticks, 're_label', '', 'im_label', '');
+    return
+end
+cp = complex_plane_axes(ax, G.args{w}{:}, 're_label', re_label, 'im_label', 'Im (s^{-1})');
+plot(ax, cp.x(l.center + l.rad * cos(th)), l.rad * sin(th), '-', 'Color', gray, 'LineWidth', 1.5);
+z = l.z(:);
+hi = G.re_lim(2); if G.has_far(w); hi = G.far{w}(2); end
+shown = real(z) >= G.re_lim(1) & real(z) <= hi & abs(imag(z)) <= G.im_lim(2) & ~cp.in_break(real(z));
+is_out = abs(z - l.center) > 1.2 * l.rad & real(z) > l.center + l.rad;
+crossed = real(z) > 0;
+sides = {~crossed, cfg.lin_left_gray * [1 1 1], 'linear_eig_left'; crossed, [0 0 0], 'linear_eig_right'};
+for q = 1:2
+    zs = z(shown & ~is_out & sides{q, 1});
+    scatter(ax, cp.x(real(zs)), imag(zs), cfg.lin_dot_size, sides{q, 2}, 'filled', 'MarkerEdgeColor', 'none', 'Tag', sides{q, 3});
+end
+zo = z(shown & is_out);
+scatter(ax, cp.x(real(zo)), imag(zo), cfg.lin_outlier_size, cfg.lin_outlier_color, 'filled', 'MarkerEdgeColor', 'none', ...
+    'Tag', 'linear_eig_outlier');
+set(ax, 'XLim', cp.x_lim, 'YLim', cp.y_lim);
+s.n_left = nnz(shown & ~is_out & ~crossed); s.n_right = nnz(shown & ~is_out & crossed);
+s.n_outlier = nnz(shown & is_out); s.n_not_drawn = nnz(~shown);
+end
+
+function s = linear_numbers(runs)
+% The linear network of one row over every seed (runs: conditions by seeds;
+% the weights are the same in every condition, so each seed's first run).
+% One value per seed: the bulk radius, the rightmost real part, the number
+% of eigenvalues right of zero, the outliers (Figure 1's rule against the
+% seed's own radius) and the rightmost outlier.
+s = [];
+n_seed = size(runs, 2);
+keep = false(1, n_seed);
+v = struct('rad', nan(1, n_seed), 'rightmost', nan(1, n_seed), 'n_right', nan(1, n_seed), ...
+    'n_outlier', nan(1, n_seed), 'outlier', nan(1, n_seed), 'seeds', zeros(n_seed, 2));
+for k = 1:n_seed
+    c = find(~cellfun(@isempty, runs(:, k)), 1);
+    if isempty(c); continue; end
+    d = runs{c, k}; keep(k) = true;
+    z = d.z_lin;
+    is_out = abs(z - d.center) > 1.2 * d.rad_lin & real(z) > d.center + d.rad_lin;
+    v.rad(k) = d.rad_lin; v.rightmost(k) = max(real(z)); v.n_right(k) = nnz(real(z) > 0);
+    v.n_outlier(k) = nnz(is_out); v.seeds(k, :) = d.seed;
+    if any(is_out); v.outlier(k) = max(real(z(is_out))); end
+end
+if ~any(keep); return; end
+s = v;
+for name = {'rad', 'rightmost', 'n_right', 'n_outlier', 'outlier'}
+    s.(name{1}) = v.(name{1})(keep);
+end
+s.seeds = v.seeds(keep, :);
 end
 
 function [keep, dropped] = spaced_ticks(g, ticks, fs, in_per_unit)
@@ -447,7 +638,7 @@ function s = panel_numbers(runs, f, re_left, u_lim)
 runs = runs(~cellfun(@isempty, runs));
 if isempty(runs); s = []; return; end
 n = numel(runs);
-fields = {'rad', 'kappa', 'detachment', 'diamond', 'n_marked', 'n_marked_right', 'n_marked_unstable', 'n_beyond', ...
+fields = {'rad', 'kappa', 'detachment', 'n_marked', 'n_marked_right', 'n_marked_unstable', 'n_beyond', ...
     'n_marked_null', 'n_left', 'left_lo', 'left_hi', 'E_slope', 'E_floor', 'E_ceil', 'I_slope', 'I_floor', 'I_ceil', 'u_beyond'};
 s = cell2struct(repmat({nan(1, n)}, numel(fields), 1), fields, 1);
 s.seeds = zeros(n, 2);
@@ -459,7 +650,6 @@ for k = 1:n
     s.rad(k) = median(d.rad);
     s.kappa(k) = d.kappa;
     s.detachment(k) = d.ratio_theory_med;
-    s.diamond(k) = median(d.z_uniform);
     s.n_marked(k) = mean(sum(out, 1));
     s.n_marked_right(k) = mean(sum(out & real(d.z) > d.center, 1));
     s.n_marked_unstable(k) = mean(sum(out & real(d.z) > 0, 1));
@@ -482,17 +672,17 @@ for k = 1:n
 end
 end
 
-function write_table(fid, fig_tag, F, P, S, g, W, cfg, rad_max, c0, n_not_drawn, n_marked_drawn)
+function write_table(fid, fig_tag, F, P, S, g, cfg, rad_max, c0, n_not_drawn, n_marked_drawn, G, L, SL, lin_drawn)
 f = cfg.outlier_factor;
 [n_net, n_cond, n_seed] = size(F.D);
 first = F.D{find(~cellfun(@isempty, F.D), 1)};
 seed = F.seeds(F.i_seed, :);
 if isempty(g.far_lim)
-    break_txt = 'There is no break in the real axis.';
+    break_txt = 'There is no break in the real axis of the condition panels.';
 else
-    break_txt = sprintf(['THE REAL AXIS IS BROKEN: the stretch from %.3g to %.3g 1/s is left out (the gap, with a slanted ' ...
+    break_txt = sprintf(['THE REAL AXIS OF THE CONDITION PANELS IS BROKEN: the stretch from %.3g to %.3g 1/s is left out (the gap, with a slanted ' ...
         'stroke on each side), and the segment to its right runs from %.3g to %.3g 1/s at the same scale; it is drawn in ' ...
-        'every panel.'], g.re_lim(2), g.far_lim(1), g.far_lim);
+        'every condition panel.'], g.re_lim(2), g.far_lim(1), g.far_lim);
 end
 % The eigenvalues left of the window, named: which panels have them, and where.
 left_txt = {};
@@ -522,19 +712,66 @@ else
     dash_name = 'such circle';
 end
 fprintf(fid, '# %s\n\n', fig_tag);
-fprintf(fid, ['Rows: the networks (%s). Columns: the conditions. Each panel overlays the %d calibration states of one ' ...
+if isempty(G)
+    lin_cols = 'Columns: the conditions.';
+else
+    lin_cols = 'Columns: the linear network of the row''s weights, then the conditions.';
+    far_rows = find(G.has_far)';
+    if isempty(far_rows)
+        lin_break = 'No eigenvalue lies far right of the bulk, so its real axis has no break.';
+    else
+        parts = arrayfun(@(w) sprintf('%s: the stretch from %.3g to %.3g 1/s is left out and the segment beyond it runs from %.3g to %.3g 1/s', ...
+            F.networks{w}, G.re_lim(2), G.far{w}(1), G.far{w}), far_rows, 'UniformOutput', false);
+        lin_break = sprintf(['ITS REAL AXIS IS BROKEN in the rows with an eigenvalue far right of the bulk (%s; the gap has a ' ...
+            'slanted stroke on each side, the scale is the same on both sides); the other rows keep the room of that ' ...
+            'segment empty, so that the rows share one scale.'], strjoin(parts, '; '));
+    end
+    ticks_txt = '';
+    if any(~isnan(G.dropped_re_tick))
+        ticks_txt = sprintf(' In a row with a break the real-axis tick at %g 1/s gives way to the one at the outlier.', ...
+            G.dropped_re_tick(find(~isnan(G.dropped_re_tick), 1)));
+    end
+    fprintf(fid, ['FIRST COLUMN, "%s": the network with the row''s weights and a linear unit in place of the neuron (no ' ...
+        'adaptation, no depression, slope 1 everywhere). Its Jacobian is (-I + W)/tau_d, so the dots are the eigenvalues ' ...
+        'of the weight matrix W drawn as rates (lambda - 1)/tau_d in 1/s, one spectrum per network (no state enters), ' ...
+        'network seed [%d %d]. SOLID GRAY CIRCLE: the theoretical bulk of W, centered on -1/tau_d = %.3g 1/s, radius ' ...
+        'R_W/tau_d. GRAY DOTS: eigenvalues left of the imaginary axis; BLACK DOTS: right of it, directions that grow in ' ...
+        'the linear network; LARGER GREEN DOT: an outlier, an eigenvalue farther from the center than 1.2 bulk radii and ' ...
+        'right of the bulk. This column is what the weights alone do; the condition columns show what is left of it at ' ...
+        'the states the network visits. THE COLUMN HAS ITS OWN WINDOW AND SCALE (the bulk of W is about three times as ' ...
+        'wide as the frozen-gain ones): real axis [%.3g, %.3g] 1/s, imaginary axis [%.3g, %.3g] 1/s, one unit of Re as ' ...
+        'long as one of Im; ticks at %s 1/s on the imaginary axis and, per row, at %s 1/s on the real axis.%s %s No ' ...
+        'inset in this column: a linear unit has no operating point.\n\n'], cfg.lin_title, seed, c0, G.re_lim, G.im_lim, ...
+        strjoin(compose('%g', G.im_ticks), ', '), ...
+        strjoin(cellfun(@(t) strjoin([compose('%g', t), repmat({'none'}, 1, isempty(t))], ', '), G.re_ticks(~cellfun(@isempty, L)), 'UniformOutput', false), ' / '), ...
+        ticks_txt, lin_break);
+    fprintf(fid, ['The linear network per row, median over the %d seed(s) with [min, max]: the bulk radius R_W/tau_d, the ' ...
+        'rightmost real part of its eigenvalues, the number of eigenvalues right of zero, the number of outliers and the ' ...
+        'rightmost outlier; then, for the drawn seed, the dots in view (gray, black, green) and those not drawn.\n\n'], n_seed);
+    fprintf(fid, ['| network | seeds | bulk radius (1/s) | rightmost Re (1/s) | right of zero | outliers | outlier Re (1/s) | ' ...
+        'drawn: radius (1/s) | drawn: rightmost Re (1/s) | drawn: gray | drawn: black | drawn: green | not drawn |\n']);
+    fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|---|\n');
+    for w = 1:n_net
+        s = SL{w};
+        if isempty(s) || isempty(L{w}); continue; end
+        fprintf(fid, '| %s | %d | %s | %s | %s | %s | %s | %.4g | %.4g | %d | %d | %d | %d |\n', F.networks{w}, size(s.seeds, 1), ...
+            mmm(s.rad, '%.3g'), mmm(s.rightmost, '%.4g'), mmm(s.n_right, '%.3g'), mmm(s.n_outlier, '%.3g'), mmm(s.outlier, '%.4g'), ...
+            L{w}.rad, max(real(L{w}.z)), lin_drawn(w).n_left, lin_drawn(w).n_right, lin_drawn(w).n_outlier, lin_drawn(w).n_not_drawn);
+    end
+    fprintf(fid, '\n');
+end
+fprintf(fid, ['Rows: the networks (%s). %s THE CONDITION COLUMNS: each panel overlays the %d calibration states of one ' ...
     'run, network seed [%d %d] (%d neurons; the states are spread evenly over the measured window, %s). DOTS: every ' ...
     'eigenvalue of the frozen-gain effective connectivity (each neuron''s outgoing weights times its gain at that ' ...
     'state, slow variables held), drawn as a rate (lambda - 1)/tau_d in 1/s, so the imaginary axis is the stability ' ...
     'boundary. SOLID GRAY CIRCLE: the theoretical bulk, centered on -1/tau_d = %.3g 1/s, radius R_eff/tau_d predicted ' ...
     'from the gains, the median over the drawn states, with no finite-size factor. %s OPAQUE, LARGER DOTS: eigenvalues farther from the center than %.3g times the ' ...
     'theoretical radius of THEIR OWN state, in any direction (so a marked dot can lie inside the drawn median circle ' ...
-    'and an unmarked one outside it). OPEN DIAMOND: where the rightmost eigenvalue would be if every neuron had the ' ...
-    'same gain (the rms of the observed gains): the outlier the weights alone make (median over the drawn states). ' ...
-    'The rightmost eigenvalue of each state is not ringed.\n\n'], strjoin(F.networks, ', '), first.n_cal, seed, first.n, ...
-    F.window_txt, c0, dash_txt, f);
-fprintf(fid, ['AXES: through the origin (`complex_plane_axes`), one unit of Re as long as one unit of Im, identical in ' ...
-    'every panel: real axis [%.3g, %.3g] 1/s, imaginary axis [%.3g, %.3g] 1/s; ticks only outside the largest %s ' ...
+    'and an unmarked one outside it). The rightmost eigenvalue of each state is not ringed, and nothing marks where ' ...
+    'the mode would be with equal gains: what the weights alone do is the first column.\n\n'], ...
+    strjoin(F.networks, ', '), lin_cols, first.n_cal, seed, first.n, F.window_txt, c0, dash_txt, f);
+fprintf(fid, ['AXES OF THE CONDITION PANELS: through the origin (`complex_plane_axes`), one unit of Re as long as one unit of Im, identical in ' ...
+    'every condition panel: real axis [%.3g, %.3g] 1/s, imaginary axis [%.3g, %.3g] 1/s; ticks only outside the largest %s ' ...
     '(radius %.3g 1/s). %s %s %s\n\n'], g.re_lim, g.y_lim, dash_name, rad_max, break_txt, left_txt, hidden_ticks_text(g));
 if cfg.inset
     a = first.S_a / 2;
@@ -554,21 +791,21 @@ end
 fprintf(fid, ['Numbers per panel: the median over the %d seed(s) of the index, with [min, max] where the seeds differ ' ...
     '(seeds: %s). Counts of eigenvalues are means per state over a run''s calibration states. `radius` is the median ' ...
     'over those states (the solid circle of that seed); `detachment` is Re lambda_1 over the state''s own R_eff, ' ...
-    'median over the whole window; `diamond` the uniform-gain rightmost real part as a rate; `marked` the ' ...
+    'median over the whole window; `marked` the ' ...
     'eigenvalues beyond %.3g own radii, of which `right of center` (Re > -1/tau_d) and `right of zero` (locally ' ...
     'unstable with the slow variables held); `beyond 1.00` those beyond the own radius itself; `null` the count ' ...
     'beyond %.3g own radii for the structureless matrices saved with each state (what chance alone marks); ' ...
     '`left of window` the eigenvalues with real part below %.3g 1/s. Data: `%s`.\n\n'], n_seed, ...
     strjoin(arrayfun(@(k) sprintf('[%d %d]', F.seeds(k, :)), 1:n_seed, 'UniformOutput', false), ', '), f, f, g.re_lim(1), F.file);
-fprintf(fid, ['| network | condition | seeds | radius (1/s) | kappa | detachment | diamond (1/s) | marked | right of center | ' ...
+fprintf(fid, ['| network | condition | seeds | radius (1/s) | kappa | detachment | marked | right of center | ' ...
     'right of zero | beyond 1.00 | null | left of window |\n']);
-fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|---|\n');
+fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|\n');
 for w = 1:n_net
     for c = 1:n_cond
         s = S{w, c};
         if isempty(s); continue; end
-        fprintf(fid, '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n', F.networks{w}, F.cond_names{c}, ...
-            size(s.seeds, 1), mmm(s.rad, '%.3g'), mmm(s.kappa, '%.3f'), mmm(s.detachment, '%.3f'), mmm(s.diamond, '%.3g'), ...
+        fprintf(fid, '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n', F.networks{w}, F.cond_names{c}, ...
+            size(s.seeds, 1), mmm(s.rad, '%.3g'), mmm(s.kappa, '%.3f'), mmm(s.detachment, '%.3f'), ...
             mmm(s.n_marked, '%.1f'), mmm(s.n_marked_right, '%.1f'), mmm(s.n_marked_unstable, '%.1f'), ...
             mmm(s.n_beyond, '%.1f'), mmm(s.n_marked_null, '%.1f'), mmm(s.n_left, '%.2f'));
     end
@@ -590,21 +827,18 @@ end
 fprintf(fid, ['\nThe drawn panels (seed [%d %d]): the radii of the two circles, the marked dots in view, and the ' ...
     'eigenvalue dots outside the window on any side (not drawn), totals over the %d states.\n\n'], seed, first.n_cal);
 if cfg.dashed_circle; dash_col = 'dashed radius (1/s)'; else; dash_col = 'kappa times radius (1/s; not drawn)'; end
-fprintf(fid, '| network | condition | solid radius (1/s) | %s | diamond (1/s) | marked, in view | not drawn |\n', dash_col);
-fprintf(fid, '|---|---|---|---|---|---|---|\n');
+fprintf(fid, '| network | condition | solid radius (1/s) | %s | marked, in view | not drawn |\n', dash_col);
+fprintf(fid, '|---|---|---|---|---|---|\n');
 for w = 1:n_net
     for c = 1:n_cond
         p = P{w, c};
         if isempty(p); continue; end
-        fprintf(fid, '| %s | %s | %.3g | %.3g | %.3g | %d | %d |\n', F.networks{w}, F.cond_names{c}, p.rad, p.rad_cal, ...
-            p.diamond, n_marked_drawn(w, c), n_not_drawn(w, c));
+        fprintf(fid, '| %s | %s | %.3g | %.3g | %d | %d |\n', F.networks{w}, F.cond_names{c}, p.rad, p.rad_cal, ...
+            n_marked_drawn(w, c), n_not_drawn(w, c));
     end
 end
 if F.n_failed > 0
     fprintf(fid, '\n%d run(s) of these networks did not finish and are not in the numbers.\n', F.n_failed);
-end
-if isempty(W.far_lim) && isempty(cfg.far_lim)
-    fprintf(fid, '\nNo diamond lies more than half a bulk radius beyond the main window, so no break was needed.\n');
 end
 end
 
@@ -628,7 +862,7 @@ s = e * m(find(m * e <= x, 1, 'last'));
 end
 
 function [hidden_re, hidden_im] = covered_ticks(g, P, cfg, fs, units_per_inch, re_label_y)
-% The ticks whose LABEL a drawn dot or a diamond of any panel would lie on
+% The ticks whose LABEL a drawn dot of any condition panel would lie on
 % (polish list of 2026-11-22: marked eigenvalues at the left end of the
 % real axis sat on the "-30"). The label boxes are those of
 % complex_plane_axes: under the real axis, centered on the tick; left of
@@ -644,9 +878,9 @@ for k = 1:numel(P)
     z = p.d.z(:); is_out = p.is_out(:);
     keep = real(z) >= g.re_lim(1) & real(z) <= last_re(g) & abs(imag(z)) <= g.y_lim(2);
     z = z(keep); is_out = is_out(keep);
-    x = [x; g.x(real(z)); g.x(p.diamond)]; %#ok<AGROW>
-    y = [y; imag(z); 0]; %#ok<AGROW>
-    r = [r; (sqrt(cfg.dot_size) / 2) * pt * ~is_out + (sqrt(cfg.outlier_size) / 2) * pt * is_out; 6.5 * pt]; %#ok<AGROW>   % the diamond (MarkerSize 9) reaches about 6.5 pt from its center
+    x = [x; g.x(real(z))]; %#ok<AGROW>
+    y = [y; imag(z)]; %#ok<AGROW>
+    r = [r; (sqrt(cfg.dot_size) / 2) * pt * ~is_out + (sqrt(cfg.outlier_size) / 2) * pt * is_out]; %#ok<AGROW>
 end
 label_w = @(t) 0.56 * fs * pt * (numel(sprintf('%g', abs(t))) + (t < 0));
 label_h = 0.85 * fs * pt;
@@ -695,16 +929,6 @@ end
 parts = {};
 if ~isempty(g.hidden_re_ticks); parts{end + 1} = ['on the real axis at ' strjoin(compose('%g', g.hidden_re_ticks), ', ') ' 1/s']; end
 if ~isempty(g.hidden_im_ticks); parts{end + 1} = ['on the imaginary axis at ' strjoin(compose('%g', g.hidden_im_ticks), ', ') ' 1/s']; end
-s = ['TICKS LEFT OUT, in every panel, because an eigenvalue dot or a diamond of some panel lies where the tick''s ' ...
+s = ['TICKS LEFT OUT, in every condition panel, because an eigenvalue dot of some panel lies where the tick''s ' ...
     'label would be: ' strjoin(parts, ' and ') '. The window is unchanged.' thinned];
-end
-
-function lower_re_labels(cp, y)
-% Move the real-axis tick labels complex_plane_axes drew (texts centered on
-% their tick, below the axis) down to y, in data units.
-for h = cp.handles
-    if isgraphics(h, 'text') && ~iscell(h.String) && strcmp(h.HorizontalAlignment, 'center') && h.Position(2) < 0
-        h.Position(2) = y;
-    end
-end
 end
