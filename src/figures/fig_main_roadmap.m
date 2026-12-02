@@ -30,6 +30,13 @@ function out = fig_main_roadmap(cfg)
 %      (the rule of fig_main1_concept_networks), a bar for x_i at the right
 %      of every row and one time bar. The
 %      traces are the stage's; nothing here is drawn by hand.
+%      THE WEAK ROW IS THE STAGE'S KICKED RUN (Tom, 2026-12-01: "yes, fig 1
+%      should have a kick and then a fade"): the weak network with one
+%      brief input pulse to every neuron (C.kicked; by default 12 for 0.1 s
+%      at t = 1 s), so the row shows rest, the kick, and the activity
+%      fading back to rest; a small triangle marks where the pulse starts.
+%      A stage file without the kicked run is an ERROR naming the stage to
+%      rerun; the quiet unkicked run is never drawn in its place.
 %   B  Adaptation adds a dynamic layer. One strongly driven E neuron with
 %      its two local negative-feedback loops, SFA at the soma and STD at
 %      the terminals, and its outgoing connections drawn as a wide gray
@@ -48,7 +55,8 @@ function out = fig_main_roadmap(cfg)
 % each panel shows and where each trace comes from).
 %
 % out.figs, out.files, out.source, out.axes (canvas, traces, concepts),
-% out.regimes (the examples drawn), out.y_lim (3 x 2, panel A's range per row).
+% out.regimes (the examples drawn, the kicked row with the kicked run's
+% fields), out.kicked, out.kick_row, out.y_lim (3 x 2, panel A's range per row).
 %
 % See also: concept_examples_stage_plan, run_concept_examples_stage, cx_load,
 %           draw_network_schematic, draw_neuron_adaptation_schematic,
@@ -63,7 +71,8 @@ arguments
     cfg.run_dir     (1,:) char    = ''
     cfg.preset_name (1,:) char    = ''    % panel C's depression endpoint; '' = the stage's preset
     cfg.regimes (1,3) cell        = {'decay', 'irregular', 'runaway'}   % keys of the stage's examples, top to bottom
-    cfg.regime_labels (1,3) cell  = {'Too weak: quiescent', 'Too strong: chaotic', 'Imbalanced: runaway'}
+    cfg.regime_labels (1,3) cell  = {'Too weak: activity fades', 'Too strong: chaotic', 'Imbalanced: runaway'}
+    cfg.kick_label (1,:) char     = 'Input pulse'   % beside the mark where the weak row's kick starts
     cfg.regime_widths (3,2) double = [0.5 0.5; 1.6 1.6; 3.0 1.6]       % points: the diagrams' [E I] line widths
     cfg.t_window (1,2) double     = [0 6]
     cfg.n_E (1,1) double          = 4
@@ -88,6 +97,25 @@ if ~all(found)
         strjoin(cfg.regimes(~found), ', '), strjoin(keys, ', '));
 end
 X = C.examples(idx);
+% The row of the kicked example draws the KICKED run (Tom, 2026-12-01:
+% "yes, fig 1 should have a kick and then a fade"). No fallback to the
+% unkicked run: a quiet trace under the words "activity fades" would be a
+% different figure.
+K = C.kicked;
+if isempty(K)
+    error('fig_main_roadmap:NoKick', ['The stage file %s holds no kicked run (it was written before the stage made one, ' ...
+        'or with kick_example ''none''). Panel A''s weak row shows a kick and a fade: rerun the stage ' ...
+        'concept_examples (run_concept_examples_stage with concept_examples_stage_plan) into the run directory.'], C.file);
+end
+kick_row = find(strcmp(cfg.regimes, K.key), 1);
+if isempty(kick_row)
+    error('fig_main_roadmap:NoKick', ['The stage''s kicked run is of the example ''%s'', which is not one of panel A''s ' ...
+        'regimes (%s): rerun the stage concept_examples with kick_example set to one of them.'], K.key, ...
+        strjoin(cfg.regimes, ', '));
+end
+for f = intersect(fieldnames(K), fieldnames(X))'   % the run's fields (traces, summaries, lambda_1) from the kicked run
+    X(kick_row).(f{1}) = K.(f{1});
+end
 preset_name = cfg.preset_name;
 if isempty(preset_name); preset_name = C.settings.preset_name; end
 st = manuscript_style();
@@ -182,6 +210,14 @@ for k = 1:3
     for j = numel(s.iE):-1:1
         plot(ax, tt, X(k).x_trace(s.iE(j), s.in_w), '-', 'Color', colE(j, :), 'LineWidth', 1, 'Tag', 'trace_E');
     end
+    if k == kick_row && K.kick.t_on >= cfg.t_window(1) && K.kick.t_on <= cfg.t_window(2)
+        % The kick: a small triangle under the traces where the input pulse starts, and its word.
+        y_mark = y_lim(k, 1) + 0.2 * diff(y_lim(k, :));
+        plot(ax, K.kick.t_on, y_mark, '^', 'MarkerSize', 5, 'MarkerFaceColor', sub_color, 'MarkerEdgeColor', 'none', ...
+            'Tag', 'A_kick_mark');
+        text(ax, K.kick.t_on + 0.03 * diff(cfg.t_window), y_mark, cfg.kick_label, 'FontSize', fs, 'Color', sub_color, ...
+            'VerticalAlignment', 'middle', 'Tag', 'A_kick_label');
+    end
     set(ax, 'XLim', cfg.t_window, 'YLim', y_lim(k, :), 'Visible', 'off');
 end
 % The strip under the last trace: the time bar at its left end, and what
@@ -245,14 +281,15 @@ fig_tag = 'Fig_Main_Roadmap';
 out_axes = struct('canvas', cv, 'traces', ax_tr, 'concepts', A.axes);
 caption = ['The conceptual roadmap of the paper, two rows of two panels, no eigenvalue plot. (A) Fixed structural ' ...
     'connectivity alone is fragile: three diagrams of a recurrent E/I network (E red, I blue; line width says how ' ...
-    'strong the connections of each type are) beside the simulated activity of the unadapted network in that regime. ' ...
+    'strong the connections of each type are) beside the simulated activity of the unadapted network in that regime; ' ...
+    'the weak network is kicked by a brief input pulse to every neuron (triangle) and its activity fades back to rest. ' ...
     '(B) Local adaptation adds a dynamic layer of effective connectivity, M = W D: a strongly driven E neuron with ' ...
     'its two local negative-feedback loops, postsynaptic SFA and presynaptic STD; the structural weight W of its ' ...
     'outgoing connections (gray band) is fixed, the effective weight (red core) is smaller. (C) The two cellular ' ...
     'gain changes: increasing SFA shifts the firing-rate curve to the right, increasing STD scales the synaptic output ' ...
     'down. (D) The three predictions the paper tests.'];
 parts = { ...
-    'Panel A', panel_A_text(C, X, cfg, y_lim, nE, nI); ...
+    'Panel A', panel_A_text(C, X, cfg, y_lim, nE, nI, K, kick_row, sel{kick_row}); ...
     'Panel B', sprintf(['A diagram (draw_neuron_adaptation_schematic), not data. Gray band: the structural weight W of ' ...
         'each outgoing connection, unchanged by adaptation. Red core: the effective weight, drawn at %.2g of the band''s ' ...
         'width (a drawing choice, not a number from the model). Orange loop ending in a bar: spike-frequency ' ...
@@ -270,6 +307,8 @@ parts = { ...
 out = composite_save(fig, cfg, out_dir, fig_tag, fig_tag, caption, parts, {C.file});
 out.axes = out_axes;
 out.regimes = X;
+out.kicked = K;
+out.kick_row = kick_row;
 out.y_lim = y_lim;
 out.networks = nets;
 out.neuron = nb;
@@ -314,8 +353,9 @@ switch k
 end
 end
 
-function s = panel_A_text(C, X, cfg, y_lim, nE, nI)
-% Where every trace of panel A comes from.
+function s = panel_A_text(C, X, cfg, y_lim, nE, nI, K, kick_row, sel)
+% Where every trace of panel A comes from, and what the kick of the weak row is.
+lle_unkicked = C.examples(strcmp({C.examples.key}, K.key)).LLE;
 s = sprintf(['Source: `%s` (stage concept_examples), preset `%s`, condition `%s` (no adaptation), the preset''s noise, ' ...
     'from the class''s initial state. Each row: the dendritic potential x_i of the first %d E (reds) and %d I (blues) ' ...
     'saved neurons, t in [%g, %g] s, y ranges per row %s (one range for the rows whose traces fit within 1.5 times the median span, a range of its own for a row that does not); bars: %g s, and at the right of every row %g units of x_i. ' ...
@@ -334,6 +374,36 @@ for k = 1:numel(X)
 end
 s = [s, sprintf(['\nMean rates, the fractions of neuron-samples at the floor or the ceiling and the SD of x (per neuron ' ...
     'over time, averaged) are over the second half of the stage''s run; lambda_1 is the class''s Benettin estimate ' ...
-    'over [%g, %g] s. The weak network''s activity is the noise about a stable fixed point (lambda_1 < 0): the trace ' ...
-    'shows the quiet state, not a decay from a perturbation.'], X(1).lya_interval)];
+    'over [%g, %g] s.'], X(1).lya_interval)];
+% The kick of the weak row
+k = K.kick;
+s_ = sel;                                     % the weak row's drawn samples and neurons
+tt = K.t(s_.in_w);
+v = K.x_trace([s_.iE; s_.iI], s_.in_w);
+before = tt < k.t_on;
+rest = mean(v(:, before), 2);
+if ~any(before); rest = mean(v(:, tt >= tt(end) - 1), 2); end
+dev = max(abs(v - rest), [], 1);              % the largest excursion from rest over the drawn neurons, per sample
+[peak, ip] = max(dev);
+tail = tt >= tt(end) - 1;
+back = find(dev > 0.1 * peak, 1, 'last');
+if k.fraction >= 1
+    who = sprintf('every neuron (%d E, %d I)', k.n_E, k.n_I);
+else
+    who = sprintf('%d of the E and %d of the I neurons (a random %.3g of each type, stream %d; %d of the %d drawn traces)', ...
+        k.n_E, k.n_I, k.fraction, k.seed, nnz(K.trace_kicked([s_.iE; s_.iI])), numel(s_.iE) + numel(s_.iI));
+end
+s = [s, sprintf(['\n\n**The kick (row %d, %s).** Tom, 2026-12-01: "fig 1 should have a kick and then a fade". The row is ' ...
+    'the stage''s kicked run of the example `%s`: the same network, seeds [%d %d], initial state and noise as the ' ...
+    'example''s own run (the two are equal to the bit before the pulse), with one input pulse added: %+g (units of the ' ...
+    'input u, the units of x_i) to %s for %g s, from t = %g s (the triangle, "%s"). x_i rises with the membrane time ' ...
+    'constant tau_d and is %.3g from rest at its largest over the drawn neurons (t = %.3g s); ' ...
+    'after the pulse the activity fades: the last sample more than a tenth of the peak from rest is at t = %.3g s, ' ...
+    '%.2g s after the pulse ended, and over the last second drawn the largest distance from rest is %.2g (the noise ' ...
+    'about the fixed point). lambda_1 of the kicked run, estimated after the pulse, is %+.2f s^-1 (the example without ' ...
+    'the kick: %+.2f s^-1), a time constant of %.2g s. The summaries of row %d in the table are of the kicked run, over ' ...
+    'the second half of the run, after the pulse.'], ...
+    kick_row, cfg.regime_labels{kick_row}, K.key, K.seed, k.amplitude, who, k.duration, k.t_on, cfg.kick_label, peak, ...
+    tt(ip), tt(back), tt(back) - (k.t_on + k.duration), max(dev(tail)), K.LLE, lle_unkicked, ...
+    -1 / K.LLE, kick_row)];
 end
