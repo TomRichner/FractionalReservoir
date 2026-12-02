@@ -33,9 +33,10 @@ function detail = run_outlier_spectra_stage(cfg, run_dir, plan)
 % name are left on disk and are not in the index. (The bundle's entry
 % point refuses a non-empty run directory before any stage is reached.)
 %
-% MEMORY per worker and TIME: see ospec_run and FD-040's report. Estimated,
-% not measured at full size: about 3.5 GB for a 200 s run with multiple
-% timescales.
+% MEMORY per worker and TIME: see ospec_run and FD-040's report. Measured
+% (FD-054; 2026-12-01): up to 4.07 GB a worker on 200 s runs, 1.5 GiB
+% above idle (in a client) on a 20 s run with the full-Jacobian passes. How many runs go at once is capped
+% from that and the free memory (parfor_workers_for_memory; below).
 %
 % See also: outlier_spectra_stage_plan, ospec_run, ospec_read_index,
 %           ospec_load_run, run_all_paper_analyses
@@ -108,11 +109,34 @@ if n_workers == 0
         [ok(k), seconds(k), message{k}] = one_run(runs(k), args{k}, verbose);
     end
 else
-    runs_o = runs(order); args_o = args(order);
+    % AT MOST AS MANY RUNS AT ONCE AS FIT IN MEMORY (FD-054). On
+    % 2026-11-22 twelve workers on 200 s runs held up to 4.07 GB each and
+    % the 63 GB workstation fell to 3.7 GB free. A run's peak above an idle
+    % worker is taken as 2 GiB for a 20 s window (1.5 GiB measured
+    % 2026-12-01: an EEx1p5 run with the full-Jacobian passes, sfa3_stdc2,
+    % in a client, sampled every 2 s; data/p4_final_memcheck; a pool worker
+    % peaked 1.2 times higher than a client on the stimulation blocks, so a
+    % margin) and as growing with the
+    % window to 3.5 GiB at 200 s (FD-054's 4.07 GB worker less an idle
+    % worker's 0.6). Runs of the same estimate go through one parfor,
+    % capped by parfor_workers_for_memory, the largest first, so the short
+    % runs are not held to the long runs' cap. A run is computed exactly as
+    % before; only how many run side by side changes.
+    gb_run = max(2, 3.5 * [runs.window_s] / 200);
     ok_o = false(1, n_runs); seconds_o = nan(1, n_runs); message_o = cell(1, n_runs);
-    one_at_a_time = parforOptions(pool, 'RangePartitionMethod', 'fixed', 'SubrangeSize', 1);
-    parfor (q = 1:n_runs, one_at_a_time)
-        [ok_o(q), seconds_o(q), message_o{q}] = one_run(runs_o(q), args_o{q}, verbose);
+    runs_o = runs(order); args_o = args(order); gb_o = gb_run(order);
+    for gb = flip(unique(gb_o))
+        idx = find(gb_o == gb);
+        [cap, cap_note] = parfor_workers_for_memory(gb, pool);
+        vprintf(verbose, 'minimal', '  outlier_spectra: %d run(s) %s\n', numel(idx), cap_note);
+        one_at_a_time = parforOptions(pool, 'RangePartitionMethod', 'fixed', 'SubrangeSize', 1, ...
+            'MaxNumWorkers', cap);
+        runs_g = runs_o(idx); args_g = args_o(idx);
+        ok_g = false(1, numel(idx)); seconds_g = nan(1, numel(idx)); message_g = cell(1, numel(idx));
+        parfor (q = 1:numel(idx), one_at_a_time)
+            [ok_g(q), seconds_g(q), message_g{q}] = one_run(runs_g(q), args_g{q}, verbose);
+        end
+        ok_o(idx) = ok_g; seconds_o(idx) = seconds_g; message_o(idx) = message_g;
     end
     ok(order) = ok_o; seconds(order) = seconds_o; message(order) = message_o;
 end

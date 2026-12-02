@@ -50,9 +50,21 @@ nB=opts.n_no+opts.n_stim;
 files=arrayfun(@(s,b)fullfile(data_dir,sprintf('seed%03d_block%d.mat',s,b)),S,B,'UniformOutput',false);
 todo=find(~cellfun(@isfile,files) | opts.overwrite);
 fprintf('[ied_stim_blocks] %d of %d jobs to run into %s (fs %g Hz)\n',numel(todo),numel(files),data_dir,opts.fs);
-if ~isempty(todo), pool_ensure(); end
+% At most as many blocks at once as fit in memory (FD-054): at production
+% (n = 350, 320 s at 500 Hz) one block peaked at 7.3 GB on a pool worker,
+% 6.7 GiB above an idle one and 4.7 times its 1.42 GiB trajectory (the
+% model keeps it, and plot_data at every second sample, while the block is
+% analyzed; measured 2026-12-02 on a pool of 13, sampled every 2 s,
+% data/p4_final_memcheck; 5.5 GiB in a client), and twelve at once took the 63 GB
+% workstation to zero free memory on 2026-11-23. Every block is the same as
+% before; only how many run side by side changes.
+max_jobs=0;
+if ~isempty(todo)
+    [max_jobs,cap_note]=parfor_workers_for_memory(4.8*block_state_gib(base,opts),pool_ensure());
+    fprintf('[ied_stim_blocks] blocks run %s\n',cap_note);
+end
 o=opts;
-parfor j=1:numel(todo)
+parfor (j=1:numel(todo),max_jobs)
     k=todo(j); run_block(S(k),B(k),files{k},base,o);
 end
 rows=table();
@@ -90,6 +102,18 @@ if ~isempty(first)
 end
 settings=new; %#ok<NASGU>
 save(f,'settings');
+end
+
+function gib=block_state_gib(base,o)
+% The stored trajectory of one block, in GiB: the network of the first seed
+% built as run_block builds it (not run), the random stream put back.
+saved=rng; restore=onCleanup(@() rng(saved));
+cfg=base; cfg.seed=o.seeds(1); cfg.duration=o.settle+o.block_len;
+input_config=struct('dc_levels',0,'hold_dur',cfg.duration,'ramp_dur',0, ...
+    'noise_intensity',0,'intrinsic_drive',[],'generator',@dc_staircase_stimulus);
+m=ied_build_network(cfg,input_config,'lya_method','none', ...
+    'T_range',[-cfg.warmup cfg.duration],'T_plot',[0 cfg.duration]);
+gib=m.N_sys_eqs*numel(m.t_ex)*8/2^30;
 end
 
 function run_block(s,b,file,base,o)

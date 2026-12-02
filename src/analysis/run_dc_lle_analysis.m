@@ -151,7 +151,22 @@ extra_args  = {'input_config', input_config, 'T_range', T_range, ...
 
 run_start = tic;
 if opts.use_parallel
-    parfor s = 1:n_seeds
+    % AT MOST AS MANY SEEDS AT ONCE AS FIT IN MEMORY (FD-054). A job's
+    % model keeps its whole trajectory while it runs, because Benettin
+    % re-integrates from the stored states (store_full_state = false only
+    % drops it afterwards): at fastmedium's n = 500 chained network that is
+    % N_sys = 4000 by 135,001 steps, 4.0 GiB of state, and the process
+    % peaked 6.7 GiB above its idle size (measured 2026-12-01 in a client
+    % session, one condition, sampled every 2 s; data/p4_final_memcheck).
+    % On 2026-11-22 twelve such jobs took 87 GB on the 63 GB workstation.
+    % So the peak is estimated as 1.7 times the largest condition's state
+    % and the parfor runs that many jobs at once as leave a reserve free.
+    % Every job is the same as before, on a pool worker; results are
+    % unchanged to the bit.
+    gb_per_job = dc_lle_gb_per_job(preset_name, condition_names, extra_args);
+    [max_jobs, cap_note] = parfor_workers_for_memory(gb_per_job, pool_ensure());
+    vprintf(opts.verbose, 'minimal', '[dc_lle] seeds run %s\n', cap_note);
+    parfor (s = 1:n_seeds, max_jobs)
         seed_results{s} = run_one_seed(s, seed_offset, preset_name, ...
             condition_names, extra_args, cfg.hold_dur, cfg.psd_settle, nL);
     end
@@ -266,6 +281,23 @@ res = struct('seed', s, 't_lya', t_lya, 'lvl_mean', lvl_mean, ...
     'lvl_std', lvl_std, 'LLE', LLE);
 end
 
+function gb = dc_lle_gb_per_job(preset_name, condition_names, extra_args)
+% Peak memory one seed adds to a pool worker, in GiB: 1.7 times the stored
+% trajectory of the condition with the largest state (conditions run one
+% after another inside a seed). 1.7 is measured: 6.7 GiB above idle for a
+% 4.0 GiB trajectory (fastmedium, sfa3_stdc2, 2026-12-01). The models are
+% only built, not run, and the random stream is put back, so nothing that
+% runs after this sees a different state.
+saved = rng;
+restore = onCleanup(@() rng(saved));
+state_gib = 0;
+for c = 1:numel(condition_names)
+    m = build_from_preset(preset_name, condition_names{c}, extra_args{:}, 'rng_seeds', [1 1]);
+    state_gib = max(state_gib, m.N_sys_eqs * numel(m.t_ex) * 8 / 2^30);
+end
+gb = 1.7 * state_gib;
+end
+
 %% ======================================================================
 %  RUN-MODE TABLE
 %  ======================================================================
@@ -285,7 +317,9 @@ switch run_mode
     case {'fastmedium', 'medium', 'medium2'}
         % 'fastmedium' takes medium's 15 seeds: the parfor is over seeds, so
         % fast's 5 ran as one round of 9.7 min (2026-11-13) and 15 on 12
-        % workers are two rounds, about 19 min.
+        % workers are two rounds, about 19 min. Since FD-054's fix the seeds
+        % at once are capped by memory (about 7 GiB a seed at n = 500), four
+        % or five on the 63 GB workstation: four rounds, about 40 min.
         cfg = pack(15);
     case 'production'
         cfg = pack(30);
