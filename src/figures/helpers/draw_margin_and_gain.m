@@ -1,4 +1,4 @@
-function [fig, txt, sources] = draw_margin_and_gain(cfg, run_dir, fig_w, opts)
+function [fig, txt, sources, key] = draw_margin_and_gain(cfg, run_dir, fig_w, opts)
 % DRAW_MARGIN_AND_GAIN The non-normal margin per condition and the active dendritic gain over time, on a figure of their own.
 %
 %   [fig, txt, sources] = DRAW_MARGIN_AND_GAIN(cfg, run_dir, fig_w)
@@ -12,7 +12,16 @@ function [fig, txt, sources] = draw_margin_and_gain(cfg, run_dir, fig_w, opts)
 % median; stage eig_heatmap) and one gain panel per condition (the gain of
 % the active dendritic propagator after a perturbation, medians over the
 % regular states; stage transient_gain), the directions' key under the gain
-% panels. Returns the numbers as markdown and the two files read.
+% panels. Returns the numbers as markdown, the two files read, and key, the
+% directions as drawn (key.keys, key.labels, key.colors one row each,
+% key.styles, key.markers), for a caller that marks the same directions
+% elsewhere on its page (fig_main_transients: the switch letters of its
+% input row).
+%
+% THE GAINS ARE PER UNIT INPUT. SRNNCellTypePairs.transient_gain divides
+% every direction it is given by its L2 norm, so each direction's curve
+% starts at exactly 1 and the worst case (the largest singular value of
+% the propagator) is at or above every direction at every time.
 %
 %   cfg      the calling figure's options: .conditions (select_conditions)
 %            and .gain_window_s (the stretch of the horizon shown, s)
@@ -24,6 +33,9 @@ function [fig, txt, sources] = draw_margin_and_gain(cfg, run_dir, fig_w, opts)
 %                'G_ei_diff', 'G_ei_sum', 'G_lyap'} in the order given
 %                (default: all five). Colors, line styles and markers
 %                belong to the direction, so a subset keeps them.
+%   labels       the key's text, one per entry of directions (default {}:
+%                'Worst case', 'Noise rms', 'Excite E / inhibit I',
+%                'Excite E / excite I', 'Lyapunov direction')
 %   fig_h, bottom, panel_h   inches: the figure's height, the panels' foot
 %                (room for the rotated condition names and the key) and
 %                the panels' height (3.6, 1.3, 1.7)
@@ -35,6 +47,7 @@ arguments
     run_dir (1,:) char
     fig_w (1,1) double {mustBePositive}
     opts.directions (1,:) cell = {'G_worst', 'G_noise', 'G_ei_diff', 'G_ei_sum', 'G_lyap'}
+    opts.labels (1,:) cell = {}
     opts.fig_h (1,1) double {mustBePositive} = 3.6
     opts.bottom (1,1) double {mustBePositive} = 1.3
     opts.panel_h (1,1) double {mustBePositive} = 1.7
@@ -101,7 +114,13 @@ end
 keys = ALL(pick); labels = all_labels(pick); colors = all_colors(pick, :);
 styles = all_styles(pick); marks = all_marks(pick);
 n_dir = numel(keys);
-ia = find(strcmp(G.settings.variants, 'active'));
+if ~isempty(opts.labels)
+    assert(numel(opts.labels) == n_dir && all(cellfun(@ischar, opts.labels)), 'draw_margin_and_gain:Labels', ...
+        'labels must be one text per direction (%d).', n_dir);
+    labels = opts.labels;
+end
+key = struct('keys', {keys}, 'labels', {labels}, 'colors', colors, 'styles', {styles}, 'markers', {marks});
+ia =find(strcmp(G.settings.variants, 'active'));
 if ~isscalar(ia)
     error('fig_main6_amplification:NoActive', '%s has no ''active'' propagator variant.', f_gain);
 end

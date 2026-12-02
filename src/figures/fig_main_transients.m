@@ -13,10 +13,13 @@ function out = fig_main_transients(cfg)
 %   (A)  the input to 12 E and 12 I neurons: a new spatial pattern every
 %        step (stage local_lyapunov). When the run was made with
 %        'input_directions', the steps that are not random carry a letter
-%        (P push-pull, S shared, W worst case) and a key under the row.
+%        (P push-pull, S shared, W worst case) and a key under the row; the
+%        letters have the colors of the same inputs' curves in (F).
 %   (B)  expansion, the positive local growth summed over the tracked
 %        directions (bits/s), with the full-window lambda_1 above each
-%        column.
+%        column. 0 to 75 bits/s in every column, larger peaks clipped; with
+%        labeled switches one square-root axis that holds every peak, and
+%        the letters at the moments of those switches (expansion_scale).
 %   (C)  the eigenvalues of the full Jacobian at the sampled states of that
 %        run, pooled, as a density, WITH THE PREDICTED EDGE OF THE BULK
 %        drawn over it (stage switch_boundary): dashed, the circle of the
@@ -31,7 +34,10 @@ function out = fig_main_transients(cfg)
 %        eig_heatmap).
 %   (F)  the gain of the active dendritic propagator over time for
 %        opposite-signed input to E and I (push-pull) against shared input
-%        (stage transient_gain).
+%        (stage transient_gain); with labeled switches also the worst case,
+%        the three under the letters P, S, W of row (A). Gains are per unit
+%        input: every curve starts at 1 (SRNNCellTypePairs.transient_gain
+%        normalizes each direction).
 %
 % Rows (A) to (D) are fig_main3_stability's drawing (spectra_source
 % 'local_lyapunov', real_histogram_row true) on a tighter row geometry
@@ -48,7 +54,9 @@ function out = fig_main_transients(cfg)
 % Options: run_dir, out_dir, save, visible, verbose, preset_name (unused),
 % conditions (select_conditions), gain_window_s (the stretch of the horizon
 % shown in F, 2 s), boundary (true; false leaves the overlay of (C) off and
-% does not read the switch_boundary stage), fig_tag.
+% does not read the switch_boundary stage), expansion_scale ('auto': the
+% square-root axis when the run has labeled switches and a peak above 75
+% bits/s, else linear 0 to 75; 'linear'; 'sqrt'), fig_tag.
 %
 % See also: fig_main3_stability, draw_margin_and_gain, switch_boundary_load,
 %           run_switch_boundary_stage, run_local_lyapunov, composite_figure
@@ -63,7 +71,8 @@ arguments
     cfg.conditions                = {}    % names to draw, in order; empty = all the local_lyapunov stage holds
     cfg.gain_window_s (1,1) double {mustBePositive} = 2
     cfg.boundary    (1,1) logical = true
-    cfg.fig_tag     (1,:) char    = 'Fig_Main_Transients_Grouped'
+    cfg.expansion_scale (1,:) char {mustBeMember(cfg.expansion_scale, {'auto', 'linear', 'sqrt'})} = 'auto'
+    cfg.fig_tag    (1,:) char    = 'Fig_Main_Transients_Grouped'
 end
 
 setup_paths();
@@ -89,27 +98,72 @@ names = select_conditions(L.cond_names, cfg.conditions);
 directions = {};
 if isfield(L.settings, 'input_directions'); directions = L.settings.input_directions; end
 labeled = ~isempty(directions) && any(~strcmp(directions, 'random'));
+S = switch_styles();
+
+% ROW (B)'S AXIS. The random-switch figure keeps fig_main3_stability's 0 to
+% 75 bits/s (Tom, 2026-11-22; its few larger peaks are clipped). With
+% labeled switches the peaks ARE the result (364 bits/s after the push-pull
+% switch in the single-timescale column, 90 in the multiple-timescale one,
+% against a running 20 to 60 without adaptation), so nothing is clipped:
+% one shared axis from 0 to the next multiple of 5 in the square root above
+% the largest value, drawn on a square-root scale with the ticks labeled in
+% bits/s. Linear to 400 would flatten every column but one to a line on
+% the floor, and a logarithmic axis cannot hold the zeros.
+exp_args = {}; exp_scale = 'linear';
+if strcmp(cfg.expansion_scale, 'sqrt') || (strcmp(cfg.expansion_scale, 'auto') && labeled)
+    peak = expansion_peak(f_ll, names);
+    if peak > 75 || strcmp(cfg.expansion_scale, 'sqrt')
+        root_top = 5 * ceil(sqrt(peak) / 5);
+        step = 5 * ceil(root_top / 20);              % at most five ticks: 0, 25, 100, 225, 400 for a top of 400
+        exp_scale = 'sqrt';
+        exp_args = {'expansion_ylim', [0 root_top ^ 2], 'expansion_scale', 'sqrt', 'expansion_ticks', (0:step:root_top) .^ 2};
+    end
+end
 
 % ROWS (A) TO (D): fig_main3_stability on this figure's row geometry.
 % Inches, from the top of the block: the two-line column titles, the input
 % row, (with labeled switches) the key's line, the expansion row with its
 % time axis, the heat map (as tall as its column is wide: the window is
 % square in 1/s, so the predicted circle is drawn round), the histogram row.
+% With labeled switches the input and the expansion rows are taller by the
+% band that holds the letters (the input row was 0.60 in with the band
+% inside it, and its tick labels ran into each other). The page was full
+% (11.775 in of canvas_max_h 11.8), so that height and the key's line come
+% out of the histogram row and the two gaps around the heat map, and the
+% page is 11.775 in again.
 COL_W = 0.205;                                   % fig_main3_stability's column width, in canvas widths
-h_title = 0.62; h_input = 0.60; h_key = 0.28 * labeled; gap_ab = 0.45; h_exp = 1.05 - 0.05 * labeled;   % with the key's line the page is full: the expansion row gives 0.05 in
-gap_bc = 0.92; h_heat = COL_W * st.canvas_w; gap_cd = 0.86; h_hist = 0.90; h_foot = 0.60;
+h_title = 0.62; h_input = 0.60 + 0.15 * labeled; h_key = 0.28 * labeled; gap_ab = 0.45; h_exp = 1.05;
+gap_bc = 0.92 - 0.05 * labeled; h_heat = COL_W * st.canvas_w; gap_cd = 0.86 - 0.05 * labeled;
+h_hist = 0.90 - 0.10 * labeled; h_foot = 0.60;
 H = h_title + h_input + h_key + gap_ab + h_exp + gap_bc + h_heat + gap_cd + h_hist + h_foot;
 y_hist = h_foot; y_heat = y_hist + h_hist + gap_cd; y_exp = y_heat + h_heat + gap_bc;
 y_input = y_exp + h_exp + gap_ab + h_key;
 geometry = struct('fig_h_in', H, 'input', [y_input h_input] / H, 'exp', [y_exp h_exp] / H, ...
     'heat', [y_heat h_heat] / H, 'hist', [y_hist h_hist] / H, 'cbar', [y_heat + 0.05, h_heat - 0.10] / H, ...
     'div', [0.12, H - 0.12] / H);
-a = fig_main3_stability(cfg.run_dir, names, 'spectra_source', 'local_lyapunov', 'real_histogram_row', true, ...
-    'geometry', geometry);
+if strcmp(exp_scale, 'sqrt')
+    % Row (B)'s tick labels have three digits on this axis (400), and its
+    % two-line name then began 2 px left of the canvas (moving the name
+    % alone put it against the tick labels). The first column starts 0.07
+    % in further right and the gaps between the columns give it; the third
+    % column and the color bar stay where they were.
+    geometry.col_x0 = 0.108; geometry.col_gap = 0.085;
+end
+a =fig_main3_stability(cfg.run_dir, names, 'spectra_source', 'local_lyapunov', 'real_histogram_row', true, ...
+    'geometry', geometry, exp_args{:});
 
-% (E) AND (F): the margin and the gain along the two population directions.
-[f_ef, t_ef, src_ef] = draw_margin_and_gain(cfg, cfg.run_dir, st.canvas_w, ...
-    'directions', {'G_ei_diff', 'G_ei_sum'}, 'fig_h', 3.2, 'bottom', 1.3, 'panel_h', 1.4);
+% (E) AND (F): the margin and the gain along the population directions.
+% With labeled switches (F) shows the three inputs row (A) names, under the
+% same letters and in the colors of the letters (Tom, 2026-12-01: "the
+% scenarios in A with P, S, and W, are also shown in F"); without them, the
+% two population directions as before.
+if labeled
+    gain_args = {'directions', {S.gain}, 'labels', arrayfun(@(s) sprintf('%s: %s', s.code, s.short), S, 'UniformOutput', false)};
+else
+    gain_args = {'directions', {'G_ei_diff', 'G_ei_sum'}};
+end
+[f_ef, t_ef, src_ef, gain_key] = draw_margin_and_gain(cfg, cfg.run_dir, st.canvas_w, ...
+    gain_args{:}, 'fig_h', 3.2, 'bottom', 1.3, 'panel_h', 1.4);
 
 % The first block keeps its own row letters (no strip above it).
 [fig, B] = composite_figure({struct('fig', a.figs, 'width', st.canvas_w, 'strip', 0), ...
@@ -127,7 +181,7 @@ if cfg.boundary
     boundary_text = draw_boundary(fig, names, Bd, a.source, st);
 end
 if labeled
-    label_switches(fig, names, directions, L.settings.step_duration_s, [y_input - 0.06, H] / H, st);
+    label_switches(fig, names, directions, L.settings.step_duration_s, [y_input - 0.06, H] / H, st, S, gain_key);
 end
 % Row (D)'s axis name, "Eigenvalues per snapshot", is longer than the row
 % is tall on this page, in two lines too (it ran into the row's letter and
@@ -135,8 +189,20 @@ end
 % first panel's top left corner, in the strip that holds the letter.
 ax_d = findobj(fig, 'Type', 'axes', 'Tag', 'stability_r4_c1');
 ylabel(ax_d, '');
-text(ax_d, 0, 1.05, 'Eigenvalues per snapshot', 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
+text(ax_d, 0, 1.08, 'Eigenvalues per snapshot', 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
     'FontSize', st.tick_fs, 'Clipping', 'off', 'Tag', 'histogram_axis_name');
+% Row (D)'s ticks are every second decade (0.1, 10, 1000), and its tallest
+% bar, the spike at -1/tau_d, ends a little under 1000 (815 on the paper's
+% run), so the axis stopped short of its top tick and showed two. The axis
+% is carried up to that decade when the data come within a factor two of it.
+for c = 1:numel(names)
+    ax = findobj(fig, 'Type', 'axes', 'Tag', sprintf('stability_r4_c%d', c));
+    next = ax.YTick(end) * 100;
+    if strcmp(ax.YScale, 'log') && ax.YLim(2) < next && ax.YLim(2) >= next / 2
+        ax.YLim(2) = next; ax.YTick(end + 1) = next;
+        ax.YTickLabel = arrayfun(@(v) sprintf('%g', v), ax.YTick, 'UniformOutput', false);
+    end
+end
 canvas_type(fig);
 column_dividers(fig);                            % the type is final: the dividers clear of it
 if cfg.boundary
@@ -146,7 +212,7 @@ if cfg.boundary
     place_boundary_key(fig);
 end
 
-caption = caption_text(cfg, names, L.settings, directions, labeled);
+caption = caption_text(cfg, names, L.settings, directions, labeled, exp_scale);
 notes = strjoin(a.notes, [newline newline]);
 parts = {'Rows A to D (fig_main3_stability: local_lyapunov, its spectra)', sprintf('%s\n\n%s', notes, a.table_text)};
 if cfg.boundary
@@ -255,46 +321,101 @@ q = lg.Position;
 lg.Position = [x_mid - q(3) / 2, top + 0.03, q(3), q(4)];
 end
 
-function label_switches(fig, names, directions, step_s, key_span, st)
-% A letter over every step that is not random, in each input panel, and
-% the key in one line under the row (figure-normalized axes of the block).
-CODE = struct('push_pull', 'P', 'shared', 'S', 'worst_case', 'W');
-TEXT = struct('push_pull', 'push-pull (excite E / inhibit I)', 'shared', 'shared (excite E / excite I)', ...
-    'worst_case', 'worst case');
-for c = 1:numel(names)
-    ax = findobj(fig, 'Type', 'axes', 'Tag', sprintf('stability_r1_c%d', c));
-    % The letters get a band of their own above the traces: the axis is
-    % extended upward by a letter's height (its ticks stay where they were).
-    yl = ax.YLim; yt = ax.YTick;
-    px = getpixelposition(ax);
-    band = min(0.6, 1.15 * st.tick_fs / 72 * get(groot, 'ScreenPixelsPerInch') / px(4));   % share of the axis height
-    top = yl(1) + diff(yl) / (1 - band);
-    for k = find(~strcmp(directions, 'random'))
-        text(ax, (k - 0.5) * step_s, top, CODE.(directions{k}), 'HorizontalAlignment', 'center', ...
-            'VerticalAlignment', 'top', 'FontSize', st.tick_fs, 'Color', [0.15 0.15 0.15], 'Tag', 'switch_label');
-    end
-    ax.YLim = [yl(1) top]; ax.YTick = yt;
+function S = switch_styles()
+% The three named inputs: the step name of the local_lyapunov run, the
+% letter, the gain the stage transient_gain saved for it (panel F), and the
+% two wordings (the key under row (A), the key of panel (F)). The order is
+% the order of the keys.
+S = struct('name', {'push_pull', 'shared', 'worst_case'}, 'code', {'P', 'S', 'W'}, ...
+    'gain', {'G_ei_diff', 'G_ei_sum', 'G_worst'}, ...
+    'long', {'push-pull (excite E / inhibit I)', 'shared (excite E / excite I)', 'worst case'}, ...
+    'short', {'excite E / inhibit I', 'excite E / excite I', 'worst case'});
 end
-used = unique(directions(~strcmp(directions, 'random')), 'stable');
-key = strjoin(cellfun(@(d) sprintf('%s: %s', CODE.(d), TEXT.(d)), used, 'UniformOutput', false), '     ');
+
+function peak = expansion_peak(f_ll, names)
+% The largest value of row (B) over the columns drawn: the positive local
+% rates summed over the tracked directions, in bits/s (fig_main3_stability's
+% expression).
+D = load(f_ll, 'results');
+[~, idx] = select_conditions({D.results.name}, names);
+peak = 0;
+for i = idx(:)'
+    peak = max(peak, max(sum(max(D.results(i).topk.local_LE_spectrum_t, 0), 2)) / log(2));
+end
+end
+
+function label_switches(fig, names, directions, step_s, key_span, st, S, gain_key)
+% A letter over every step that is not random, in each input panel and
+% (at the moment of the switch) in each expansion panel, each in the color
+% its curve has in panel (F), and the key in one line under the input row
+% (figure-normalized axes of the block). The input panels get one y range
+% and ticks at zero and at one round value either side of it.
+ppi = get(groot, 'ScreenPixelsPerInch');
+[~, where] = ismember(directions, {S.name});         % 0 for 'random'
+[~, in_key] = ismember({S.gain}, gain_key.keys);
+colors = gain_key.colors(in_key, :);                 % by S's order
+ax_in = gobjects(1, numel(names));
+for c = 1:numel(names)
+    ax_in(c) = findobj(fig, 'Type', 'axes', 'Tag', sprintf('stability_r1_c%d', c));
+end
+yl = [min(arrayfun(@(a) a.YLim(1), ax_in)), max(arrayfun(@(a) a.YLim(2), ax_in))];
+m = 10 ^ floor(log10(max(abs(yl))));                 % the largest of 1, 2, 5 x 10^k inside the range
+m = m * max([1 2 5] .* ([1 2 5] * m <= max(abs(yl))));
+yt = [-m 0 m]; yt = yt(yt >= yl(1) & yt <= yl(2));
+for c = 1:numel(names)
+    for row = 1:2
+        ax = findobj(fig, 'Type', 'axes', 'Tag', sprintf('stability_r%d_c%d', row, c));
+        % The letters get a band of their own above the traces: the axis is
+        % extended upward by a letter's height (its ticks stay where they were).
+        if row == 1; ax.YLim = yl; ax.YTick = yt; end
+        lim = ax.YLim; ticks = ax.YTick; tick_labels = ax.YTickLabel;
+        px = getpixelposition(ax);
+        band = min(0.6, 1.15 * st.tick_fs / 72 * ppi / px(4));   % share of the axis height
+        top = lim(1) + diff(lim) / (1 - band);
+        for k = find(where > 0)
+            % Over the middle of the step in the input row; at the switch
+            % itself in the expansion row, where the response is.
+            if row == 1; x = (k - 0.5) * step_s; else; x = (k - 1) * step_s; end
+            text(ax, x, top, S(where(k)).code, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', ...
+                'FontSize', st.tick_fs, 'FontWeight', 'bold', 'Color', colors(where(k), :), 'Tag', 'switch_label');
+        end
+        ax.YLim = [lim(1) top]; ax.YTick = ticks;
+        if strcmp(ax.YTickLabelMode, 'manual'); ax.YTickLabel = tick_labels; end
+    end
+end
+used = unique(where(where > 0), 'stable');
+dark = [0.15 0.15 0.15];
+key = strjoin(arrayfun(@(i) sprintf('\\bf\\color[rgb]{%.3f,%.3f,%.3f}%s\\rm\\color[rgb]{%.3f,%.3f,%.3f}: %s', ...
+    colors(i, :), S(i).code, dark, S(i).long), used, 'UniformOutput', false), '     ');
 sep = findobj(fig, 'Type', 'axes', 'Tag', 'column_dividers');
 text(sep(1), 0.5, key_span(1), key, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', ...
     'FontSize', st.tick_fs, 'BackgroundColor', 'w', 'Margin', 1, 'Tag', 'switch_key');   % white behind it: it crosses the dividers
 end
 
-function caption = caption_text(cfg, names, s, directions, labeled)
+function caption = caption_text(cfg, names, s, directions, labeled, exp_scale)
 if labeled
     in_a = sprintf(['Steps marked with a letter are not random: P push-pull (excite E / inhibit I), S shared (excite E / ' ...
         'excite I), W worst case (the optimal input direction of the active propagator, per condition); each has the ' ...
         'L2 norm %.3g, the root mean square of the random patterns'' norms. Steps: %s. '], ...
         s.input_direction_norm, strjoin(directions, ', '));
+    in_f = ['for the three inputs of row (A), under the same letters and in the letters'' colors: P, opposite-signed input ' ...
+        'to E and I (excite E / inhibit I); S, shared input (excite E / excite I); W, the worst case, the largest gain ' ...
+        'over all inputs at each time (the W step of (A) applies the one direction that attains it at its peak)'];
+    in_b = ' The letters mark the moments of the switches to P, S and W.';
 else
     in_a = 'Every step is a new random spatial pattern. ';
+    in_f = 'for opposite-signed input to E and I (excite E / inhibit I) and for shared input (excite E / excite I)';
+    in_b = '';
+end
+if strcmp(exp_scale, 'sqrt')
+    in_b = [' One axis for the three columns, on a square-root scale (ticks in bits/s); nothing is clipped.' in_b];
+else
+    in_b = [' One axis for the three columns; larger peaks are clipped.' in_b];
 end
 caption = sprintf(['Main figure (merged transients). Columns of rows (A) to (D): %s, in their colors. ' ...
     '(A) Input to 12 E and 12 I neurons; it changes every %g s. %s' ...
     '(B) Expansion: the positive local growth rates summed over the %d tracked directions, in bits/s; above each ' ...
-    'column the Lyapunov exponent lambda_1 over the whole window, [%g, %g] s. ' ...
+    'column the Lyapunov exponent lambda_1 over the whole window, [%g, %g] s.%s ' ...
     '(C) Eigenvalues of the full Jacobian at %d states of that run (one per second), pooled, as a density; dashed ' ...
     'green: zero. Over it the predicted edge of the bulk: dashed gray, with the adaptive variables frozen (a circle about ' ...
     '-1/tau_d); solid in the condition''s color, with them active (the curve R(z) = |1 + tau_d z|). Without adaptation ' ...
@@ -303,12 +424,11 @@ caption = sprintf(['Main figure (merged transients). Columns of rows (A) to (D):
     '(E) Non-normal amplification margin of the dendritic block of the Jacobian, numerical minus spectral abscissa, ' ...
     'per sampled state: line 5 to 95 %%, box the interquartile range, bar the median. ' ...
     '(F) Gain of the active dendritic propagator against time after a perturbation, medians over the regular states, ' ...
-    'for opposite-signed input to E and I (excite E / inhibit I) and for shared input (excite E / excite I); the ' ...
-    'first %g s; dashed gray: unity. As saved by the stage transient_gain, the push-pull direction has L2 norm ' ...
-    'sqrt(2) and the shared one norm 1, and the gain is not divided by it, so the push-pull curve starts at 1.41 ' ...
-    '(ei_direction_vectors). Read from `%s`.'], ...
-    strjoin(names, ', '), s.step_duration_s, in_a, s.K, s.lya_T_interval, s.spectra_n_samples, s.spectra_n_samples, ...
-    cfg.gain_window_s, cfg.run_dir);
+    '%s; the first %g s; dashed gray: unity. Every gain is per unit input: the stage transient_gain divides each ' ...
+    'direction by its L2 norm, so every curve starts at 1 and the worst case is at or above the others at every ' ...
+    'time. Read from `%s`.'], ...
+    strjoin(names, ', '), s.step_duration_s, in_a, s.K, s.lya_T_interval, in_b, s.spectra_n_samples, s.spectra_n_samples, ...
+    in_f, cfg.gain_window_s, cfg.run_dir);
 end
 
 function s = flat_sources(sources)

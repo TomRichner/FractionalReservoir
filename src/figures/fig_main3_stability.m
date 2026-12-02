@@ -89,6 +89,17 @@ function out=fig_main3_stability(run_dir,conditions,opts)
 % type of the neuron it drives: the E and I line color maps of
 % fig_main2_dynamics (excitatory_colormap, inhibitory_colormap). ROW (B) has
 % one y axis in every column, 0 to 75 bits/s; larger peaks are clipped.
+% That is the default; a caller whose run has larger peaks to show names
+% another axis (2026-12-01, for fig_main_transients on the directional
+% switches, whose peaks reach 364 bits/s):
+%   EXPANSION_YLIM (default [0 75], bits/s)   the row's y limits, every column.
+%   EXPANSION_TICKS (default [], = every 25 from the lower limit)   its ticks.
+%   EXPANSION_SCALE (default 'linear')   'sqrt' draws the square root of the
+%       expansion with the ticks labeled in bits/s, so that a quiet column
+%       and a peak fifteen times larger are both readable on one shared
+%       axis (the expansion is zero for long stretches, so a logarithmic
+%       axis cannot hold it). The trace's tag is 'expansion'; with 'sqrt'
+%       its YData is the square root.
 %
 % THE PAPER'S FIGURE 3 (figure plan of 2026-11-21) is spectra_source
 % 'local_lyapunov', real_histogram_row true, ritz_overlay false: the heat
@@ -112,9 +123,17 @@ arguments
     opts.histogram_reference (1,1) logical = false
     opts.histogram_xlim double = [-11 3]
     opts.geometry (1,1) struct = struct()
+    opts.expansion_ylim (1,2) double = [0 75]
+    opts.expansion_ticks (1,:) double = []
+    opts.expansion_scale (1,:) char {mustBeMember(opts.expansion_scale, {'linear', 'sqrt'})} = 'linear'
 end
 show_lambda=opts.show_lambda_row;
-EXPANSION_YLIM=[0 75];   % bits/s, row (B) of every column
+EXPANSION_YLIM=opts.expansion_ylim;   % bits/s, row (B) of every column
+assert(diff(EXPANSION_YLIM)>0 && (strcmp(opts.expansion_scale,'linear') || EXPANSION_YLIM(1)>=0),'fig_main3_stability:ExpansionYLim', ...
+    'expansion_ylim is [lo hi] in bits/s, lo >= 0 on the square-root scale.');
+expansion_ticks=opts.expansion_ticks;
+if isempty(expansion_ticks), expansion_ticks=EXPANSION_YLIM(1):25:EXPANSION_YLIM(2); end
+if strcmp(opts.expansion_scale,'sqrt'), expansion_axis=@sqrt; else, expansion_axis=@(v)v; end
 assert(~(opts.real_histogram_row && show_lambda),'fig_main3_stability:HistogramRow', ...
     'real_histogram_row is a row under the heat map of the layout without the lambda_1 row: set show_lambda_row false.');
 assert(~opts.histogram_labels || isempty(opts.histogram_xlim),'fig_main3_stability:HistogramLabels', ...
@@ -144,10 +163,15 @@ end
 % stacks these rows with others on one page names its own row geometry.
 % Fields, each optional: fig_h_in (inches) and the rows' [y height] in
 % normalized units of that height, by the names above (input, exp, heat,
-% hist, lambda, cbar, div). fig_main_transients uses it (Plan 4).
+% hist, lambda, cbar, div); col_x0 and col_gap, the first column's left
+% edge and the gap between columns in canvas widths (a row whose tick
+% labels are wider than this layout's needs the room on the left).
+% fig_main_transients uses it (Plan 4).
 gf=fieldnames(opts.geometry);
 for k=1:numel(gf)
     if strcmp(gf{k},'fig_h_in'), fig_h_in=opts.geometry.fig_h_in;
+    elseif strcmp(gf{k},'col_x0'), col_x0=opts.geometry.col_x0;      % the first column's left edge, in canvas widths
+    elseif strcmp(gf{k},'col_gap'), col_gap=opts.geometry.col_gap; col_pitch=col_w+col_gap;   % between columns
     else
         assert(isfield(g,gf{k}),'fig_main3_stability:Geometry','geometry names ''%s'', which this layout does not have.',gf{k});
         g.(gf{k})=opts.geometry.(gf{k});
@@ -311,9 +335,12 @@ for c=1:n_col
     end
     if show_lambda, ax=newaxis(4,c,g.exp(1),g.exp(2)); else, ax=newaxis(2,c,g.exp(1),g.exp(2)); end
     h=sum(max(tk.local_LE_spectrum_t,0),2)/log(2);
-    plot(ax,t,h,'Color',col,'LineWidth',1.1); ax.TickDir='out'; xlabel(ax,'Time (s)');
+    plot(ax,t,expansion_axis(h),'Color',col,'LineWidth',1.1,'Tag','expansion'); ax.TickDir='out'; xlabel(ax,'Time (s)');
     % One y axis in every column (Tom, 2026-11-22); peaks above it are clipped.
-    ylim(ax,EXPANSION_YLIM); ax.YTick=EXPANSION_YLIM(1):25:EXPANSION_YLIM(2);
+    ylim(ax,expansion_axis(EXPANSION_YLIM)); ax.YTick=expansion_axis(expansion_ticks);
+    if strcmp(opts.expansion_scale,'sqrt')
+        ax.YTickLabel=arrayfun(@(v)sprintf('%g',v),expansion_ticks,'UniformOutput',false);
+    end
     if c==1, ylabel(ax,{'Expansion','(bits/s)'}); if show_lambda, letter(ax,'D'); end, end
     if ~show_lambda
         % The accumulated lambda_1 the removed row printed, kept unobtrusively.
