@@ -1,7 +1,8 @@
 function T = test_canvas_standard(names, opts)
-%TEST_CANVAS_STANDARD The 18 main and supplementary figures on the common canvas, with their type by role.
+%TEST_CANVAS_STANDARD The 17 main and supplementary figures on the common canvas, with their type by role.
 %
-%   test_canvas_standard                              % all 18
+%   test_canvas_standard                              % all 17 (Plan 4: 7 main, 10 supplementary)
+%   test_canvas_standard('fig_main3_grouped')         % a former main figure, by name
 %   test_canvas_standard({'fig_main5_grouped', 'fig_supp6_grouped'})
 %   test_canvas_standard('fig_main2_grouped', 'out_dir', 'figs/p3')
 %   T = test_canvas_standard(...)                     % the table, no error
@@ -41,7 +42,7 @@ function T = test_canvas_standard(names, opts)
 % skipped; with an output it returns the table and throws nothing.
 %
 % names    registry names (FIGURES below), one or several; empty (the
-%          default): all 18. A package runs it on its own figures.
+%          default): all 17. A package runs it on its own figures.
 % out_dir  a folder: each figure is saved into <out_dir>/<name>/ and kept
 %          (to look at). Default: a temporary folder, deleted after.
 %          Figure 8's images hold clinical recordings: they stay under
@@ -55,7 +56,7 @@ function T = test_canvas_standard(names, opts)
 % fig_ied_stim_blocks.fig of this checkout, and the clinical panels named
 % by ied_stim_config.
 %
-% Drawing only, nothing is simulated; about 15 minutes for all 18, figures
+% Drawing only, nothing is simulated; about 15 minutes for all 17, figures
 % invisible. Assumes setup_paths has run (pool_set(0) will do).
 %
 % Replaces test_canvas_standard_a and _b (Plan 2's groups A and B, which
@@ -68,12 +69,21 @@ arguments
     opts.out_dir (1,:) char = ''
 end
 
+% Plan 4 (FD-059, 2026-12-01): the seven main figures and the ten
+% supplementary ones, in the paper's order (paper_figure_groups). The
+% merged transients figure reads the switch_boundary stage, which the fast
+% run gained additively on 2026-12-01 (data/mu7chain_AC_fast/switch_boundary
+% of the main checkout, run at the bundle's 'fast' settings).
 FIGURES = { ...
-    'fig_main1_grouped', 'fig_main2_grouped', 'fig_main3_grouped', 'fig_main4_grouped', ...
-    'fig_main5_grouped', 'fig_main6_grouped', 'fig_main7_grouped', 'Fig_Main8_Stim', ...
+    'fig_main_roadmap_grouped', 'fig_main2_grouped', 'fig_main4_grouped', 'fig_main5_grouped', ...
+    'fig_main_transients_grouped', 'fig_main7_grouped', 'Fig_Main8_Stim', ...
     'fig_supp1_grouped', 'fig_supp2_grouped', 'fig_supp3_grouped', 'fig_supp4_grouped', ...
     'fig_supp5_grouped', 'fig_supp6_grouped', 'fig_supp7_grouped', 'fig_supp_leading_grouped', ...
     'fig_supp9_grouped', 'fig_supp10_grouped'};
+% The main figures Plan 4 moved to the appendix: no longer in the default
+% set, still checked when named (they are drawn in the same style so they
+% can be promoted back).
+FORMER = {'fig_main1_grouped', 'fig_main3_grouped', 'fig_main6_grouped'};
 
 % The type that may depart from its role's size, by figure: {pattern on
 % canvas_audit's name, reason}. Every figure not listed has none.
@@ -81,9 +91,11 @@ EXCEPTIONS = struct();
 
 if isempty(names); names = FIGURES; end
 names = cellstr(names);
-unknown = setdiff(names, FIGURES);
-assert(isempty(unknown), 'test_canvas_standard:Unknown', 'Not one of the 18 figures: %s', strjoin(unknown, ', '));
-names = FIGURES(ismember(FIGURES, names));          % in the paper's order
+ALL = [FIGURES, FORMER];
+unknown = setdiff(names, ALL);
+assert(isempty(unknown), 'test_canvas_standard:Unknown', 'Not one of the %d figures (or the former main ones): %s', ...
+    numel(FIGURES), strjoin(unknown, ', '));
+names = ALL(ismember(ALL, names));                  % in the paper's order
 
 st = manuscript_style();
 root = fileparts(which('setup_paths'));
@@ -124,7 +136,7 @@ for j = 1:n
             if isempty(run_dir); error('test_canvas_standard:Skip', 'no data/mu7chain_AC_fast'); end
             e = B.figures{strcmp(reg_names, name)};
             args = [{'run_dir', run_dir, 'out_dir', out_dir, 'save', true, 'visible', false}, e.args];
-            if ~ismember(name, {'fig_main1_grouped', 'fig_supp3_grouped'})   % the two without network conditions
+            if ~ismember(name, {'fig_main_roadmap_grouped', 'fig_main1_grouped', 'fig_supp3_grouped'})   % without network conditions
                 args = [args, {'conditions', B.conditions}]; %#ok<AGROW>
             end
             if ismember(name, {'fig_main2_grouped', 'fig_main3_grouped'})
