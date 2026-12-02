@@ -1,5 +1,5 @@
 function F = grouped_figure_registry(preset_name, source_fig_root, pytorch_file, human_psd_file)
-% GROUPED_FIGURE_REGISTRY The composite figures of block A, in their groups: main Figures 1 to 4, supplementary S1 to S5 and the leading-direction figure, and the old composites in the appendix.
+% GROUPED_FIGURE_REGISTRY The composite figures of block A, in their groups: main Figures 1 to 3 (roadmap, dynamics, sensitivity), supplementary S1 to S5 and the leading-direction figure, and the old composites in the appendix.
 %
 %   F = GROUPED_FIGURE_REGISTRY(preset_name, source_fig_root)
 %   F = GROUPED_FIGURE_REGISTRY(preset_name, source_fig_root, pytorch_file, human_psd_file)
@@ -19,14 +19,24 @@ function F = grouped_figure_registry(preset_name, source_fig_root, pytorch_file,
 %   mu7chain_AC_config         main Figure 7 and S9 (they read blocks A and C)
 %   ied_stim_config            main Figure 8 and S10 (the stimulation bundle)
 %
-% THE ENTRIES, in order:
-%   fig_main1_grouped   main   fig_main1_concept_networks: four example
+% THE ENTRIES, in order (Plan 4, FD-059, 2026-12-01: seven main figures,
+% the roadmap first; the merged transients figure that replaces
+% fig_main3_grouped and fig_main6_grouped is registered by
+% with_spectral_supplement, since it reads the spectral stages' run too):
+%   fig_main_roadmap_grouped   main   fig_main_roadmap, tag Fig_Main_Roadmap:
+%                              the conceptual roadmap, the new Figure 1
+%                              (stage concept_examples)
+%   fig_main1_grouped   appendix   fig_main1_concept_networks: four example
 %                              networks (stage concept_examples) above the
-%                              sigmoid and circle diagrams
+%                              sigmoid and circle diagrams. Main Figure 1
+%                              until Plan 4; its panels A to C are in the
+%                              connectivity gallery S3
 %   fig_main2_grouped   main   fig_grouped_main group 2 (fig_main2_grouped)
-%   fig_main3_grouped   main   fig_grouped_main group 3 (fig_main3_grouped);
+%   fig_main3_grouped   appendix   fig_grouped_main group 3 (fig_main3_grouped);
 %                              with_switch_spectra makes it the switching
-%                              composite with row D and no Ritz overlay
+%                              composite with row D and no Ritz overlay.
+%                              Main Figure 3 until Plan 4, when its rows
+%                              went into fig_main_transients_grouped
 %   fig_main4_grouped   main   fig_main4_connectivity: the sweeps (A),
 %                              lambda_1 by E:I weight ratio (B), lambda_1
 %                              against rate (C), B and C from the joint
@@ -65,9 +75,10 @@ end
 P = {'preset_name', preset_name};
 old = {'preset_name', preset_name, 'source_fig_root', source_fig_root};
 F = { ...
-    paper_figure_entry('fig_main1_grouped', @fig_main1_concept_networks, 'main', P), ...
+    paper_figure_entry('fig_main_roadmap_grouped', @fig_main_roadmap, 'main', P), ...
+    paper_figure_entry('fig_main1_grouped', @fig_main1_concept_networks, 'appendix', P), ...
     paper_figure_entry('fig_main2_grouped', @fig_main2_grouped, 'main', old), ...
-    paper_figure_entry('fig_main3_grouped', @fig_main3_grouped, 'main', old), ...
+    paper_figure_entry('fig_main3_grouped', @fig_main3_grouped, 'appendix', old), ...
     paper_figure_entry('fig_main4_grouped', @fig_main4_connectivity, 'main', [P, {'fig_tag', 'Fig_Main4_Grouped'}]), ...
     paper_figure_entry('fig_supp1_grouped', @fig_supp1_grouped, 'supplement', P), ...
     paper_figure_entry('fig_supp2_grouped', @fig_supp2_grouped, 'supplement', P), ...

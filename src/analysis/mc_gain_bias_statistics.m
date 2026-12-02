@@ -531,6 +531,9 @@ if tf; s = '+'; else; s = ''; end
 end
 
 function s = plain(s)
-% A label written for the tex interpreter, as plain text for markdown.
+% A label written for the tex interpreter, as plain text for markdown:
+% escaped underscores unescaped, and the braces of a sub- or superscript
+% dropped ('w_{self}' is written w_self; Plan 4, FD-059).
 s = strrep(s, '\_', '_');
+s = regexprep(s, '([_^])\{([^{}]*)\}', '$1$2');
 end
