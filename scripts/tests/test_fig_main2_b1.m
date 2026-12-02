@@ -127,9 +127,17 @@ for c = 1:2
     assert(dv(c) > lp(1) + lp(3) + 2 && dv(c) < rp(1) - ti(1) - 2, ...
         'divider %d must lie between column %d and the tick labels of column %d', c, c, c + 1);
 end
-% 6. Rows (C) and (D): a bold median per type over the lightened traces
+% 6. Rows (C) and (D) by default: no medians (Tom, 2026-12-01: "the median
+% makes the no adaptation and STS look better than it is"), the individual
+% traces at full color, and no word of medians in the notes or the table.
+check_no_medians(fig, results);
+assert(~any(contains(out.notes, 'median')), 'the default notes must not mention medians');
+assert(~contains(out.table_text, 'edian'), 'the default table must not mention medians');
+close(fig);
+% With 'medians' on: a bold median per type over the lightened traces
 % (Plan 4, FD-059). The file has no r_med / syn_med, so the medians are
 % taken over the saved neurons, and the notes and the table say so.
+out = fig_main2_dynamics(tmp, tmp, names, 'medians', true); fig = out.figs;
 check_medians(fig, results, @(R, fld, q) median(R.(fld)((q - 1) * 25 + (1:25), :), 1), st);
 assert(any(contains(out.notes, 'over the SAVED neurons only')), 'the notes must say the medians are of the saved neurons');
 assert(contains(out.table_text, 'the saved neurons only') && contains(out.table_text, 'Uniform input step | not saved'), ...
@@ -144,13 +152,17 @@ settings2 = settings; settings.step_amplitude = 0.5; settings.preset_name = 'x';
 settings.step_time = 5; settings.step_off = 10; settings.seeds = [1 2]; settings.T_range = [-15 20];
 settings.sigma_u = 0.0125;
 save(f, 'results', 'settings');
-out = fig_main2_dynamics(tmp, tmp, names); fig = out.figs;
+out = fig_main2_dynamics(tmp, tmp, names, 'medians', true); fig = out.figs;
 check_medians(fig, results, @(R, fld, q) R.([fld '_med'])(q, :), st);
 assert(any(contains(out.notes, 'over ALL neurons')), 'the notes must say the medians are over all neurons');
 assert(contains(out.table_text, '0.0125 (saved with the run)') && contains(out.table_text, 'amplitude 0.5'), ...
     'the table must state the saved step and sigma_u');
 ax = findobj(fig, 'Type', 'axes', 'Tag', 'dynamics_r1_c1');
 assert(abs(ax.YLim(2) - 0.7) < 1e-12 && isequal(ax.YTick, [0 0.5]), 'the input row must follow the saved step');
+close(fig);
+% Saved medians present, option off: still none drawn.
+out = fig_main2_dynamics(tmp, tmp, names); fig = out.figs;
+check_no_medians(fig, results);
 close(fig);
 settings = settings2; results = rmfield(results, {'r_med', 'syn_med'});
 
@@ -173,6 +185,32 @@ catch ME
     assert(strcmp(ME.identifier, 'fig_main2_dynamics:NoB1'), 'wrong error: %s', ME.message);
 end
 fprintf('test_fig_main2_b1: PASS\n');
+
+function check_no_medians(fig, results)
+% Rows (C) r and (D) syn of every column: no median line, and the 8 + 8
+% individual traces at the full colors of excitatory_colormap /
+% inhibitory_colormap (not lightened), equal to the saved data.
+fields = {'r', 'syn'}; shown = {1:8, 26:33};
+cmaps = {excitatory_colormap(8), inhibitory_colormap(8)};
+for c = 1:numel(results)
+    for j = 1:2
+        ax = findobj(fig, 'Type', 'axes', 'Tag', sprintf('dynamics_r%d_c%d', j + 2, c));
+        assert(isempty(findobj(ax, 'Tag', 'median_E')) && isempty(findobj(ax, 'Tag', 'median_I')), ...
+            'row %d column %d: no median lines by default', j + 2, c);
+        L = findobj(ax, '-depth', 1, 'Type', 'line');
+        assert(numel(L) == 16, 'row %d column %d: 8 + 8 individual traces', j + 2, c);
+        for q = 1:2
+            want = results(c).(fields{j})(shown{q}, :);
+            for k = 1:8
+                hit = L(arrayfun(@(l) isequal(l.YData, want(k, :)), L));
+                assert(isscalar(hit), 'row %d column %d: trace %d of type %d not drawn once', j + 2, c, k, q);
+                assert(max(abs(hit.Color - cmaps{q}(k, :))) < 1e-12, ...
+                    'row %d column %d: trace %d of type %d is not at full color', j + 2, c, k, q);
+            end
+        end
+    end
+end
+end
 
 function check_medians(fig, results, want, st)
 % Rows (C) r and (D) syn of every column: one median_E and one median_I

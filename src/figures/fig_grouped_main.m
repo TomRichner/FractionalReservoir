@@ -53,6 +53,11 @@ arguments
     % Fig_Main3_Grouped. true draws the old four-row layout with the lambda_1
     % row, saved as Fig_Main3_Grouped_withLambda so it never overwrites it.
     cfg.show_lambda_row (1,1) logical = false
+    % Group 2 only: fig_main2_dynamics's 'medians' option, the bold E / I
+    % population medians over lightened traces in rows (C) and (D). Off by
+    % default (Tom, 2026-12-01: "the median makes the no adaptation and STS
+    % look better than it is"); a registry entry may turn it on.
+    cfg.main2_medians (1,1) logical = false
     % Group 3 only (FD-033): draw the Ritz values of the leading Lyapunov
     % subspace on the eigenvalue density (fig_eig_heatmap's ritz_overlay and
     % its ritz_k, ritz_scaling, ritz_style, ritz_inset). Off by default; saved under the
@@ -102,7 +107,7 @@ switch group
         native(a.figs,[0 0 1 1]); close(a.figs);
         sources=a.source; notes=a.notes;
     case 2
-        a=fig_main2_dynamics(cfg.run_dir,cfg.source_fig_root,cfg.conditions);
+        a=fig_main2_dynamics(cfg.run_dir,cfg.source_fig_root,cfg.conditions,'medians',cfg.main2_medians);
         % The common canvas (manuscript_style's canvas_w; N columns keep the
         % three-column pitch, so the canvas widens with them). The sheet is
         % drawn at the full canvas and is copied below onto all of it (no
