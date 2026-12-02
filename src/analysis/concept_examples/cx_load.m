@@ -8,6 +8,9 @@ function C = cx_load(run_dir, data_file, who)
 %   C.examples   1 x m struct, one per column of Figure 1A
 %   C.gallery    1 x k struct, the structures of S3 (may be empty)
 %   C.settings   the stage's plan without its lists
+%   C.kicked     the kicked run of one example (below), or [] when the
+%                file has none (written before 2026-12-01, or kick_example
+%                'none')
 %   C.file       the file read
 %
 % FIELDS OF EVERY NETWORK (both lists)
@@ -39,6 +42,15 @@ function C = cx_load(run_dir, data_file, who)
 %   S_c_trace, S_a, activation, rate_E, rate_I (population means over
 %   time), mean_rate_E, mean_rate_I, frac_floor, frac_ceiling, x_sd (over
 %   the second half), LLE and lya_interval
+% THE KICKED RUN (C.kicked): one example run again with one input pulse
+%   key, name, label, level_of_chaos, seed, n   the example's
+%   kick         struct: t_on, duration (s), amplitude (units of the input
+%                u), fraction, seed, idx (the neurons kicked), n_E, n_I
+%                (how many of each type)
+%   trace_kicked logical per kept neuron: did it get the pulse
+%   and the run's fields of an example (t, trace_idx, ..., LLE), by the
+%   same code; the summaries over the second half of the run are after
+%   the pulse
 %
 % Errors through resolve_data_file when the stage has not run.
 %
@@ -55,5 +67,11 @@ end
 f = resolve_data_file(data_file, run_dir, {fullfile(run_dir, 'concept_examples')}, 'concept_examples.mat', ...
     'the opt-in stage ''concept_examples'' (concept_examples_stage_plan, run_concept_examples_stage)');
 L = load(f, 'examples', 'gallery', 'settings');
-C = struct('examples', L.examples, 'gallery', L.gallery, 'settings', L.settings, 'file', f);
+kicked = [];
+in_file = whos('-file', f);                 % (who is this function's third argument)
+if ismember('kicked', {in_file.name})
+    K = load(f, 'kicked');
+    if ~isempty(K.kicked); kicked = K.kicked; end
+end
+C = struct('examples', L.examples, 'gallery', L.gallery, 'settings', L.settings, 'kicked', kicked, 'file', f);
 end

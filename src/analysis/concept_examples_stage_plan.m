@@ -72,6 +72,21 @@ function plan = concept_examples_stage_plan(cfg)
 % its patterns are mean-free over the neurons: no population is pushed to
 % the floor or the ceiling.
 %
+% THE KICKED RUN (Tom, 2026-12-01, on the new Figure 1's "Too weak" row:
+% "yes, fig 1 should have a kick and then a fade"). ONE of the examples
+% (kick_example, default 'decay' when the list has it) is run a second time
+% with one brief input pulse added: kick_amplitude (units of the input u)
+% on every neuron (kick_fraction 1; below 1 a random share of each type,
+% from the private stream kick_seed) for kick_t <= t < kick_t +
+% kick_duration. Everything else is the example's: network, seeds, initial
+% state, noise, so the two runs are the same to the bit up to kick_t. In
+% the weak network (lambda_1 -3.75 1/s, tau_d 0.1 s) the default pulse, 12
+% for 0.1 s at t = 1 s, lifts x_i to about 7 to 9 (the range of the
+% irregular network's traces) and the activity is back at rest within
+% about a second. The run is saved BESIDE the examples (the file's variable
+% 'kicked'), not among them: every figure that loops over the examples (the
+% gallery S3, the earlier Figure 1) reads what it read before.
+%
 % THE DEFAULT GALLERY (S3; all at level 1, seed [7 8] unless stated):
 % balanced (reference); E-to-E up (EEx1p5); I-to-E down (EIx0p9); I-to-I
 % up (IIx1p25, a real eigenvalue at +93 1/s); E-I loop
@@ -112,6 +127,15 @@ function plan = concept_examples_stage_plan(cfg)
 %   n_image      30      neurons of the weight image (even: half E, half I)
 %   image_seed   1       the private stream the image's neurons are drawn from
 %   fs           the bundle's cfg.fs, else 500 Hz
+%   kick_example 'decay' the key of the example run again with the pulse;
+%                        'none' for no kicked run (the default when the
+%                        list has no example 'decay')
+%   kick_t       1       seconds: when the pulse starts
+%   kick_duration 0.1    seconds
+%   kick_amplitude 12    units of the input u, added to the model's input
+%   kick_fraction 1      the share of each type's neurons that get it
+%   kick_seed    1       the private stream the kicked neurons are drawn
+%                        from (unused at fraction 1)
 %   n_override   0       the network's size for tests (0: the preset's;
 %                        else at least 20, with indegree 0.2 n and the
 %                        smaller network's own weight unit, as the
@@ -122,6 +146,7 @@ function plan = concept_examples_stage_plan(cfg)
 %   plan.file       'concept_examples.mat'
 %   plan.examples, plan.gallery   1 x m struct: key, name, label,
 %                   level_of_chaos, seed (1 x 2), target
+%   plan.kick_example   'none' or the kicked example's key
 %   plan.<knob>     every knob, resolved; plan.preset_name, plan.condition
 %                   ('no_adaptation'), plan.ode_solver, plan.verbose
 %
@@ -135,7 +160,8 @@ end
 
 PREFIX = 'concept_examples_';
 KNOBS = {'examples', 'gallery', 'seed', 'T', 'dt_sample', 'n_trace', 'lya', 'lya_from', 'n_image', ...
-    'image_seed', 'fs', 'n_override'};
+    'image_seed', 'fs', 'n_override', 'kick_example', 'kick_t', 'kick_duration', 'kick_amplitude', 'kick_fraction', ...
+    'kick_seed'};
 CONDITION = 'no_adaptation';
 
 preset_name = field_or_empty(cfg, 'preset_name');
@@ -224,6 +250,35 @@ end
 %% The two lists
 P.examples = network_list(knob('examples', default_examples()), 'examples', false, preset, P.seed, PREFIX);
 P.gallery  = network_list(knob('gallery', default_gallery()), 'gallery', true, preset, P.seed, PREFIX);
+
+%% The kicked run
+keys = {P.examples.key};
+default_kick = 'none';
+if ismember('decay', keys); default_kick = 'decay'; end
+P.kick_example   = char(knob('kick_example', default_kick));
+P.kick_t         = knob('kick_t', 1);
+P.kick_duration  = knob('kick_duration', 0.1);
+P.kick_amplitude = knob('kick_amplitude', 12);
+P.kick_fraction  = knob('kick_fraction', 1);
+P.kick_seed      = knob('kick_seed', 1);
+if ~strcmp(P.kick_example, 'none') && ~ismember(P.kick_example, keys)
+    bad_config('cfg.%skick_example (''%s'') is ''none'' or the key of an example: %s.', PREFIX, P.kick_example, ...
+        strjoin(keys, ', '));
+end
+if ~(is_real_scalar(P.kick_t) && P.kick_t >= 0 && is_real_scalar(P.kick_duration) && P.kick_duration >= 1 / P.fs - 1e-12 ...
+        && P.kick_t + P.kick_duration < P.T)
+    bad_config(['cfg.%skick_t (at least 0) and cfg.%skick_duration (at least one integration step) must end the pulse ' ...
+        'before the end of the run, T = %g s.'], PREFIX, PREFIX, P.T);
+end
+if ~(is_real_scalar(P.kick_amplitude) && P.kick_amplitude ~= 0)
+    bad_config('cfg.%skick_amplitude must be a nonzero scalar (kick_example ''none'' for no kicked run).', PREFIX);
+end
+if ~(is_real_scalar(P.kick_fraction) && P.kick_fraction > 0 && P.kick_fraction <= 1)
+    bad_config('cfg.%skick_fraction must be in (0, 1].', PREFIX);
+end
+if ~is_whole(P.kick_seed) || P.kick_seed < 0
+    bad_config('cfg.%skick_seed must be a whole number of at least 0.', PREFIX);
+end
 
 verbose = 'minimal';
 if isfield(cfg, 'verbose') && ~isempty(cfg.verbose); verbose = cfg.verbose; end

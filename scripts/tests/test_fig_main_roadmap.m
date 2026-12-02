@@ -12,8 +12,11 @@
 %      axis name 'Re' or 'Im'.
 %   4. Panel A's traces are the stage's saved samples, to the bit: nothing
 %      is drawn by hand or simulated in the figure function.
-%   5. A stage file without one of the regimes is an error, and so is a run
-%      directory without the stage.
+%      The weak row is the stage's KICKED run: at rest, kicked by the input
+%      pulse, and back at rest by the end of the window (late amplitude far
+%      below the peak); the mark is where the pulse starts.
+%   5. A stage file without one of the regimes is an error, and so are a run
+%      directory without the stage and a stage file without the kicked run.
 %   6. draw_adaptation_concepts: the default still draws the four axes with
 %      the discs; discs false draws the two response curves only.
 %   7. The schematic helpers: schematic_arrow's curve ends where it is told
@@ -74,8 +77,10 @@ assert(numel(out.axes.concepts) == 2 && isequal(get(out.axes.concepts, 'Tag'), {
 
 %% 4. The traces are the stage's
 keys = {'decay', 'irregular', 'runaway'};
+assert(out.kick_row == 1 && strcmp(C.kicked.key, 'decay'), 'the first row is the kicked run of the weak network');
 for k = 1:3
     x = C.examples(strcmp({C.examples.key}, keys{k}));
+    if k == 1; x = C.kicked; end              % the weak row draws the kicked run, not the example's quiet one
     ax = out.axes.traces(k);
     assert(strcmp(ax.Tag, ['A_trace_' keys{k}]), 'row %d is %s', k, keys{k});
     hE = findobj(ax, 'Tag', 'trace_E'); hI = findobj(ax, 'Tag', 'trace_I');
@@ -86,6 +91,31 @@ for k = 1:3
     assert(isequal(hE(1).XData, x.t(in_w)), 'row %d: the saved times', k);
 end
 assert(isequal(out.y_lim(1, :), out.y_lim(2, :)), 'the weak and the strong row share a y range');
+% 4b. The weak row: rest, a kick, a fade (Tom, 2026-12-01: "fig 1 should
+% have a kick and then a fade"). The drawn traces are at rest before the
+% pulse, leave it by far more than the noise, and are back at rest at the
+% end of the window; the mark sits where the pulse starts; the label and
+% the table say so.
+kk = C.kicked.kick;
+h1 = [findobj(out.axes.traces(1), 'Tag', 'trace_E'); findobj(out.axes.traces(1), 'Tag', 'trace_I')];
+tt = h1(1).XData; Y = cell2mat(get(h1, 'YData'));
+x0 = C.examples(strcmp({C.examples.key}, 'decay'));
+pre = C.kicked.t < kk.t_on;
+assert(any(pre) && isequal(C.kicked.x_trace(:, pre), x0.x_trace(:, pre)) && ~isequal(C.kicked.x_trace, x0.x_trace), ...
+    'the kicked run is the example''s run to the bit before the pulse, and not after');
+rest = mean(Y(:, tt < kk.t_on), 2);
+dev = max(abs(Y - rest), [], 1);
+peak = max(dev); late = max(dev(tt >= tt(end) - 0.3)); before = max(dev(tt < kk.t_on));
+assert(peak > 3 && peak > 10 * before, 'the kick is far larger than the activity before it (peak %.2g, before %.2g)', peak, before);
+assert(late < 0.1 * peak, 'the activity fades: %.2g from rest at the end of the window, peak %.2g', late, peak);
+[~, ip] = max(dev);
+assert(tt(ip) >= kk.t_on && tt(ip) <= kk.t_on + kk.duration + 0.05, 'the peak is at the end of the pulse');
+hm = findobj(out.axes.traces(1), 'Tag', 'A_kick_mark');
+assert(isscalar(hm) && hm.XData == kk.t_on && isscalar(findobj(out.axes.traces(1), 'Tag', 'A_kick_label')), 'the mark where the pulse starts');
+assert(isempty(findall(fig, 'Tag', 'A_kick_mark', '-not', 'Parent', out.axes.traces(1))), 'no mark on the other rows');
+labels = get(findall(fig, 'Tag', 'A_regime_label'), 'String');
+assert(any(contains(labels, 'fades')) && ~any(contains(labels, 'quiescent')), 'the weak row''s label');
+assert(contains(tab, 'The kick') && contains(tab, sprintf('%+g', kk.amplitude)) && contains(tab, 'every neuron'), 'the table states the kick');
 assert(numel(findall(fig, 'Tag', 'A_x_bar')) == 3 && isscalar(findall(fig, 'Tag', 'A_time_bar')), 'a bar per row, one time bar');
 close(fig);
 
@@ -95,6 +125,14 @@ assert(throws(@() fig_main_roadmap('run_dir', tmp, 'save', false, 'visible', fal
 empty_run = fullfile(tmp, 'empty'); mkdir(empty_run);
 assert(throws(@() fig_main_roadmap('run_dir', empty_run, 'save', false, 'visible', false), 'resolve_data_file:NotFound'), ...
     'a run without the stage');
+% A stage file without the kicked run (one written before 2026-12-01) is an
+% error naming the stage, never the quiet run in its place.
+no_kick = fullfile(tmp, 'no_kick'); mkdir(fullfile(no_kick, 'concept_examples'));
+S = load(C.file, 'examples', 'gallery', 'settings');
+save(fullfile(no_kick, 'concept_examples', 'concept_examples.mat'), '-struct', 'S', '-v7');
+assert(isempty(cx_load(no_kick).kicked), 'cx_load: no kicked run in an older file');
+assert(throws(@() fig_main_roadmap('run_dir', no_kick, 'save', false, 'visible', false), 'fig_main_roadmap:NoKick'), ...
+    'a stage file that predates the kicked run');
 
 %% 6. draw_adaptation_concepts: the default is what it was
 f = figure('Visible', 'off', 'Tag', 'test_fig_main_roadmap');
