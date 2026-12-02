@@ -2752,3 +2752,38 @@ number of its 4 GB runs. Still open: a worker count per stage from a memory esti
   the panel agree. The Rust port then follows (its `sweeps/near_preset.h5`
   reproduces the present panel's 18 table numbers to every printed digit;
   FR-019 there).
+
+### FD-059 Plan 4, Track A: the figure revisions after Brian's review
+
+- **Status:** in progress (2026-12-01). Integration branch `p4`
+  (`../FractionalReservoir_wt_p4`); one branch per package, `p4-<name>`.
+- **Serves:** the seven main figures and four supplementary figures of
+  `Manuscript7.md`. The specification is `Plan4.md`, section 2, in the
+  manuscript repository (`docs/edits_from_Brian_11_29_26/`).
+- **Decided by Tom, 2026-12-01.** S8 panel A follows the structural mode,
+  as panel B does. The old Figure 1 panels A to C go into the connectivity
+  gallery, not a figure of their own. The old Figure 4 panels C and D are
+  appended to S5 (`fig_supp6_grouped`). The merged Figure 5 is drawn twice,
+  with random input switches and with labeled directional ones, and Tom
+  picks. Three passes: (1) new figure code drawn from the existing
+  `data/mu7chain_AC_fastmedium`; (2) only the stages that changed are
+  rerun, into an overlay run directory, the existing run untouched; (3) one
+  final full run, every figure reachable from `reproduce_paper_run`
+  (Tom's to start).
+- **Packages (wave 1).** `p4-fig1` new Figure 1, the roadmap
+  (`fig_main_roadmap`); `p4-mech` the mechanism figure with a Linear column
+  and no `d_rms` diamonds, and S8; `p4-fig5` the merged Figure 5
+  (`fig_main_transients`), a new stage `switch_boundary` for the boundary
+  drawn on its heat map, and an `input_directions` option of
+  `run_local_lyapunov`; `p4-fig2` median traces, step amplitude and noise
+  of Figure 2; `p4-labels` "(normalized)", `w_self`, `(s^{-1})`; `p4-s5`
+  S5 panel C as boxes and the loop-gain row; `p4-gallery` the traces in
+  the gallery; `p4-fig8` iEEG titles (in `cscs_stim_stability`).
+  Wave 2: registry, groups (7 main), canvas test, `reproduce_paper_run`.
+- **Done means:** the figures of `Plan4.md` section 2 drawn from one run
+  directory by `make_all_paper_figures`, 7 main and 10 supplementary; the
+  quick suite and the canvas test pass on `p4`; `p4` merged into `main`.
+- **Known.** The saved structural outlier of E-to-E x 1.5 (seed [7 8]) is
+  +252 s^-1; `Plan4.md` says +212. `outlier_spectra`'s plan changed after
+  the existing run (FD-057), so the mechanism figure's numbers will move
+  in the final run.
