@@ -81,7 +81,7 @@ for i = 1:n_cond
     hold(ax, 'off');
     title(ax, R(i).title, 'FontWeight', 'normal', 'FontSize', st.title_fs);
     xlabel(ax, 'index i', 'FontSize', st.label_fs);
-    if i == 1; ylabel(ax, '\lambda_i (1/s)', 'FontSize', st.label_fs); end
+    if i == 1; ylabel(ax, '\lambda_i (s^{-1})', 'FontSize', st.label_fs); end
     set(ax, 'FontSize', st.tick_fs); box(ax, 'off');
     if cfg.x_log; set(ax, 'XScale', 'log'); end
     ax_top(i) = ax; %#ok<AGROW>

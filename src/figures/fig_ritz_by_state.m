@@ -77,7 +77,7 @@ for i = 1:n_cond
     h2 = plot(ax, t, om, '-', 'Color', [0.6 0.6 0.6], 'LineWidth', 1);
     h3 = yline(ax, R.LE_spectrum(1, sc), '--', 'Color', col, 'LineWidth', 1);
     yline(ax, 0, ':', 'Color', st.zeroline_color, 'LineWidth', 1.2);
-    ylabel(ax, {titles{i}, 'Re(\theta) (1/s)'}); box(ax, 'off');
+    ylabel(ax, {titles{i}, 'Re(\theta) (s^{-1})'}); box(ax, 'off');
     if i == 1
         title(ax, sprintf('Ritz values of each state (k = %d, %s norm)', k, strrep(cfg.ritz_scaling, '_', '\_')), 'FontWeight', 'normal');
         legend(ax, [h1 h2 h3], {'full J: max Re', 'max eig (H+H'')/2', '\lambda_1 of the pass'}, ...

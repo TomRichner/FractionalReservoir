@@ -226,7 +226,7 @@ for ci = 1:n_draw
     set(ax, 'XTick', x_ticks, 'YTick', y_ticks, 'FontSize', tick_fs, 'Layer', 'top');
     box(ax, 'off');
     if ci == 1
-        ylabel(ax, '$\lambda_1$ (1/s)', 'Interpreter', 'latex', 'FontSize', label_fs);
+        ylabel(ax, '$\lambda_1$ (s$^{-1}$)', 'Interpreter', 'latex', 'FontSize', label_fs);
     end
     xlabel(ax, x_label, 'Interpreter', 'latex', 'FontSize', label_fs);
     if n_draw > 1

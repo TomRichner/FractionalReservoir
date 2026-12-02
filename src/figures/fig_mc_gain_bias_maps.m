@@ -193,12 +193,12 @@ switch cfg.lle_scale
     case 'symlog'
         [~, l_tp, l_tl, l_lim] = symlog_lle(0, cfg.lle_lin, cfg.lle_clip);
         L_col = symlog_lle(L, cfg.lle_lin, cfg.lle_clip);
-        l_cb = sprintf('\\lambda_1 (1/s), symmetric log, clipped at \\pm%g', cfg.lle_clip);
+        l_cb = sprintf('\\lambda_1 (s^{-1}), symmetric log, clipped at \\pm%g', cfg.lle_clip);
     otherwise
         l_lim = cfg.lle_clip * [-1 1];
         L_col = min(max(L, l_lim(1)), l_lim(2));   % NaN stays NaN (grey)
         l_tp = []; l_tl = {};
-        l_cb = sprintf('\\lambda_1 (1/s), linear, clipped at \\pm%g', cfg.lle_clip);
+        l_cb = sprintf('\\lambda_1 (s^{-1}), linear, clipped at \\pm%g', cfg.lle_clip);
 end
 iq_clim = [0, max([IQ(:); eps])];
 [l_cmap, m_cmap] = row_colormaps(cfg.lle_colormap, cfg.mc_colormap);

@@ -109,7 +109,7 @@ rows = {'mc_total'};
 row_labels = {'Memory capacity'};
 if cfg.show_lle
     rows{end+1} = 'lle_input';
-    row_labels{end+1} = '\lambda_1 (1/s), task input on';
+    row_labels{end+1} = '\lambda_1 (s^{-1}), task input on';
 end
 nr = numel(rows);
 fig = figure('Color', 'w', 'Position', [60 60 430 * np + 160, 300 * nr + 170]);
