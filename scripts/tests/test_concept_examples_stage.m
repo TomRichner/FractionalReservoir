@@ -61,6 +61,26 @@ for k = 1:numel(bad)
 end
 c = cfg; c.concept_examples_gallery = {};
 assert(isempty(concept_examples_stage_plan(c).gallery), 'an empty gallery is a choice');
+% The kicked run (Tom, 2026-12-01): the weak example, one pulse to every
+% neuron; 'none' or a list without 'decay' for no kicked run; bad settings
+% refused.
+assert(strcmp(pl.kick_example, 'decay') && pl.kick_t == 1 && pl.kick_duration == 0.1 && pl.kick_amplitude == 12 && ...
+    pl.kick_fraction == 1, 'the kick''s defaults');
+c = cfg; c.concept_examples_kick_example = 'none';
+assert(strcmp(concept_examples_stage_plan(c).kick_example, 'none'), 'no kicked run by choice');
+c = cfg; c.concept_examples_examples = {'irregular', 'reference', 1, []};
+assert(strcmp(concept_examples_stage_plan(c).kick_example, 'none'), 'no kicked run without the example decay');
+bad = {{'concept_examples_kick_example', 'notAnExample'}, {'concept_examples_kick_t', 12}, ...
+    {'concept_examples_kick_fraction', 0}, {'concept_examples_kick_amplitude', 0}};
+for k = 1:numel(bad)
+    c = cfg; c.(bad{k}{1}) = bad{k}{2};
+    try
+        concept_examples_stage_plan(c);
+        error('test:NotRefused', 'Not refused: %s', bad{k}{1});
+    catch err
+        assert(strcmp(err.identifier, 'concept_examples_stage_plan:BadConfig'), 'refused %s: %s', bad{k}{1}, err.message);
+    end
+end
 
 %% 2. End to end, tiny
 tmp = tempname; mkdir(tmp);
@@ -101,6 +121,35 @@ xo = C.examples(3);
 assert(abs(min(abs(xo.ev - xo.lowrank_rate))) < 0.15 * abs(xo.lowrank_rate - xo.center), 'the added mode is where it was built');
 assert(isnan(C.examples(1).lowrank_rate) && isfield(C.gallery, 'sample') && ~isfield(C.gallery, 'LLE'), 'gallery: structure only');
 assert(isequal(C.gallery(3).seed, [3 4]), 'a gallery row with its own weight seed');
+% THE KICKED RUN is beside the examples, not among them (so the gallery and
+% the earlier Figure 1, which loop over the examples, draw what they drew),
+% and it changes nothing the examples save: a run with kick_example 'none'
+% gives the same examples and gallery to the bit. Here a random half of
+% each type is kicked, so the kept traces hold kicked and unkicked neurons.
+K = C.kicked; x0 = C.examples(1);
+assert(isequal({C.examples.key}, {'decay', 'runaway', 'oscillation'}) && strcmp(K.key, 'decay') && isequal(K.seed, x0.seed), ...
+    'the kicked run is of the weak example and is not an example');
+assert(K.kick.n_E == 40 && K.kick.n_I == 40 && all(K.trace_kicked) && K.kick.amplitude == 12 && K.kick.t_on == 1, 'every neuron kicked');
+pre = K.t < K.kick.t_on;
+assert(isequal(K.t, x0.t) && isequal(K.trace_idx, x0.trace_idx) && isequal(K.x_trace(:, pre), x0.x_trace(:, pre)), ...
+    'the example''s run to the bit before the pulse');
+[~, ip] = max(max(K.x_trace - x0.x_trace, [], 1));
+assert(abs(K.t(ip) - (K.kick.t_on + K.kick.duration)) < 0.011 && max(K.x_trace(:, ip) - x0.x_trace(:, ip)) > 3, ...
+    'the pulse lifts x, most at its end');
+assert(max(abs(K.x_trace(:, end) - x0.x_trace(:, end))) < 0.05 * max(max(abs(K.x_trace - x0.x_trace))), 'and the activity fades back');
+assert(isfinite(K.LLE) && K.LLE < 0, 'lambda_1 of the kicked run');
+tmp2 = fullfile(tmp, 'variants'); mkdir(tmp2);
+c2 = c; c2.concept_examples_kick_example = 'none';
+run_concept_examples_stage(c2, tmp2, concept_examples_stage_plan(c2));
+C2 = cx_load(tmp2);
+assert(isempty(C2.kicked) && isequaln(C2.examples, C.examples) && isequaln(C2.gallery, C.gallery), ...
+    'the kicked run changes nothing the examples and the gallery save');
+c2 = c; c2.concept_examples_kick_fraction = 0.5; c2.concept_examples_gallery = {};
+c2.concept_examples_examples = c.concept_examples_examples(1, :);
+run_concept_examples_stage(c2, tmp2, concept_examples_stage_plan(c2));
+K2 = cx_load(tmp2).kicked;
+assert(K2.kick.n_E == 20 && K2.kick.n_I == 20 && numel(unique(K2.kick.idx)) == 40 && ...
+    isequal(K2.trace_kicked, ismember(K2.trace_idx, K2.kick.idx(:))), 'a random half of each type');
 
 %% 3. The figures
 fd = fullfile(tmp, 'figs');

@@ -40,16 +40,25 @@ function detail = run_concept_examples_stage(cfg, run_dir, plan)
 %   - lambda_1 over [lya_from, T] (Benettin), when plan.lya
 %   - summaries over the second half of the run: mean rates, the fraction
 %     of neuron-samples at the floor or the ceiling, the SD of x
+% and for the example plan.kick_example (not 'none'), THE KICKED RUN (Tom,
+% 2026-12-01: "fig 1 should have a kick and then a fade"): the same
+% network, seeds, initial state and noise run once more with one input
+% pulse added (cx_kick_input: plan.kick_amplitude on the kicked neurons for
+% plan.kick_t <= t < plan.kick_t + plan.kick_duration), the same fields
+% kept by the same code. Up to the pulse it is the example's run to the bit.
 %
 % WRITES <run_dir>/concept_examples/concept_examples.mat with
 %   examples   1 x m struct, the fields above (cx_load documents them)
 %   gallery    1 x k struct, the same without the run's fields
 %   settings   the plan without its lists
+%   kicked     the kicked run (cx_load documents it), or an empty struct.
+%              Beside the examples, not among them: what loops over the
+%              examples reads what it read before the kicked run existed.
 % A rerun into the same folder overwrites the file. The runs go one after
-% another in the client: four networks of 500 neurons for 12 s are about a
-% minute.
+% another in the client: four networks of 500 neurons for 12 s and the
+% kicked run are about a minute.
 %
-% See also: concept_examples_stage_plan, cx_load, cx_network, weight_image_sample
+% See also: concept_examples_stage_plan, cx_load, cx_network, cx_kick_input, weight_image_sample
 
 arguments
     cfg     (1,1) struct %#ok<INUSA>
@@ -65,6 +74,7 @@ if isfile(out_file); delete(out_file); end
 
 t0 = tic;
 examples = cell(1, numel(plan.examples));
+kicked = struct([]);
 for k = 1:numel(plan.examples)
     e = plan.examples(k);
     [model, params, ws, net] = cx_network(plan, e, plan.T);
@@ -74,6 +84,13 @@ for k = 1:numel(plan.examples)
     vprintf(verbose, 'minimal', ['  concept_examples: %-12s %-26s level %.2f  rightmost %+.1f%+.1fi 1/s  R %.1f 1/s  ' ...
         'rates E %.2f I %.2f  lambda_1 %+.2f 1/s\n'], e.key, e.name, e.level_of_chaos, real(r.rightmost), ...
         abs(imag(r.rightmost)), r.R_rate, r.mean_rate_E, r.mean_rate_I, r.LLE);
+    if strcmp(e.key, plan.kick_example)
+        % After the example's own run; a model of its own, so the example's is as it was.
+        kicked = kicked_run(plan, e, model.input_config, params.type_indices, r);
+        vprintf(verbose, 'minimal', ['  concept_examples: %-12s kicked: input %+g for %g s at t = %g s on %d E and %d I ' ...
+            'neurons  lambda_1 %+.2f 1/s\n'], e.key, kicked.kick.amplitude, kicked.kick.duration, kicked.kick.t_on, ...
+            kicked.kick.n_E, kicked.kick.n_I, kicked.LLE);
+    end
 end
 gallery = cell(1, numel(plan.gallery));
 for k = 1:numel(plan.gallery)
@@ -85,7 +102,7 @@ examples = [examples{:}];
 gallery = [gallery{:}];
 if isempty(gallery); gallery = struct([]); end
 settings = rmfield(plan, {'examples', 'gallery'});
-save(out_file, 'examples', 'gallery', 'settings', '-v7');
+save(out_file, 'examples', 'gallery', 'settings', 'kicked', '-v7');
 detail = sprintf('%s (%d examples run for %g s, %d gallery structures; %.0f s)', out_file, numel(examples), ...
     plan.T, numel(gallery), toc(t0));
 vprintf(verbose, 'minimal', '  concept_examples: %s\n', detail);
@@ -176,6 +193,31 @@ kind = 'none';
 if ~isempty(kinds); kind = strjoin(kinds, '+'); end
 Wa = A_full(sample.idx, sample.idx);
 a = struct('kind', kind, 'W', Wa, 'base_W', sample.W - Wa, 'delta_mu', dmu, 'max_abs', max(abs(A_full(:))));
+end
+
+function K = kicked_run(plan, e, input_config, type_indices, r)
+% The example e run once more with one input pulse (cx_kick_input) on a
+% share of each type's neurons. input_config is the example's built
+% model's: the base the pulse is added to. r is the example's record.
+idx = cell(1, numel(type_indices));
+stream = RandStream('mt19937ar', 'Seed', plan.kick_seed);
+for q = 1:numel(type_indices)
+    members = reshape(type_indices{q}, 1, []);
+    if plan.kick_fraction < 1
+        order = randperm(stream, numel(members));
+        members = sort(members(order(1:max(1, round(plan.kick_fraction * numel(members))))));
+    end
+    idx{q} = members;
+end
+kick = struct('t_on', plan.kick_t, 'duration', plan.kick_duration, 'amplitude', plan.kick_amplitude, ...
+    'fraction', plan.kick_fraction, 'seed', plan.kick_seed, 'idx', [idx{:}], 'n_E', numel(idx{1}), 'n_I', numel(idx{2}));
+input_config.generator = @cx_kick_input;
+input_config.kick = kick;
+[model, params] = cx_network(plan, e, plan.T, {'input_config', input_config});
+K = struct('key', r.key, 'name', r.name, 'label', r.label, 'level_of_chaos', r.level_of_chaos, 'seed', r.seed, ...
+    'n', r.n, 'kick', kick);
+K = add_run(K, plan, model, params);
+K.trace_kicked = ismember(K.trace_idx, kick.idx(:));
 end
 
 function r = add_run(r, plan, model, params)

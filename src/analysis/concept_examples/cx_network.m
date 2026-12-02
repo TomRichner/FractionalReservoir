@@ -1,8 +1,12 @@
-function [model, params, ws, net] = cx_network(plan, entry, T)
+function [model, params, ws, net] = cx_network(plan, entry, T, extra_args)
 %CX_NETWORK One network of the concept_examples stage, built (not run): the model, its params and weight statistics.
 %
 %   [model, params, ws, net] = cx_network(plan, entry)        structure only (T_range [0 1])
 %   [model, params, ws, net] = cx_network(plan, entry, T)     ready to run over [0 T]
+%   [model, params, ws, net] = cx_network(plan, entry, T, extra_args)
+%                              extra_args: name-value pairs applied after
+%                              the network's own (the stage's kicked run
+%                              passes its input_config)
 %
 %   plan    concept_examples_stage_plan(cfg)
 %   entry   one element of plan.examples or plan.gallery
@@ -25,6 +29,7 @@ arguments
     plan  (1,1) struct
     entry (1,1) struct
     T double = []
+    extra_args (1,:) cell = {}
 end
 p = srnn_param_preset(plan.preset_name);
 net = ospec_network(entry.name, p.mu_tilde_relative);
@@ -48,7 +53,7 @@ else
     end
 end
 B = struct('preset_name', plan.preset_name, 'condition', plan.condition, ...
-    'net_args', {[net.net_args, {'level_of_chaos', entry.level_of_chaos}]}, 'size_args', {size_args}, ...
+    'net_args', {[net.net_args, {'level_of_chaos', entry.level_of_chaos}, extra_args]}, 'size_args', {size_args}, ...
     'added_structure', net.added_structure, 'rng_seeds', entry.seed, 'T_range', T_range, 'fs', plan.fs, ...
     'lya_args', {lya_args}, 'ode_solver', plan.ode_solver);
 model = ospec_build_model(B);
