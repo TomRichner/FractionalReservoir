@@ -83,7 +83,7 @@ end
 yline(ax1, 0, ':', 'Color', [0.3 0.3 0.3], 'HandleVisibility', 'off');
 hold(ax1, 'off');
 xlabel(ax1, 'time (s)', 'FontSize', st.label_fs);
-ylabel(ax1, 'abscissa of J_{xx} (1/s)', 'FontSize', st.label_fs);
+ylabel(ax1, 'abscissa of J_{xx} (s^{-1})', 'FontSize', st.label_fs);
 title(ax1, '\omega(J_{xx}) solid, \alpha(J_{xx}) dashed', 'FontWeight', 'normal', 'FontSize', st.title_fs);
 legend(ax1, h_leg, 'Location', 'best', 'FontSize', 11);
 set(ax1, 'FontSize', st.tick_fs); box(ax1, 'off');
@@ -103,7 +103,7 @@ short = cellfun(@(n) short_of(st, n), cond_names, 'UniformOutput', false);
 labels = arrayfun(@(i) sprintf('%s\\newline\\lambda_1 = %+.2f', short{i}, D.lle_by_cond(i)), 1:n_cond, 'UniformOutput', false);
 set(ax2, 'XTick', 1:n_cond, 'XTickLabel', labels, 'FontSize', st.tick_fs - 2, 'XTickLabelRotation', 0);
 xlim(ax2, [0.3, n_cond + 0.7]);
-ylabel(ax2, '\omega(J_{xx}) - \alpha(J_{xx})  (1/s)', 'FontSize', st.label_fs);
+ylabel(ax2, '\omega(J_{xx}) - \alpha(J_{xx})  (s^{-1})', 'FontSize', st.label_fs);
 title(ax2, 'non-normal margin per state (5-95%, IQR, median)', 'FontWeight', 'normal', 'FontSize', st.title_fs);
 box(ax2, 'off');
 

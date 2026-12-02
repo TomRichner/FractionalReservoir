@@ -108,7 +108,7 @@ for i = 1:n_cond
     xlim(ax, [0, max(cellfun(@numel, lams)) + 1]);
     title(ax, titles{i}, 'FontWeight', 'normal', 'FontSize', st.title_fs);
     xlabel(ax, 'rank i', 'FontSize', st.label_fs);
-    if i == 1; ylabel(ax, '\lambda_i (1/s)', 'FontSize', st.label_fs); end
+    if i == 1; ylabel(ax, '\lambda_i (s^{-1})', 'FontSize', st.label_fs); end
     set(ax, 'FontSize', st.tick_fs, 'LineWidth', st.axis_lw); box(ax, 'off');
 
     % Bottom: histogram, every seed pooled, count per seed.
@@ -119,7 +119,7 @@ for i = 1:n_cond
     xline(ax2, 0, '--', 'Color', st.zeroline_color, 'LineWidth', st.zeroline_lw);
     hold(ax2, 'off');
     xlim(ax2, lim);
-    xlabel(ax2, '\lambda (1/s)', 'FontSize', st.label_fs);
+    xlabel(ax2, '\lambda (s^{-1})', 'FontSize', st.label_fs);
     if i == 1; ylabel(ax2, 'count per seed', 'FontSize', st.label_fs); end
     set(ax2, 'FontSize', st.tick_fs, 'LineWidth', st.axis_lw); box(ax2, 'off');
 

@@ -113,7 +113,9 @@ T.retitle(ax{1}, names, true);
 ylabel(ax{1}(1), 'Probability');
 ylabel(ax{2}(1), 'Density');
 for c = 1:nc
-    xlabel(ax{1}(c), st.label_rate);
+    % One rate label, under the middle panel (Plan 4: "(normalized)" made
+    % it wider than a panel, and three ran into each other).
+    if c == ceil(nc / 2); xlabel(ax{1}(c), st.label_rate); else; xlabel(ax{1}(c), ''); end
     xlabel(ax{2}(c), 'Growth rate (s^{-1})', 'Interpreter', 'tex');
 end
 % The color bar of (A): the sheet's map, limits, ticks and label, as a

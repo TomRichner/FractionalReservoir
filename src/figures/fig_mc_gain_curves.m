@@ -156,7 +156,7 @@ for r = 1:n_rows
         end
     end
     ylabel(ax(r, 1), 'Memory capacity', 'FontSize', st.label_fs - 3);
-    ylabel(ax(r, 2), '\lambda_1 (1/s), symmetric log', 'FontSize', st.label_fs - 3);
+    ylabel(ax(r, 2), '\lambda_1 (s^{-1}), symmetric log', 'FontSize', st.label_fs - 3);
     if cfg.mc_vs_lambda1
         xline(ax(r, 3), 0, '--', 'Color', st.zeroline_color, 'LineWidth', st.zeroline_lw - 0.5);
         set(ax(r, 3), 'XTick', l_tp, 'XTickLabel', l_tl);
@@ -179,7 +179,7 @@ for r = 1:n_rows
         xlabel(ax(r, 1), capitalized(Q1.label), 'FontSize', st.label_fs - 3);
         xlabel(ax(r, 2), capitalized(Q1.label), 'FontSize', st.label_fs - 3);
         if cfg.mc_vs_lambda1
-            xlabel(ax(r, 3), '\lambda_1 (1/s), task input on, symmetric log', 'FontSize', st.label_fs - 3);
+            xlabel(ax(r, 3), '\lambda_1 (s^{-1}), task input on, symmetric log', 'FontSize', st.label_fs - 3);
         end
     end
 end

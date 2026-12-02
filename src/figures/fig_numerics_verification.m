@@ -283,7 +283,7 @@ for i = 1:n_cond
     set(ax, 'FontSize', st.tick_fs);
     xlim(ax, [0, numel(spec) + 1]);
     xlabel(ax, 'exponent index', 'FontSize', st.label_fs);
-    if i == 1; ylabel(ax, 'Lyapunov exponent (1/s)', 'FontSize', st.label_fs); end
+    if i == 1; ylabel(ax, 'Lyapunov exponent (s^{-1})', 'FontSize', st.label_fs); end
     % Two lines: on one, neighbouring columns' titles printed over each other.
     title(ax, {sprintf('QR spectrum, %d exponents of %d states', numel(spec), Q.qr.N_sys_eqs), ...
         sprintf('|\\Delta\\lambda_1| = %.4f', abs(LLE_b - LLE_q))}, 'FontWeight', 'normal', 'FontSize', st.title_fs);

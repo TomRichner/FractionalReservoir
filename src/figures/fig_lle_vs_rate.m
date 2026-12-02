@@ -197,7 +197,7 @@ for i = 1:n_cond
     [rho, ci] = spearman_boot(x, y, cfg.n_boot);   % table only
     title(ax, st.condition_title(name), 'FontWeight', 'normal', 'FontSize', st.title_fs);
     xlabel(ax, st.label_rate, 'FontSize', st.label_fs);
-    if i == 1; ylabel(ax, [st.label_lle ' (1/s)'], 'FontSize', st.label_fs); end
+    if i == 1; ylabel(ax, [st.label_lle ' (s^{-1})'], 'FontSize', st.label_fs); end
     axs(i) = ax;
     rows{i} = sprintf('| %s | %+.2f [%+.2f, %+.2f] | %d | %d | %d | %s | %s | %s |', name, rho, ci(1), ci(2), ...
         numel(y), nnz(quiet), nnz(sat), med_txt(y(quiet)), med_txt(y(~quiet & ~sat)), med_txt(y(sat)));

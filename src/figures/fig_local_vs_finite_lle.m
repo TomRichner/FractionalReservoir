@@ -144,7 +144,7 @@ for i = 1:n_cond
     hold(ax, 'off'); box(ax, 'off');
     set(ax, 'FontSize', st.tick_fs, 'XLim', x_lim, 'XTick', [-2 0 2]);
     title(ax, st.condition_title(name), 'FontWeight', 'normal', 'FontSize', st.title_fs);
-    xlabel(ax, 'Lyapunov Exponent (1/s)', 'FontSize', st.label_fs);
+    xlabel(ax, 'Lyapunov Exponent (s^{-1})', 'FontSize', st.label_fs);
     if i == 1; ylabel(ax, 'density', 'FontSize', st.label_fs); end
     % No statistics on the panel (TR, 2026-09-15): the share of local samples
     % > 0, the count of lambda_1 < 0 and the median are in the table.
