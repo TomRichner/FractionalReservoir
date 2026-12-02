@@ -208,26 +208,44 @@ close(o.figs);
 assert(throws(@() fig_main6_amplification(common{:}, 'network', 'EEx9p9', 'save', false), 'fresp_pick_networks:NoSuchNetwork'));
 
 % S6
-o = draw(@fig_supp6_grouped, common, fullfile(fig_dir, 'supp6'), 'Fig_Supp6_Grouped', 'ABCDE', ...
+o = draw(@fig_supp6_grouped, common, fullfile(fig_dir, 'supp6'), 'Fig_Supp6_Grouped', 'ABCDEFG', ...
     {'Panel A (fig_eigdens_gains, reference)', 'Panel B, panel 1', 'Panel B, panel 2', 'Panel C (fig_eigdens_measures, reference)', ...
-    'Panels D and E (fig_freqresp_single_neuron, neuron 1'});
+    'Panels D and E (fig_freqresp_single_neuron, neuron 1', 'Panels F and G (fig_freqresp_network, reference, panels 1 and 3)'});
 titles = arrayfun(@(a) string(strjoin(cellstr(a.Title.String), ' ')), findall(o.figs, 'Type', 'axes'));
 assert(nnz(titles == "Reference") == 1 && nnz(contains(titles, "E-to-E")) == 1, 'B: one cumulative panel per network, titled by it');
-assert(numel(findall(o.figs, 'Type', 'axes')) == 2 + 2 + 4 + 2, 'A two panels, B two, C four, D and E one each');
+assert(numel(findall(o.figs, 'Type', 'axes')) == 2 + 2 + 4 + 2 + 2, 'A two panels, B two, C four, D to G one each');
 assert(isscalar(findall(o.figs, 'Tag', 'freqresp_single_gain_1')) && isscalar(findall(o.figs, 'Tag', 'freqresp_single_phase_1')), ...
     'D and E: the gain and the phase of neuron 1 (the E neuron of median rate)');
-% C (Tom's notes, S6 note 3): a box per condition and panel, the reference
-% diamonds in a column of their own right of the box, never on it.
+% F and G (Plan 4): old Main Figure 4 C and D, the reference network, bulk
+% radius and loop gain, without the leftover-mode triangles or the bars.
+net_ax = findall(o.figs, '-regexp', 'Tag', '^freqresp_network_');
+assert(isequal(sort(get(net_ax, 'Tag')), {'freqresp_network_reference_c1'; 'freqresp_network_reference_c3'}), ...
+    'F and G: the reference network, bulk radius and loop gain');
+g_ax = findall(o.figs, 'Tag', 'freqresp_network_reference_c3');
+assert(strcmp(g_ax.YLabel.String, 'Loop gain') && isempty(findall(net_ax, 'Tag', 'leftover_mode_mark')) && ...
+    isempty(findall(net_ax, 'Type', 'line', 'LineWidth', 3)), 'G: "Loop gain", no triangles, no bars');
+txt = fileread(fullfile(fig_dir, 'supp6', 'Fig_Supp6_Grouped_table.md'));
+assert(contains(txt, '(G) Loop gain') && ~contains(lower(txt), 'closed-loop') && contains(txt, 'No triangles are drawn here'), ...
+    'S6: the caption says loop gain, never closed-loop gain; the network sidecar says the triangles are left out');
+% C (Tom's notes, S6 note 3; Plan 4): a box per condition and panel, and
+% in panels 1 to 3 a gray outline box of the reference values beside it,
+% right of the measured box, never on it.
+gray = [0.45 0.45 0.45];
 for q = 1:4
     ax = findall(o.figs, 'Tag', sprintf('eigdens_measures_%d', q));
     boxes = findall(ax, 'Tag', 'eigdens_box');
     assert(isscalar(ax) && numel(boxes) == numel(conditions), 'C panel %d: one box per condition', q);
-    refs = findall(ax, 'Tag', 'eigdens_reference');
-    assert((q == 4) == isempty(refs), 'C panel %d: reference diamonds in panels 1 to 3 only', q);
+    refs = findall(ax, 'Tag', 'eigdens_reference_box');
+    assert(isempty(findall(ax, 'Tag', 'eigdens_reference')), 'C panel %d: no reference diamonds any more', q);
+    assert(numel(refs) == (q < 4) * numel(conditions), 'C panel %d: a reference box per condition in panels 1 to 3 only', q);
     for r = reshape(refs, 1, [])
-        c = round(r.XData(1));
-        bx = boxes(arrayfun(@(b) abs(mean(b.XData) - (c - 0.14)) < 1e-9, boxes));
-        assert(isscalar(bx) && min(r.XData) > max(bx.XData), 'C panel %d, condition %d: the diamonds are right of the box', q, c);
+        c = round(mean(r.XData));
+        assert(isequal(r.EdgeColor, gray) && isequal(r.FaceColor, [1 1 1]), 'C panel %d: the reference box is a gray outline', q);
+        meds = findall(ax, 'Tag', 'eigdens_reference_median');
+        assert(nnz(arrayfun(@(h) abs(mean(h.XData) - mean(r.XData)) < 1e-9, meds)) == 1, ...
+            'C panel %d, condition %d: the reference box has its median bar', q, c);
+        bx = boxes(arrayfun(@(b) abs(mean(b.XData) - (c - 0.15)) < 1e-9, boxes));
+        assert(isscalar(bx) && min(r.XData) > max(bx.XData), 'C panel %d, condition %d: the reference box is right of the measured box', q, c);
     end
 end
 lg = findall(o.figs, 'Type', 'legend');
@@ -325,6 +343,13 @@ assert(contains(txt, '| EEx1p5 | sfa3_stdc2 |') && ~contains(txt, '| reference |
 close(o.figs);
 o = fig_freqresp_network('run_dir', tmp, 'visible', false, 'save', false);
 assert(numel(findall(o.figs, 'Type', 'axes')) == 6, 'the default is unchanged: every network, three panels');
+n_marks = numel(findall(o.figs, 'Tag', 'leftover_mode_mark'));
+assert(n_marks > 0, 'the default draws the leftover-mode triangles');
+close(o.figs);
+o = fig_freqresp_network('run_dir', tmp, 'visible', false, 'out_dir', fullfile(fig_dir, 'net_nomarks'), 'leftover_marks', false);
+assert(isempty(findall(o.figs, 'Tag', 'leftover_mode_mark')), 'leftover_marks false: no triangles');
+txt = fileread(fullfile(fig_dir, 'net_nomarks', 'Fig_Freqresp_Network_table.md'));
+assert(contains(txt, 'No triangles are drawn here') && ~contains(txt, 'Triangles: the frequency'), 'leftover_marks false: the caption says so');
 close(o.figs);
 assert(throws(@() fig_freqresp_network('run_dir', tmp, 'save', false, 'visible', false, 'networks', {'nope'}), 'fresp_pick_networks:NoSuchNetwork'));
 o = fig_freqresp_plane('run_dir', tmp, 'visible', false, 'save', false, 'networks', {'reference'});
