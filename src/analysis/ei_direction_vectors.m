@@ -8,14 +8,21 @@ function dirs = ei_direction_vectors(n, n_E)
 %   dirs.ei_diff   +1/sqrt(n_E) on every E neuron, -1/sqrt(n - n_E) on every
 %                  I neuron: "Excite E / inhibit I", the difference mode.
 %                  NOT A UNIT VECTOR: each population's part has unit
-%                  norm, so its L2 norm is sqrt(2). SRNNCellTypePairs.
-%                  transient_gain reports norm(Phi * v) without dividing by
-%                  norm(v), so the saved G_ei_diff (and cos_opt.ei_diff)
-%                  carry that factor sqrt(2) against G_ei_sum and G_worst
-%                  (found 2026-12-01 when this function was written; left
-%                  as it is here so that the stage's numbers do not move;
-%                  reported to the lead). switch_direction_input
-%                  normalizes the vector before it scales it.
+%                  norm, so its L2 norm is sqrt(2). THAT NORM REACHES NO
+%                  RESULT: both users normalize the vector themselves.
+%                  SRNNCellTypePairs.transient_gain divides every direction
+%                  by its norm before it measures norm(Phi * v) and
+%                  cos_opt, so the saved G_ei_diff starts at exactly 1 and
+%                  is comparable with G_ei_sum and G_worst as it stands;
+%                  switch_direction_input normalizes before it scales.
+%                  (This header said on 2026-12-01 that the saved gain
+%                  carried a factor sqrt(2). That was wrong: it was read
+%                  off the figure, whose first marker is at 0.02 s, where
+%                  the push-pull gain has already risen to 1.3 to 2.3. The
+%                  saved medians at t = 0 are 1.0000 in every condition,
+%                  and worst case >= push-pull at every sample and time;
+%                  test_transient_gain pins both.) The values are left as
+%                  they are so that the stage's bytes do not move.
 %   dirs.ei_sum    1/sqrt(n) on every neuron: "Excite E / excite I", the
 %                  sum mode, unit L2 norm
 %
