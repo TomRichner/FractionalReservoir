@@ -215,6 +215,28 @@ opt_in = paper_opt_in_stages();
 opt_in = opt_in(ismember({opt_in.name}, plan.stages));
 opt_in_plans = arrayfun(@(stage) stage.plan(cfg), opt_in, 'UniformOutput', false);
 
+% THE WORST-CASE INPUT STEP (Plan 4, FD-059). A 'worst_case' entry of
+% cfg.local_lyapunov_input_directions with cfg.local_lyapunov_input_worst_case
+% empty (the mu7chain bundles' default since 2026-12-01) means "the optimal
+% input that THIS run's transient_gain stage saved". The config cannot name
+% the run directory, so the source is resolved below, once run_dir exists,
+% to <run_dir>/transient_gain/transient_gain_data.mat (the same file
+% run_switch_boundary_stage takes for an empty source). transient_gain runs
+% before local_lyapunov (paper_stage_names' order) and switch_boundary,
+% an opt-in stage, after both. A bundle that selects either reader without
+% transient_gain is refused HERE, before any compute: the reader would
+% otherwise fail hours into the run.
+ll_worst_from_run = worst_case_from_run(cfg);
+ll_readers = intersect({'local_lyapunov', 'switch_boundary'}, plan.stages, 'stable');
+if ll_worst_from_run && ~isempty(ll_readers) && ~ismember('transient_gain', plan.stages)
+    error('run_all_paper_analyses:WorstCaseNeedsTransientGain', ...
+        ['cfg.local_lyapunov_input_directions has a ''worst_case'' step and cfg.local_lyapunov_input_worst_case ' ...
+         'is empty, which means this run''s transient_gain stage; but the bundle selects %s without ' ...
+         'transient_gain. Add ''transient_gain'' to cfg.stages, or name the source in ' ...
+         'cfg.local_lyapunov_input_worst_case (a transient_gain_data.mat or an n x 1 direction).'], ...
+        strjoin(ll_readers, ' and '));
+end
+
 %% PREFLIGHT: this session must have a pool allocation
 % Hours of sweeps on an unknown number of workers is not something to find
 % out afterwards. With automatic pool creation off, a session that never
@@ -345,14 +367,24 @@ ll_args={};
 % on a tiny network (FD-046); no bundle sets it.
 % cfg.local_lyapunov_input_directions, _input_worst_case and
 % _input_direction_norm (optional; Plan 4, FD-059) are its options of those
-% names, the directional switches; absent = the random step input. No
-% bundle sets them yet (Tom has not chosen between the two versions). The
-% switch_boundary stage reads the same fields, so the two describe one run.
+% names, the directional switches; absent = the random step input. The
+% mu7chain bundles set them since 2026-12-01 (Tom's choice); the others do
+% not. An empty worst-case source with a 'worst_case' step is this run's
+% transient_gain file (pre-flight above). The switch_boundary stage reads
+% the same fields, so the two describe one run.
 ll_fields={'K','T','step_duration_s','accumulation_start_s','warmup_s','simulation_start_s','spectra_n_samples','spectra_start_s','n_override', ...
     'input_directions','input_worst_case','input_direction_norm'};
 for j=1:numel(ll_fields)
     key=['local_lyapunov_' ll_fields{j}];
-    if isfield(cfg,key), ll_args=[ll_args,{ll_fields{j},cfg.(key)}]; end %#ok<AGROW>
+    if ~isfield(cfg,key), continue; end
+    value = cfg.(key);
+    if strcmp(ll_fields{j}, 'input_worst_case') && ll_worst_from_run
+        value = fullfile(run_dir, 'transient_gain', 'transient_gain_data.mat');
+    end
+    ll_args=[ll_args,{ll_fields{j},value}]; %#ok<AGROW>
+end
+if ll_worst_from_run && ~isfield(cfg, 'local_lyapunov_input_worst_case')
+    ll_args = [ll_args, {'input_worst_case', fullfile(run_dir, 'transient_gain', 'transient_gain_data.mat')}];
 end
 mc_solver = solver_run;
 if isfield(cfg, 'mc_ode_solver') && ~isempty(cfg.mc_ode_solver); mc_solver = cfg.mc_ode_solver; end
@@ -525,6 +557,16 @@ function print_selection(plan, verbose)
 if ~plan.is_selection; return; end
 vprintf(verbose, 'minimal', '  stages   : %s\n', list_or_none(plan.stages));
 vprintf(verbose, 'minimal', '  skipped  : %s (not selected by cfg.stages)\n', list_or_none(plan.stages_skipped));
+end
+
+function tf = worst_case_from_run(cfg)
+% True when the bundle's local-Lyapunov input has a 'worst_case' step and
+% names no source for it (cfg.local_lyapunov_input_worst_case absent or
+% empty): the source is then this run's transient_gain stage.
+tf = false;
+if ~isfield(cfg, 'local_lyapunov_input_directions') || isempty(cfg.local_lyapunov_input_directions); return; end
+if ~any(strcmp(cellstr(cfg.local_lyapunov_input_directions), 'worst_case')); return; end
+tf = ~isfield(cfg, 'local_lyapunov_input_worst_case') || isempty(cfg.local_lyapunov_input_worst_case);
 end
 
 function s = list_or_none(names)
