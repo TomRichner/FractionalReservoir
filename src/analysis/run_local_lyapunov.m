@@ -66,6 +66,27 @@ function mat_file = run_local_lyapunov(cfg)
 % doubles), one condition at a time. local_lyapunov_data.mat is unchanged
 % but for settings.spectra_n_samples.
 %
+% DIRECTIONAL SWITCHES (Plan 4, package F3; cfg.input_directions, off by
+% default, and then the input and the saved file are what they were, bit
+% for bit). One name per input step: 'random' keeps the step's random
+% pattern; 'push_pull' (excite E / inhibit I), 'shared' (excite E / excite
+% I) and 'worst_case' replace it by that spatial direction at the L2 norm of
+% the random patterns (their rms over the steps; cfg.input_direction_norm
+% names another). push_pull and shared are ei_direction_vectors', the
+% vectors along which run_transient_gain measures the gain; worst_case is
+% the optimal input direction of the active propagator that stage saved
+% for the same network and condition (cfg.input_worst_case: its
+% transient_gain_data.mat; the regular state of largest peak gain), so it
+% differs between conditions, or an n x 1 vector given directly. The
+% generator is switch_direction_input, through the class's
+% input_config.generator. Saved with the option: per condition
+% results(i).input_directions (the names), .input_step_norm and
+% .input_random_norm (the L2 norm of each step's pattern as run, and of
+% the random pattern it replaced), and settings.input_directions,
+% .input_worst_case, .input_direction_norm; the composite figure labels
+% the switches from them. The arguments of the run are assembled in
+% local_lyapunov_run_setup, which a stage that rebuilds this run also calls.
+%
 % See also: fig_local_lyapunov, lyapunov_topk, SRNNCellTypePairs.lya_summary,
 %           fig_eig_heatmap, fig_main3_stability, with_switch_spectra
 
@@ -87,6 +108,9 @@ arguments
     cfg.use_parallel (1,1) logical = true   % the spectra's eigenvalue problems in a parfor (spectra_n_samples > 0 only)
     cfg.fs                       = 0     % integration rate; 0 or [] -> 400 Hz (FD-031 item 14: the bundle's cfg.fs)
     cfg.ode_solver               = ''    % integrator; '' -> build_from_preset's choice (stage_solver: the bundle's cfg.ode_solver)
+    cfg.input_directions cell    = {}    % {} = the random step input; else one of 'random' | 'push_pull' | 'shared' | 'worst_case' per step
+    cfg.input_worst_case         = []    % for 'worst_case' steps: a transient_gain_data.mat (same network), or an n x 1 direction
+    cfg.input_direction_norm     = []    % L2 norm of a directional step; [] = the random patterns' rms norm
 end
 
 setup_paths();
@@ -102,42 +126,19 @@ switch cfg.run_mode
             cfg.run_mode, strjoin(run_mode_names(), ', '));
 end
 if cfg.K > 0; K = cfg.K; end
-fs = stage_fs(cfg.fs, 400, 'run_local_lyapunov');
-solver = stage_solver(cfg.ode_solver, '', 'run_local_lyapunov');   % '' = build_from_preset's
-T = cfg.T;
-acc_start=cfg.accumulation_start_s; if isnan(acc_start), acc_start=T/2; end
-warmup=cfg.warmup_s; if isnan(warmup), warmup=T/4; end
-assert(isfinite(acc_start) && acc_start>=0 && acc_start<T && ...
-    isfinite(warmup) && warmup>=0 && isfinite(cfg.simulation_start_s) && ...
-    cfg.simulation_start_s<=acc_start-warmup, ...
-    'run_local_lyapunov:Window','Simulation must include the full alignment before accumulation.');
 if isempty(cfg.out_dir)
     out_dir = fullfile(fileparts(which('setup_paths')), 'data', 'local_lyapunov');
 else
     out_dir = cfg.out_dir;
 end
+% The run as model arguments: local_lyapunov_run_setup, the one place they
+% are assembled (a stage that rebuilds this run calls it too). It validates
+% the window, the cadence and the input directions before a folder is made.
+setup = local_lyapunov_run_setup(cfg);
+fs = setup.fs; T = setup.T; acc_start = setup.acc_start; warmup = setup.warmup;
+cond_names = setup.cond_names; titles = setup.titles; seeds = setup.seeds;
+with_directions = ~isempty(setup.input_directions);
 if ~isfolder(out_dir); mkdir(out_dir); end
-
-[preset_defaults, ~, conditions] = preset_with_conditions(cfg.preset_name, cfg.conditions);
-cond_names = cellfun(@(c) c.name, conditions, 'UniformOutput', false);
-title_map  = srnn_condition_titles();
-titles     = cellfun(@(n) title_map(n), cond_names, 'UniformOutput', false);
-seeds  = [1 2];
-common = {'rng_seeds', seeds, 'fs', fs, 'T_range', [cfg.simulation_start_s T], 'lya_T_interval', [acc_start T], ...
-          'lya_warmup', warmup, 'verbose', cfg.verbose};
-if ~isempty(solver); common = [common, {'ode_solver', solver}]; end
-if cfg.step_duration_s>0
-    n_steps=round(T/cfg.step_duration_s);
-    assert(n_steps>=1 && abs(n_steps*cfg.step_duration_s-T)<1e-9, ...
-        'run_local_lyapunov:Cadence','Duration must contain an integer number of stimulus steps.');
-    input=preset_defaults.input_config;
-    input.n_steps=n_steps; input.no_stim_pattern=false(1,n_steps);
-    common=[common,{'input_config',input}];
-end
-if cfg.n_override > 0
-    common = [common, {'n', cfg.n_override, 'indegree', max(2, round(0.2 * cfg.n_override)), ...
-        'F_tracks_network', true}];
-end
 vprintf(cfg.verbose, 'minimal', '[local_lyapunov] preset=%s run_mode=%s: %d conditions, T = %g s, K = %d\n', ...
     cfg.preset_name, cfg.run_mode, numel(cond_names), T, K);
 
@@ -159,12 +160,23 @@ end
 t_stage = tic;
 results = struct('name', cond_names, 'title', titles, 'topk', [], 'ben', [], 'u_ex', [], 't_ex', [], ...
     'type_indices', [], 'cell_type_names', [], 'seconds', []);
+if with_directions
+    % Only with the option, so a run without it saves what it always did.
+    [results.input_directions] = deal({}); [results.input_step_norm] = deal([]); [results.input_random_norm] = deal([]);
+end
 for i = 1:numel(cond_names)
     t0 = tic;
     rng(0, 'twister');
+    common = setup.args_for(cond_names{i});
     m = build_from_preset(cfg.preset_name, cond_names{i}, common{:}, ...
         'lya_method', 'topk', 'lya_K', K, 'lya_K_auto', false, 'lya_dt', 0.05, topk_extra{:});
     m.run();
+    if with_directions
+        info = setup.direction_info(m);
+        results(i).input_directions = info.directions;
+        results(i).input_step_norm = info.step_norm;
+        results(i).input_random_norm = info.random_norm;
+    end
     results(i).topk = m.lya_results;
     results(i).u_ex = m.u_ex; results(i).t_ex = m.t_ex;
     results(i).type_indices = m.type_indices; results(i).cell_type_names = m.cell_type_names;
@@ -191,6 +203,11 @@ settings = struct('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'see
     'simulation_start_s', cfg.simulation_start_s, 'step_duration_s',cfg.step_duration_s, 'n_override', cfg.n_override, 'minutes', toc(t_stage) / 60);
 condition_titles = titles; %#ok<NASGU>
 mat_file = fullfile(out_dir, 'local_lyapunov_data.mat');
+if with_directions
+    settings.input_directions = setup.input_directions;
+    settings.input_worst_case = cfg.input_worst_case;
+    settings.input_direction_norm = results(1).input_step_norm(find(~strcmp(setup.input_directions, 'random'), 1));
+end
 if with_spectra
     % Only when asked for, so a run without it saves what it always did.
     settings.spectra_n_samples = cfg.spectra_n_samples;

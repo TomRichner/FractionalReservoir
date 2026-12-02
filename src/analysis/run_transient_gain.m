@@ -220,8 +220,7 @@ t_qu = pick_evenly(t_qu, P.n_exc);
 t_all = [t_reg(:); t_on(:); t_qu(:)];
 kinds = [repmat({'regular'}, numel(t_reg), 1); repmat({'onset'}, numel(t_on), 1); repmat({'quiet'}, numel(t_qu), 1)];
 
-dirs0 = struct('ei_diff', [ones(nE, 1) / sqrt(nE); -ones(n - nE, 1) / sqrt(n - nE)], ...
-    'ei_sum', ones(n, 1) / sqrt(n));
+dirs0 = ei_direction_vectors(n, nE);   % push-pull and shared: the one definition (also run_local_lyapunov's input_directions)
 n_var = numel(P.variants);
 samples = repmat(empty_sample(), numel(t_all), 1);
 for s = 1:numel(t_all)
