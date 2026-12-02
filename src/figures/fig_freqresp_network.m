@@ -37,7 +37,8 @@ function out = fig_freqresp_network(cfg)
 % over seeds and states, in Hz), for the conditions with slow variables;
 % bars at the bottom: the range of rotation rates of the frozen bulk, from
 % the lowest frequency drawn to R_frozen / (2 pi tau_d), per condition.
-% (bulk_bars = false leaves the bars out; the table keeps their numbers.)
+% (bulk_bars = false leaves the bars out, leftover_marks = false the
+% triangles; the table keeps the numbers of both.)
 % The three columns each share one y range over the rows.
 %
 % NOTHING BUT THE DRAWING ON THE PANELS. Fig_Freqresp_Network_table.md
@@ -62,6 +63,7 @@ arguments
     cfg.networks                  = {}    % networks (rows) to draw, in order; empty = all the stage ran
     cfg.panels      (1,:) double {mustBeMember(cfg.panels, [1 2 3])} = [1 2 3]   % columns: 1 bulk radius, 2 rightmost real part, 3 loop gain
     cfg.bulk_bars   (1,1) logical = true    % the bars at the foot of the loop-gain panel (false: Main Figure 6, where nothing on the panel explains them)
+    cfg.leftover_marks (1,1) logical = true % the leftover-mode triangles above the loop-gain curves (false: Supplementary S6; the table keeps their frequencies)
     cfg.fig_size    double        = []      % [width height] of the figure in pixels; [] = 1250 x 350 per row for three panels, narrower in proportion for fewer
 end
 
@@ -155,9 +157,11 @@ end
 % hid the single-timescale one at the same frequency). The loop-gain axis
 % grows to hold them; y_curves is the top it had for the curves.
 y_curves = y_hi(3);
-has_mark = cellfun(@(m) m.has_slow && isfinite(m.f_cont) && m.f_cont > 0, marks);
+has_mark = cellfun(@(m) cfg.leftover_marks && m.has_slow && isfinite(m.f_cont) && m.f_cont > 0, marks);
 mark_step = 0.1 * y_curves;
-y_hi(3) = y_curves + mark_step * (max([sum(has_mark, 2); 0]) + 0.6);
+if cfg.leftover_marks                         % without them the axis keeps the curves' top
+    y_hi(3) = y_curves + mark_step * (max([sum(has_mark, 2); 0]) + 0.6);
+end
 for w = 1:n_net
     k_mark = 0;
     for c = 1:n_cond
@@ -166,7 +170,7 @@ for w = 1:n_net
         if cfg.bulk_bars
             plot(ax(w, 3), [m.f1, m.f_bulk], [y_bar y_bar], '-', 'Color', m.col, 'LineWidth', 3);
         end
-        if m.has_slow && isfinite(m.f_cont) && m.f_cont > 0
+        if has_mark(w, c)
             k_mark = k_mark + 1;
             plot(ax(w, 3), m.f_cont, y_curves + k_mark * mark_step, 'v', 'Color', m.col, 'MarkerFaceColor', m.col, ...
                 'MarkerSize', 8, 'Tag', 'leftover_mode_mark');
@@ -197,6 +201,13 @@ head = {'network', 'condition', 'seeds', 'states pooled', 'R frozen', 'R(0) both
     'predicted bulk abscissa (1/s)', 'full Jacobian abscissa at the check states (1/s)', ...
     'leftover mode Re (1/s)', 'leftover mode Im (rad/s)', 'leftover mode Hz', 'frozen bulk rotates up to (Hz)', ...
     'K1 frozen', 'K1(0)', 'peak mean-mode loop gain'};
+mark_text = ['the frequency of the leftover mode, the eigenvalue of the full Jacobian that the frozen-gain outlier continues into ' ...
+    '(stage `outlier_spectra`; median imaginary part over seeds and states, in Hz)'];
+if cfg.leftover_marks
+    mark_text = ['Triangles: ' mark_text '. '];
+else
+    mark_text = ['No triangles are drawn here; the table gives ' mark_text ' in the column "leftover mode Hz". '];
+end
 caption = [ ...
     'The network frequency response. With the slow variables eliminated neuron by neuron, a mode going as exp(z t) sees the matrix M(z) = W .* d(z): ' ...
     'the weights with every presynaptic neuron''s column scaled by that neuron''s complex gain at z. z is an eigenvalue of the full Jacobian exactly when ' ...
@@ -209,7 +220,7 @@ caption = [ ...
     'MIDDLE: the largest real part among the eigenvalues of M(i omega); gray line at 1. Dashed, in a network whose block means put an eigenvalue of the mean matrix outside the bulk before any gain acts (judged on the ensemble the weights were drawn from): ' ...
     'the real part of the leading eigenvalue of the mean part K(i omega), where the structural outlier sits when it is outside the bulk. ' ...
     'RIGHT: the loop gain, bulk radius over |1 + i omega tau_d|; above 1 (gray line) the bulk holds growing modes rotating at that frequency. Dashed: the same for the mean-part eigenvalue. ' ...
-    'Triangles: the frequency of the leftover mode, the eigenvalue of the full Jacobian that the frozen-gain outlier continues into (stage `outlier_spectra`; median imaginary part over seeds and states, in Hz). ' ...
+    mark_text ...
     'Bars at the bottom: the range of rotation rates of the frozen bulk, up to R_frozen / (2 pi tau_d), per condition. ' ...
     'Table: medians over seeds and states. R in units of W (1 is marginal at zero frequency). "peak loop gain, range over seeds": the peak of each seed''s own median curve. ' ...
     '"predicted bulk abscissa" is the rightmost point of the region R(z) >= |1 + tau_d z| of the complex plane ' ...
