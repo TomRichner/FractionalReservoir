@@ -70,6 +70,10 @@ function out=fig_main3_stability(run_dir,conditions,opts)
 %       with its leader; with the reference, its key). They are placed on
 %       the heat map's real axis, so they need histogram_xlim [].
 %
+% GEOMETRY (Plan 4; default empty: the figure as it was). A struct naming
+% the canvas height (fig_h_in) and any of the rows' [y height]; see where
+% it is applied below.
+%
 % THE CANVAS (2026-11-22) is manuscript_style's canvas_w (9 in) for three
 % columns, with the type at manuscript_style's sizes by role (canvas_type)
 % and axis lines at axis_lw; the height is what the rows need (8.6 in with
@@ -107,6 +111,7 @@ arguments
     opts.histogram_labels (1,1) logical = false
     opts.histogram_reference (1,1) logical = false
     opts.histogram_xlim double = [-11 3]
+    opts.geometry (1,1) struct = struct()
 end
 show_lambda=opts.show_lambda_row;
 EXPANSION_YLIM=[0 75];   % bits/s, row (B) of every column
@@ -134,6 +139,19 @@ elseif opts.real_histogram_row
 else
     fig_h_in=6.6; g.input=[.80 .12]; g.exp=[.52 .19]; g.heat=[.06 .31];
     g.cbar=[.075 .28]; g.div=[.03 .945];
+end
+% GEOMETRY (default empty: the layouts above, unchanged): a caller that
+% stacks these rows with others on one page names its own row geometry.
+% Fields, each optional: fig_h_in (inches) and the rows' [y height] in
+% normalized units of that height, by the names above (input, exp, heat,
+% hist, lambda, cbar, div). fig_main_transients uses it (Plan 4).
+gf=fieldnames(opts.geometry);
+for k=1:numel(gf)
+    if strcmp(gf{k},'fig_h_in'), fig_h_in=opts.geometry.fig_h_in;
+    else
+        assert(isfield(g,gf{k}),'fig_main3_stability:Geometry','geometry names ''%s'', which this layout does not have.',gf{k});
+        g.(gf{k})=opts.geometry.(gf{k});
+    end
 end
 f=fullfile(run_dir,'local_lyapunov','local_lyapunov_data.mat'); D=load(f);
 [names,cidx]=select_conditions({D.results.name},conditions);
