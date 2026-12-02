@@ -92,7 +92,7 @@ if ~isempty(cfg.source_fig_root) && ~is_absolute(cfg.source_fig_root)
 end
 outdir = default_out_dir(cfg.out_dir,mfilename('fullpath'));
 fig = figure('Visible',onoff(cfg.visible),'Color','w','Position',[40 40 1300 950]);
-sources = {}; notes = {};
+sources = {}; notes = {}; table_text = '';
 switch group
     case 1
         intro_root=cfg.intro_native_root;
@@ -117,6 +117,9 @@ switch group
             [40 40 round(cst.canvas_w*get(groot,'ScreenPixelsPerInch')*a.width_scale) round(a.figs.Position(4))]);
         native(a.figs,[0 0 1 1]); close(a.figs);
         sources=a.source; notes=a.notes;
+        % The protocol and lambda_1 of the illustrative run (Plan 4, FD-059);
+        % empty for the archived raster, which then writes no table.
+        if isfield(a,'table_text'), table_text=a.table_text; end
     case 3
         a=fig_main3_stability(cfg.run_dir,cfg.conditions,'show_lambda_row',cfg.show_lambda_row, ...
             'ritz_overlay',cfg.ritz_overlay,'ritz_k',cfg.ritz_k,'ritz_scaling',cfg.ritz_scaling,'ritz_inset',cfg.ritz_inset,'ritz_style',cfg.ritz_style, ...
@@ -303,7 +306,7 @@ if cfg.save
     fprintf(fid,'# Main group %d\n\nRun: `%s`\n\n',group,cfg.run_dir);
     for j=1:numel(sources), fprintf(fid,'- Source: `%s`\n',string(sources{j})); end
     fprintf(fid,'\n'); for j=1:numel(notes), fprintf(fid,'%s\n\n',notes{j}); end
-    if group==3 && cfg.real_histogram_row
+    if (group==3 && cfg.real_histogram_row) || (group==2 && ~isempty(table_text))
         % The numbers of row (D) and its caption sentence.
         tid=fopen(fullfile(outdir,[tag '_table.md']),'w'); tguard=onCleanup(@()fclose(tid));
         fprintf(tid,'%s\n',table_text);

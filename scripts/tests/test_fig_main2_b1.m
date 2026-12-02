@@ -32,7 +32,7 @@ for c = 1:3
     b1 = 0.2 + 0.6 * rand(n, nt); b2 = 0.5 * ones(n, nt);
     if c == 1, b1 = ones(n, nt); b2 = b1; end
     r = struct('name', names{c}, 'title', names{c}, 't', t, 'u', zeros(n, nt), ...
-        'x', zeros(n, nt), 'r', zeros(n, nt), 'syn', zeros(n, nt), 'sfa', zeros(n, nt), ...
+        'x', zeros(n, nt), 'r', rand(n, nt), 'syn', 0.5 * rand(n, nt), 'sfa', zeros(n, nt), ...
         'std', b1 .* b2, 'b1', b1, 'std_model', models{c}, 'selected', {sel}, 'n', n, ...
         'cell_type_names', {{'E', 'I'}}, 't_lya', t(:), 'local_lambda', zeros(nt, 1), ...
         'finite_lambda', zeros(nt, 1), 'LLE', 0);
@@ -127,7 +127,32 @@ for c = 1:2
     assert(dv(c) > lp(1) + lp(3) + 2 && dv(c) < rp(1) - ti(1) - 2, ...
         'divider %d must lie between column %d and the tick labels of column %d', c, c, c + 1);
 end
+% 6. Rows (C) and (D): a bold median per type over the lightened traces
+% (Plan 4, FD-059). The file has no r_med / syn_med, so the medians are
+% taken over the saved neurons, and the notes and the table say so.
+check_medians(fig, results, @(R, fld, q) median(R.(fld)((q - 1) * 25 + (1:25), :), 1), st);
+assert(any(contains(out.notes, 'over the SAVED neurons only')), 'the notes must say the medians are of the saved neurons');
+assert(contains(out.table_text, 'the saved neurons only') && contains(out.table_text, 'Uniform input step | not saved'), ...
+    'the table must state the median source, and a setting the file lacks as not saved');
 close(fig);
+% With saved medians over all neurons, those are drawn, and the input row
+% follows the saved step (0 to 1.4 times it, ticks 0 and the step).
+for c = 1:3
+    results(c).r_med = rand(2, nt); results(c).syn_med = rand(2, nt);
+end
+settings2 = settings; settings.step_amplitude = 0.5; settings.preset_name = 'x';
+settings.step_time = 5; settings.step_off = 10; settings.seeds = [1 2]; settings.T_range = [-15 20];
+settings.sigma_u = 0.0125;
+save(f, 'results', 'settings');
+out = fig_main2_dynamics(tmp, tmp, names); fig = out.figs;
+check_medians(fig, results, @(R, fld, q) R.([fld '_med'])(q, :), st);
+assert(any(contains(out.notes, 'over ALL neurons')), 'the notes must say the medians are over all neurons');
+assert(contains(out.table_text, '0.0125 (saved with the run)') && contains(out.table_text, 'amplitude 0.5'), ...
+    'the table must state the saved step and sigma_u');
+ax = findobj(fig, 'Type', 'axes', 'Tag', 'dynamics_r1_c1');
+assert(abs(ax.YLim(2) - 0.7) < 1e-12 && isequal(ax.YTick, [0 0.5]), 'the input row must follow the saved step');
+close(fig);
+settings = settings2; results = rmfield(results, {'r_med', 'syn_med'});
 
 results(2).std_model = 'none';                          % stands in for an SFA-only column
 save(f, 'results', 'settings');
@@ -148,3 +173,29 @@ catch ME
     assert(strcmp(ME.identifier, 'fig_main2_dynamics:NoB1'), 'wrong error: %s', ME.message);
 end
 fprintf('test_fig_main2_b1: PASS\n');
+
+function check_medians(fig, results, want, st)
+% Rows (C) r and (D) syn of every column: one median_E and one median_I
+% line, bold, in the dark E / I colors, equal to want(results(c), field, q),
+% and drawn above the individual traces, which are lightened.
+fields = {'r', 'syn'};
+for c = 1:numel(results)
+    for j = 1:2
+        ax = findobj(fig, 'Type', 'axes', 'Tag', sprintf('dynamics_r%d_c%d', j + 2, c));
+        tags = {'median_E', 'median_I'}; dark = {.6 * st.E_color, .6 * st.I_color};
+        for q = 1:2
+            L = findobj(ax, 'Tag', tags{q});
+            assert(isscalar(L), 'row %d column %d: one %s line', j + 2, c, tags{q});
+            assert(max(abs(L.YData - want(results(c), fields{j}, q))) < 1e-12, ...
+                'row %d column %d: %s is not the expected median', j + 2, c, tags{q});
+            assert(max(abs(L.Color - dark{q})) < 1e-12 && L.LineWidth > 1, 'row %d: %s must be bold and dark', j + 2, tags{q});
+        end
+        kids = findobj(ax, '-depth', 1, 'Type', 'line');     % in stacking order, top first
+        isMed = ismember({kids.Tag}, tags);
+        assert(all(find(isMed) < find(~isMed, 1)), 'row %d column %d: the medians must be drawn on top', j + 2, c);
+        thin = kids(~isMed);
+        assert(numel(thin) == 16 && all(arrayfun(@(l) min(l.Color) >= .5 - 1e-12, thin)), ...
+            'row %d column %d: 8 + 8 individual traces, lightened halfway to white', j + 2, c);
+    end
+end
+end

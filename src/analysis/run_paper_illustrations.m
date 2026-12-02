@@ -18,6 +18,11 @@ function out_dir = run_paper_illustrations(cfg,run_dir)
 % chain, the first factor of a product). Main Fig 2 row (F) plots it (FD-031
 % item 12; Tom, 2026-11-17: b1 scales from 0 to 1 and is the synaptic
 % depression). Ones where the route has no depression, like `std`.
+% The saved `r_med` and `syn_med` (C x time, one row per cell type) are the
+% medians over ALL neurons of each type of the rate and of the synaptic
+% output on the first outgoing route, not over the saved neurons alone;
+% Figure 2 draws them as the bold E and I traces of rows (C) and (D)
+% (Plan 4, FD-059; Brian's comments C20, C21).
 arguments
     cfg struct
     run_dir char
@@ -37,6 +42,16 @@ end
 n_per_type=4;
 if isfield(cfg,'illustration_neurons_per_type') && ~isempty(cfg.illustration_neurons_per_type)
     n_per_type=cfg.illustration_neurons_per_type;
+end
+%   illustration_sigma_u   the Wiener noise sigma_u_noise of the NETWORK
+%       illustration (Plan 4, FD-059). Absent or empty: the preset's value,
+%       and the run is the one made before the option existed, to the bit.
+%       The single-neuron illustration keeps its own preset's noise.
+sigma_u=[];
+if isfield(cfg,'illustration_sigma_u') && ~isempty(cfg.illustration_sigma_u)
+    sigma_u=cfg.illustration_sigma_u;
+    assert(isscalar(sigma_u) && isnumeric(sigma_u) && sigma_u>=0, ...
+        'run_paper_illustrations:BadSigma','illustration_sigma_u must be a nonnegative scalar or empty.');
 end
 % Integration rate: the bundle's cfg.fs (FD-031 item 14), else 400 Hz as
 % before. Both illustrations (network and single neuron) run at it.
@@ -75,7 +90,11 @@ for j=1:2
     % own preset's, all of them: its conditions are not the network's, it
     % costs seconds, and each figure set draws its own list from them.
     run_conditions={};
-    if j==1, run_conditions=bundle_run_conditions(cfg); end
+    noise_args={};
+    if j==1
+        run_conditions=bundle_run_conditions(cfg);
+        if ~isempty(sigma_u), noise_args={'sigma_u_noise',sigma_u}; end
+    end
     [~,~,conds]=preset_with_conditions(presets{j},run_conditions); titles=srnn_condition_titles();
     results=[];
     input=struct('intrinsic_drive',0,'step_time',settings.step_time,'step_off',settings.step_off, ...
@@ -83,14 +102,15 @@ for j=1:2
     for c=1:numel(conds)
         model=build_from_preset(presets{j},conds{c}.name,'T_range',settings.T_range, ...
             'input_config',input,'fs',settings.fs,'rng_seeds',settings.seeds, ...
-            'plot_deci',2,'verbose',cfg.verbose,lya_args{:},solver_args{:});
+            'plot_deci',2,'verbose',cfg.verbose,lya_args{:},solver_args{:},noise_args{:});
         model.run(); pd=model.plot_data; pp=model.get_params();
         settings.ode_solver=model.ode_solver;
+        settings.sigma_u=model.sigma_u_noise;   % the noise the run used (preset's, or illustration_sigma_u)
         assert(SRNNCellTypePairs.routes_identical(pp),'Illustration requires identical outgoing routes.');
         r=struct('name',conds{c}.name,'title',titles(conds{c}.name),'t',pd.t, ...
             'u',[],'x',[],'r',[],'syn',[],'sfa',[],'std',[],'b1',[],'std_model','none','selected',{{}},'n',model.n, ...
             'cell_type_names',{model.cell_type_names},'t_lya',[],'local_lambda',[], ...
-            'finite_lambda',[],'LLE',NaN);
+            'finite_lambda',[],'LLE',NaN,'r_med',[],'syn_med',[]);
         if j==1
             L=model.lya_results;
             % Label estimates at segment END, not before their first data exist.
@@ -108,6 +128,9 @@ for j=1:2
             r.r=[r.r; pd.r.(name)(ix,:)];
             post=fieldnames(pd.synaptic_output.(name));
             r.syn=[r.syn; pd.synaptic_output.(name).(post{1})(ix,:)];
+            % Medians over every neuron of the type, not the saved ones only.
+            r.r_med=[r.r_med; median(pd.r.(name),1)];
+            r.syn_med=[r.syn_med; median(pd.synaptic_output.(name).(post{1}),1)];
             A=pd.a.(name); B=pd.b.(name).(post{1});
             sa=zeros(numel(ix),numel(pd.t)); sb=ones(numel(ix),numel(pd.t)); s1=sb;
             if ~isempty(A), sa=pp.c_eff(q)*reshape(sum(A(ix,:,:),2),numel(ix),[]); end

@@ -28,10 +28,14 @@ if ~startsWith(source_fig_root,'/') && isempty(regexp(source_fig_root,'^[A-Za-z]
 end
 f=fullfile(run_dir,'representative_dynamics','representative_dynamics_data.mat');
 numeric=isfile(f);
+step_amp=.25;   % the input row's scale where the data do not say (the archived raster)
 if numeric
     D=load(f); window=D.settings.display_window; source=f;
     [names,cidx]=select_conditions({D.results.name},conditions);
     D.results=D.results(cidx);
+    if isfield(D.settings,'step_amplitude') && ~isempty(D.settings.step_amplitude)
+        step_amp=D.settings.step_amplitude;
+    end
     notes={'Native saved representative trajectories; neuron identity and E/I palettes preserved across state rows.'};
 else
     source=fullfile(source_fig_root,'fig_example_timeseries','fig_example_timeseries.png');
@@ -94,6 +98,10 @@ fig=figure('Visible','off','Color','w','Position',[40 40 sheet_w*ppi sheet_h*ppi
 % by a 2-Hz low-pass, half of the saved neurons in the model's E/I colours
 % (excitatory_colormap / inhibitory_colormap in src/plotting, the palettes SRNNModel2.plot uses; TR, 2026-09-16).
 ax_all=gobjects(7,n_col);
+% Rows (C) and (D) carry a bold median trace per type over the lighter
+% individual traces (Plan 4, FD-059; Brian's comments C20, C21). Where the
+% medians were taken (every neuron, or the saved ones only) per column.
+median_src=cell(1,n_col);
 % Row (F) is b1, the FIRST depression variable (available resources, 0 to 1)
 % of every condition, as run_paper_illustrations saves it (FD-031 item 12;
 % Tom, 2026-11-17: b1 is the synaptic depression). Not the route's depression
@@ -120,7 +128,8 @@ for c=1:n_col
         ax=axes(fig,'Position',[x0/sheet_w y0/sheet_h G.ax_w/sheet_w G.row_h/sheet_h], ...
             'Tag',sprintf('dynamics_r%d_c%d',j,c)); ax_all(j,c)=ax; hold(ax,'on');
         if numeric
-            draw_numeric(ax,D.results(c),rows{j});
+            ms=draw_numeric(ax,D.results(c),rows{j});
+            if ~isempty(ms), median_src{c}=ms; end
         else
             draw_artwork(ax,artwork,j,cidx(c));
         end
@@ -141,9 +150,12 @@ for c=1:n_col
                 'Tag','dynamics_letter');
         end
         % Few ticks (Tom, 2026-11-22): an axis from 0 to 1 has 0 and 1 only;
-        % the input row runs 0 to .35 with 0 and .25.
+        % the input row runs 0 to 1.4 times the step with ticks at 0 and the
+        % step (0 to .35 with 0 and .25 at the step of .25, as before; the
+        % axis follows the saved step since Plan 4, so a larger step is not
+        % clipped).
         switch j
-            case 1, ylim(ax,[0 .35]); yticks(ax,[0 .25]);
+            case 1, ylim(ax,[0 1.4*step_amp]); yticks(ax,[0 step_amp]);
             case 2, ylim(ax,[-6 6]); yticks(ax,[-5 0 5]);
             case {3,4}, ylim(ax,[0 1]); yticks(ax,[0 1]);
             case 5, ylim(ax,[0 .6]); yticks(ax,[0 .5]);
@@ -220,17 +232,95 @@ notes{end+1}=['Numeric rendering draws the first 30 percent of the saved neurons
     'the colours SRNNModel2.plot uses). Row (A) is the uniform input step. Row (G): the local rate is low-pass filtered at 2 Hz ' ...
     '(2nd-order Butterworth, zero phase) for display only and drawn in a lighter tint of the column''s condition color; ' ...
     'the finite-time (accumulated) lambda_1 is unfiltered, in the condition color. The E/I key is one line at the top right of row (B) of the last column, inside the axes. ' ...
-    'The green dashed 0.5-point zero reference and the y labels (words in the figure typeface, symbols in italics) apply to both sources. Y ticks: 0 and 1 on the unit axes, 0 and 0.25 on the input row (limits 0 to 0.35); tick labels on the left column only, except row (G), where no adaptation is on plus or minus 5 and the adapting conditions are on plus or minus 1 with their own tick labels (the local rate is clipped there).'];
+    'The green dashed 0.5-point zero reference and the y labels (words in the figure typeface, symbols in italics) apply to both sources. ' ...
+    sprintf('Y ticks: 0 and 1 on the unit axes, 0 and the step %g on the input row (limits 0 to %g, 1.4 times the step); tick labels',step_amp,1.4*step_amp) ...
+    ' on the left column only, except row (G), where no adaptation is on plus or minus 5 and the adapting conditions are on plus or minus 1 with their own tick labels (the local rate is clipped there).'];
 notes{end+1}=sprintf('Columns, left to right: %s (titled and coloured by condition name).',strjoin(names,', '));
 if numeric
     notes{end+1}=['Row (F), Synaptic depression: b1, the first depression variable (available resources, 0 to 1) ' ...
         'of each neuron''s first outgoing route, field `b1` of the saved results, for every condition: the only b ' ...
         'of a one-variable route, the releasable pool of a chained route, the first factor of a product route. ' ...
         'Not the route''s depression factor `std`. Blank where the condition has no depression.'];
+    notes{end+1}=median_note(median_src,names);
 end
-out=struct('figs',fig,'files',{{}},'source',{{source}},'notes',{notes},'width_scale',width_scale);
+table_text='';
+if numeric, table_text=dynamics_table(D,names,median_src); end
+out=struct('figs',fig,'files',{{}},'source',{{source}},'notes',{notes},'width_scale',width_scale, ...
+    'table_text',table_text);
 end
-function draw_numeric(ax,r,field)
+
+function s=median_note(median_src,names)
+% One sentence on the bold traces of rows (C) and (D), saying where their
+% medians were taken.
+st=manuscript_style();
+s=sprintf(['Rows (C) and (D): the bold traces are the population medians of E (%s) and I (%s) at each time ' ...
+    '(manuscript_style''s E_color and I_color at 60 percent lightness, line width %.1f), drawn over the individual traces, ' ...
+    'which are lightened halfway to white in these two rows.'],mat2str(.6*st.E_color,3),mat2str(.6*st.I_color,3),median_lw());
+all_saved=strcmp(median_src,'all');
+if all(all_saved)
+    s=[s ' The medians are over ALL neurons of each type (fields r_med and syn_med of the saved results).'];
+elseif ~any(all_saved)
+    s=[s ' The saved results have no r_med / syn_med, so the medians are over the SAVED neurons only ' ...
+        '(the first 25 of each type), not the whole population; a rerun of the paper_illustrations stage saves them over all neurons.'];
+else
+    s=[s sprintf(' Medians over all neurons in %s; over the saved neurons only in %s.', ...
+        strjoin(names(all_saved),', '),strjoin(names(~all_saved),', '))];
+end
+end
+
+function w=median_lw()
+w=1.6;
+end
+
+function t=dynamics_table(D,names,median_src)
+% The sidecar of Figure 2: the protocol of the illustrative run and the
+% full-window lambda_1 per condition.
+% A setting the file does not hold is written as "not saved".
+S=D.settings;
+has=@(k) isfield(S,k) && ~isempty(S.(k));
+L=strings(0,1);
+L(end+1)="# Figure 2: the illustrative pulse run";
+L(end+1)="";
+L(end+1)="| Setting | Value |";
+L(end+1)="|---|---|";
+if has('preset_name'), L(end+1)=sprintf("| Preset | `%s` |",S.preset_name); end
+if has('step_amplitude') && has('step_time') && has('step_off')
+    L(end+1)=sprintf("| Uniform input step | amplitude %g, on over [%.4g, %.4g] s, to every neuron |",S.step_amplitude,S.step_time,S.step_off);
+else
+    L(end+1)="| Uniform input step | not saved |";
+end
+if has('sigma_u')
+    sig=sprintf('%g (saved with the run)',S.sigma_u);
+elseif has('preset_name')
+    p=srnn_param_preset(S.preset_name);
+    sig=sprintf('%g (the preset''s sigma_u_noise; not saved by runs made before Plan 4)',p.sigma_u_noise);
+else
+    sig='not saved';
+end
+L(end+1)=sprintf("| Wiener noise sigma_u | %s |",sig);
+if has('seeds'), L(end+1)=sprintf("| Seeds (network, noise derived) | %s |",mat2str(S.seeds)); end
+if has('T_range'), L(end+1)=sprintf("| Simulated / shown | [%g, %g] s / [%g, %g] s |",S.T_range,S.display_window); end
+if isfield(S,'fs'), L(end+1)=sprintf("| Integration rate | %g Hz |",S.fs); end
+if isfield(S,'ode_solver'), L(end+1)=sprintf("| Integrator | %s |",S.ode_solver); end
+if isfield(S,'lya_K')
+    L(end+1)=sprintf("| lambda_1 | top-K (K = %d), lya_dt %g s, accumulated over [%g, %g] s after %g s of alignment |", ...
+        S.lya_K,S.lya_dt,S.lya_T_interval,S.lya_warmup);
+end
+L(end+1)="";
+L(end+1)="| Condition | lambda_1 over the window (s^-1) | Medians of rows C, D over |";
+L(end+1)="|---|---|---|";
+for c=1:numel(names)
+    k=find(strcmp({D.results.name},names{c}),1);
+    over='all neurons of each type'; if ~strcmp(median_src{c},'all'), over='the saved neurons only'; end
+    L(end+1)=sprintf("| %s | %+.3f | %s |",names{c},D.results(k).LLE,over); %#ok<AGROW>
+end
+L(end+1)="";
+L(end+1)="Bold traces in rows (C) and (D): the median over neurons of each type at each time, E in dark red and I in dark blue, over the lighter individual traces of the first 8 saved neurons of each type.";
+t=strjoin(L,newline);
+end
+
+function src=draw_numeric(ax,r,field)
+src='';
 if strcmp(field,'lambda')
     if ~isfield(r,'finite_lambda') || isempty(r.finite_lambda)
         text(ax,.5,.5,'finite estimate not saved','Units','normalized','HorizontalAlignment','center','FontSize',14);
@@ -260,6 +350,7 @@ if strcmp(field,'b1')
         'They predate FD-031 item 12: rerun the paper_illustrations stage for this run.']);
 end
 Y=r.(field); counts=cellfun(@numel,r.selected); offsets=[0 cumsum(counts)];
+with_median=ismember(field,{'r','syn'});
 for q=numel(counts):-1:1
     % EVERY saved neuron, same indices for every state row (TR, 2026-09-15:
     % half of four per type was too few; the stage now saves 25 per type).
@@ -268,8 +359,26 @@ for q=numel(counts):-1:1
     % The model's E / I colours.
     n=max(1,round(.3*counts(q))); ids=offsets(q)+(1:n);
     if q==1, cmap=excitatory_colormap(n); else, cmap=inhibitory_colormap(n); end
+    % Rows (C) and (D): lighter, so the bold medians drawn over them stand out.
+    if with_median, cmap=.5*cmap+.5; end
     lw=.8; if n>8, lw=.5; end
     for k=n:-1:1, plot(ax,r.t,Y(ids(k),:),'Color',cmap(k,:),'LineWidth',lw); end
+end
+if ~with_median, return; end
+% The population medians of rows (C) and (D), one per type, I under E: the
+% saved medians over every neuron (r_med / syn_med) where the run has them,
+% else the median of the saved neurons of the type.
+mf=[field '_med'];
+if isfield(r,mf) && ~isempty(r.(mf))
+    M=r.(mf); src='all';
+else
+    M=zeros(numel(counts),size(Y,2));
+    for q=1:numel(counts), M(q,:)=median(Y(offsets(q)+(1:counts(q)),:),1); end
+    src='saved';
+end
+st=manuscript_style(); dark={.6*st.E_color,.6*st.I_color}; tags={'median_E','median_I'};
+for q=min(2,size(M,1)):-1:1
+    plot(ax,r.t,M(q,:),'Color',dark{q},'LineWidth',median_lw(),'Tag',tags{q});
 end
 end
 function y=lowpass_2hz(t,y)
