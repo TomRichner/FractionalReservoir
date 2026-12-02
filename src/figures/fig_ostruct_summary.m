@@ -18,9 +18,12 @@ function out = fig_ostruct_summary(cfg)
 %           bulk radius (median over the window), on a LINEAR axis that
 %           holds every value; the shaded band from -1 to 1 is the bulk
 %           (the eigenvalues are centered on 0 in these units), the gray
-%           line at 1 its right edge; the open black diamonds the same with every
-%           gain made equal (the uniform-gain value: what the weights alone
-%           give). A mode left of the band (below -1) has been pushed out
+%           line at 1 its right edge; the open black diamonds THE LINEAR
+%           NETWORK of the same weights (f(x) = x): the real part of the
+%           structural eigenvalue, the eigenvalue of W that defines the
+%           mode, over the bulk radius of W (the stage's lam0_re_R; Plan 4,
+%           FD-059: until then the same times the rms gain over the
+%           frozen-gain radius). A mode left of the band (below -1) has been pushed out
 %           of the bulk on the far side: its carriers are pinned. (Until
 %           2026-11-21 the axis was logarithmic and every value below 0.2,
 %           the negative ones included, was drawn at the floor.)
@@ -106,7 +109,7 @@ fig_size = [max(9, 1.15 * n_net + 2), 10];
 if ~isempty(cfg.fig_size); fig_size = cfg.fig_size(:)'; end
 fig = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 fig_size], 'Visible', vis);
 tl = tiledlayout(fig, 3, 1, 'TileSpacing', 'compact', 'Padding', 'tight');   % tight: the rows reach the figure's edges (at 9 in 'compact' left 0.4 in white on the right)
-rho_all = [F.lo.mode_rho(sel, :); F.hi.mode_rho(sel, :); F.lo.mode_rho_uniform(sel, :); F.hi.mode_rho_uniform(sel, :)];
+rho_all = [F.lo.mode_rho(sel, :); F.hi.mode_rho(sel, :); F.lo.lam0_re_R(sel, :); F.hi.lam0_re_R(sel, :)];
 rho_all = rho_all(isfinite(rho_all));
 rho_lim = [min([rho_all; -1]), max([rho_all; 1])];
 rho_lim = rho_lim + [-1 1] * 0.06 * diff(rho_lim);
@@ -127,9 +130,11 @@ for p = 1:3
                     md = F.med.mode_rho(wi, c);
                     range_bar(ax, xa, F.lo.mode_rho(wi, c), F.hi.mode_rho(wi, c), col);
                     plot(ax, xa, md, 'o', 'MarkerSize', MS(1), 'MarkerFaceColor', col, 'MarkerEdgeColor', 'w', 'LineWidth', 1.0);
-                    range_bar(ax, xb, F.lo.mode_rho_uniform(wi, c), F.hi.mode_rho_uniform(wi, c), [0 0 0]);
-                    plot(ax, xb, F.med.mode_rho_uniform(wi, c), 'd', 'MarkerSize', MS(2), 'MarkerFaceColor', 'w', ...
-                        'MarkerEdgeColor', 'k', 'LineWidth', 1.25);
+                    % The linear network: the structural eigenvalue over the bulk
+                    % radius of W (the same weights in every condition).
+                    range_bar(ax, xb, F.lo.lam0_re_R(wi, c), F.hi.lam0_re_R(wi, c), [0 0 0]);
+                    plot(ax, xb, F.med.lam0_re_R(wi, c), 'd', 'MarkerSize', MS(2), 'MarkerFaceColor', 'w', ...
+                        'MarkerEdgeColor', 'k', 'LineWidth', 1.25, 'Tag', 'linear_network_ratio');
                 case 2
                     range_bar(ax, xa, F.lo.frac_on_E(wi, c), F.hi.frac_on_E(wi, c), col);
                     range_bar(ax, xb, F.lo.frac_on_I(wi, c), F.hi.frac_on_I(wi, c), col);
@@ -164,7 +169,8 @@ for p = 1:3
 end
 
 fig_tag = 'Fig_Ostruct_Summary';
-out = struct('figs', fig, 'files', {{}}, 'source', F.file);
+n_drawn = F.n_seed(sel, :);
+out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'n_seed_drawn', unique(n_drawn(n_drawn > 0))');
 if cfg.save
     if cfg.images; save_figure_stable(out_dir, fig_tag, fig); end
     out.files = existing_outputs(out_dir, fig_tag);
@@ -174,28 +180,42 @@ if cfg.save
         'of increasing rotation at about 1.4 bulk radii, then two at about 2.5), local outliers of the balanced sparse ' ...
         'Dale matrix with the reference network on new weights for comparison, and outliers of the block means (single ' ...
         'routes changed; the E-I loop strengthened with E-to-E). Within a network the conditions in their colors. Each ' ...
-        'marker is the median over %s of the run''s value, the bar the range over seeds. TOP: detachment of the ' ...
+        'marker is the median over %s of the run''s value, the bar the range (minimum to maximum) over those network ' ...
+        'realizations. TOP: detachment of the ' ...
         'INTENDED mode (the eigenvalue of the frozen-gain effective connectivity that carries the structural mode''s ' ...
         'eigenvector), its real part over the theoretical bulk radius of each state, median over the window; LINEAR axis, ' ...
         'every value at its place (drawn range %.3g to %.3g; %d network-condition medians are below -1). Shaded band: ' ...
         'the bulk, from -1 to 1 in these units (the eigenvalues are centered on 0); gray line: its right edge. A mode ' ...
         'below -1 has left the bulk on the far side, which happens when the neurons that carry it are pinned at the ' ...
-        'floor or ceiling. Open diamonds: the same ' ...
-        'with every gain set to the rms gain, what the weights alone give. MIDDLE: the fraction of E (filled) and I ' ...
+        'floor or ceiling. Open diamonds: the linear network of the same weights (f(x) = x), the real part of the ' ...
+        'structural eigenvalue (the eigenvalue of W that defines the mode) over the theoretical bulk radius of W, ' ...
+        'Re lambda_mode(W)/R_W; the same in every condition. MIDDLE: the fraction of E (filled) and I ' ...
         '(open) neurons off the floor and the ceiling of the nonlinearity. BOTTOM: the real part of the mode as a ' ...
         'rate, slow variables frozen (open) and free (filled, the continuation in the full Jacobian, median over the ' ...
-        'calibration states); dashed: zero.'], F.seeds_text, rho_lim, nnz(F.med.mode_rho(sel, :) < -1));
-    cols = {'lam0_re_R', 'lam0_im_R', 'lambda_1', 'mode_rho', 'mode_rho_p05', 'mode_rho_p95', 'mode_rho_uniform', ...
-        'mode_reined', 'mode_ov', 'mode_frac_rightmost', 'rate_struct', 'rate_frozen', 'rate_full', 'frac_on_E', ...
-        'frac_on_I', 'on_top', 'on_rest', 'right_rho', 'right_rho_uniform', 'full_abscissa', 'full_frac_unstable'};
+        'calibration states); dashed: zero.'], drawn_seeds_text(F.n_seed(sel, :)), rho_lim, nnz(F.med.mode_rho(sel, :) < -1));
+    % The columns of the table: what is drawn and what identifies the mode.
+    % (Until Plan 4 also the rms-gain picture of the mode: mode_rho_uniform,
+    % mode_reined, rate_struct, right_rho_uniform. The stage still computes
+    % them; ostruct_load has them.)
+    cols = {'lam0_re_R', 'lam0_im_R', 'lambda_1', 'mode_rho', 'mode_rho_p05', 'mode_rho_p95', ...
+        'mode_ov', 'mode_frac_rightmost', 'rate_frozen', 'rate_full', 'frac_on_E', ...
+        'frac_on_I', 'on_top', 'on_rest', 'right_rho', 'full_abscissa', 'full_frac_unstable'};
     notes = {};
+    % The seeds behind the networks NOT drawn, when they differ from the drawn ones' (said, not folded into one range).
+    not_sel = setdiff(1:numel(F.keys), sel);
+    n_other = F.n_seed(not_sel, :); n_other = unique(n_other(n_other > 0))';
+    n_drawn = F.n_seed(sel, :); n_drawn = unique(n_drawn(n_drawn > 0))';
+    if ~isempty(n_other) && ~isequal(n_other, n_drawn)
+        notes{end + 1} = sprintf(['SEEDS: the drawn networks have %s per network and condition; the networks of the stage ' ...
+            'that are not drawn here have %s.'], drawn_seeds_text(F.n_seed(sel, :)), drawn_seeds_text(F.n_seed(not_sel, :)));
+    end
     if ~isempty(cfg.networks)
         left_out = setdiff(F.keys(:)', F.keys(sel), 'stable');
-        notes = {sprintf(['DRAWN HERE: %d of the stage''s %d networks, left to right: %s (under the names %s). Where ' ...
+        notes{end + 1} = sprintf(['DRAWN HERE: %d of the stage''s %d networks, left to right: %s (under the names %s). Where ' ...
             'the caption says "every network" read these; the dotted lines fall where the group changes in this ' ...
             'order. Not drawn and not tabulated here (the stand-alone fig_ostruct_summary has them): %s.'], ...
             n_net, numel(F.keys), strjoin(F.keys(sel), ', '), strjoin(strrep(names, '|', '/'), ', '), ...
-            strjoin([left_out, repmat({'none'}, 1, isempty(left_out))], ', '))};
+            strjoin([left_out, repmat({'none'}, 1, isempty(left_out))], ', '));
     end
     name = ostruct_write_table(out_dir, fig_tag, caption, F, cols, sel, notes);
     if ~isempty(name); out.files{end + 1} = name; end
@@ -204,6 +224,22 @@ vprintf(cfg.verbose, 'verbose', '%s: %d networks, %d conditions\n', fig_tag, n_n
 end
 
 %% ------------------------------------------------------------------------
+function s = drawn_seeds_text(n_seed)
+% The number of seeds behind the markers of the given networks (finished
+% runs per network and condition): '5 seeds', or '4 to 5 seeds' when they
+% differ among THESE networks. ostruct_figure_data's seeds_text is over
+% every network of the stage, drawn or not: in the fastmedium run it read
+% "4 to 5 seeds" while every drawn network had 5 (Plan 4, FD-059).
+n = unique(n_seed(n_seed > 0));
+if isempty(n)
+    s = 'no seeds';
+elseif isscalar(n)
+    s = sprintf('%d seed%s', n, repmat('s', 1, n ~= 1));
+else
+    s = sprintf('%d to %d seeds', min(n), max(n));
+end
+end
+
 function range_bar(ax, x, lo, hi, col)
 % The range over seeds; nothing when it is a point.
 if isfinite(lo) && isfinite(hi) && hi > lo

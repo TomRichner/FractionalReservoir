@@ -22,9 +22,16 @@ function out = fig_outlier_dose(cfg)
 %   left    detachment of the rightmost frozen-gain eigenvalue: its real
 %           part over the THEORETICAL radius R_eff of its own state, the
 %           median over the window (log axis; gray line at 1, the radius).
-%           Open diamonds on a black line: the same with every gain equal
-%           (the rms gain), the weights alone; median over seeds and
-%           conditions (it is nearly the same in every condition).
+%           Open diamonds on a black line: THE LINEAR NETWORK of the same
+%           weights (f(x) = x), Re lambda_1(W) over the bulk radius of W,
+%           one value per level (median over seeds; the weights do not
+%           depend on the condition). Plan 4, FD-059: until then the curve
+%           was the rightmost eigenvalue with every gain set to the rms
+%           gain. The brief named ospec_measures' structural_ratio for it;
+%           that is the outlier of the block-MEAN matrix (the horizontal
+%           axis), about 0.2 in the reference network, which has no
+%           outlier; the eigenvalues of W themselves reach the edge of
+%           the bulk there, 1, and that is what a linear network does.
 %   middle  the fraction of excitatory neurons off the floor and the
 %           ceiling of the nonlinearity (nonzero slope), median over the
 %           window
@@ -46,7 +53,7 @@ function out = fig_outlier_dose(cfg)
 % as a translucent band at the median horizontal positions. 'none': the
 % medians alone.
 %
-% The left panel's upper limit leaves headroom above the top diamond; a
+% The left panel's upper limit leaves headroom above the linear curve; a
 % detachment below detachment_floor is drawn at the bottom of the axis.
 % The figure is manuscript_style canvas_w wide (or fig_w, which a composite
 % sets to its block) and fig_h tall; the vertical names are on two lines and
@@ -83,8 +90,8 @@ st = F.st;
 gray = [0.55 0.55 0.55];
 
 %% Per level, condition and seed (NaN where there is no run)
-fields = {'structural_ratio', 'ratio_theory_med', 'rho_uniform_theory', 'frac_on_E', 'frac_on_I', 'gain_ratio_EI', ...
-    'reined_theory', 'kappa', 'lambda_1'};
+fields = {'structural_ratio', 'ratio_theory_med', 'linear_ratio', 'frac_on_E', 'frac_on_I', 'gain_ratio_EI', ...
+    'kappa', 'lambda_1'};
 V = struct();
 for k = 1:numel(fields)
     V.(fields{k}) = nan(n_net, n_cond, n_seed);
@@ -102,7 +109,10 @@ x_med = median(x_seed, 2, 'omitnan');                                % where eac
 x_seed = x_seed(order, :);
 for k = 1:numel(fields); V.(fields{k}) = V.(fields{k})(order, :, :); end
 nets = F.networks(order);
-diamond = median(reshape(V.rho_uniform_theory, n_net, []), 2, 'omitnan');   % over conditions and seeds
+% The linear network of each level (f(x) = x): Re lambda_1(W) over the bulk
+% radius of W. The weights are the same in every condition, so the median
+% over conditions and seeds is the median over seeds.
+linear = median(reshape(V.linear_ratio, n_net, []), 2, 'omitnan');
 
 %% Draw
 ykey = {'ratio_theory_med', 'frac_on_E', 'gain_ratio_EI'};
@@ -123,9 +133,9 @@ for p = 1:3
         % The log axis and its floor. A detachment at or below the floor (a
         % population pinned so hard that the bulk has collapsed onto its
         % center) is drawn AT the floor; the table has the value.
-        y_top = max([diamond(:); Y(:); 1], [], 'omitnan');
+        y_top = max([linear(:); Y(:); 1], [], 'omitnan');
         y_bot = min([Y(Y > 0); 1], [], 'omitnan');
-        y_lim = [max(cfg.detachment_floor, min(0.4, 0.85 * y_bot)), max(2, 1.3 * y_top)];   % headroom above the top diamond
+        y_lim = [max(cfg.detachment_floor, min(0.4, 0.85 * y_bot)), max(2, 1.3 * y_top)];   % headroom above the top of the linear curve
         n_floor = nnz(Y < y_lim(1));
         Y(Y < y_lim(1)) = y_lim(1);                                  % NaN (no run) stays NaN
     end
@@ -157,10 +167,12 @@ for p = 1:3
             'MarkerFaceColor', col, 'MarkerEdgeColor', 'w');
     end
     if p == 1
-        % The equal-gain diamonds on top of the medians (Plan 3 fix X9: the
-        % first one was hidden behind a dot).
-        plot(ax, x_med, diamond, '-d', 'Color', 'k', 'MarkerSize', 8, 'MarkerFaceColor', 'w', 'LineWidth', 1.25, ...
-            'Tag', 'equal_gain_diamonds');
+        % The linear network, open diamonds on a black line, on top of the
+        % medians (Plan 3 fix X9: the first one was hidden behind a dot).
+        % Until Plan 4 (FD-059) this curve was the rightmost eigenvalue with
+        % every gain set to the rms gain, over the theoretical radius.
+        plot(ax, x_med, linear, '-d', 'Color', 'k', 'MarkerSize', 8, 'MarkerFaceColor', 'w', 'LineWidth', 1.25, ...
+            'Tag', 'linear_network_ratio');
         ticks = 2 .^ (ceil(log2(y_lim(1))):floor(log2(y_lim(2))));
         set(ax, 'YScale', 'log', 'YLim', y_lim, 'YTick', ticks, 'YMinorTick', 'off');
     else
@@ -198,7 +210,7 @@ for p = 1:numel(axs)
 end
 
 fig_tag = 'Fig_Outlier_Dose';
-out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'x', x_med, 'networks', {nets}, 'values', V, 'diamond', diamond);
+out = struct('figs', fig, 'files', {{}}, 'source', F.file, 'x', x_med, 'networks', {nets}, 'values', V, 'linear', linear);
 if cfg.save
     if cfg.images; save_figure_stable(out_dir, fig_tag, fig); end
     out.files = existing_outputs(out_dir, fig_tag);
@@ -206,18 +218,18 @@ if cfg.save
     fid = fopen(fullfile(out_dir, table_name), 'w');
     if fid > 0
         closer = onCleanup(@() fclose(fid));
-        write_table(fid, fig_tag, F, nets, V, x_seed, x_med, diamond, cfg, y_lim, n_floor);
+        write_table(fid, fig_tag, F, nets, V, x_seed, x_med, linear, cfg, y_lim, n_floor);
         clear closer
         out.files{end + 1} = table_name;
     end
 end
 for w = 1:n_net
-    vprintf(cfg.verbose, 'verbose', '%s: structural ratio %.3g, uniform-gain detachment %.3g\n', nets{w}, x_med(w), diamond(w));
+    vprintf(cfg.verbose, 'verbose', '%s: structural ratio %.3g, linear-network detachment %.3g\n', nets{w}, x_med(w), linear(w));
 end
 end
 
 %% ------------------------------------------------------------------------
-function write_table(fid, fig_tag, F, nets, V, x_seed, x_med, diamond, cfg, y_lim, n_floor)
+function write_table(fid, fig_tag, F, nets, V, x_seed, x_med, linear, cfg, y_lim, n_floor)
 [n_net, n_cond, n_seed] = size(V.structural_ratio);
 switch cfg.spread
     case 'lines'
@@ -236,46 +248,48 @@ fprintf(fid, ['The E-to-E mean at %d levels (%s; `reference` is 1), each placed 
     'conditions (%s). Thick lines with filled markers: the median across the %d seed(s). %s ' ...
     'LEFT: detachment of the rightmost frozen-gain eigenvalue, its real part over the THEORETICAL radius of the bulk ' ...
     'R_eff of the same state, with no finite-size enlargement (median over the measured window, %s, of the per-state ratio; ' ...
-    'log axis; gray line: at the theoretical radius). Open diamonds: the same with uniform gains, the weights alone ' ...
-    '(median over seeds and conditions; against the theoretical radius it is nearly the same in every condition). ' ...
+    'log axis; gray line: at the theoretical radius). Open diamonds on the black line: the LINEAR network of the same ' ...
+    'weights (f(x) = x: no adaptation, no depression, slope 1), the rightmost real part of the eigenvalues of W over ' ...
+    'the theoretical bulk radius of W, Re lambda_1(W)/R_W; one value per level, the same in every condition (median ' ...
+    'over seeds). Where the E-to-E mean makes an outlier it equals the horizontal position; in the reference network, ' ...
+    'which has none, it is the edge of the bulk, about 1. ' ...
     'MIDDLE: the fraction of excitatory neurons off the floor and ceiling of the nonlinearity (nonzero slope). ' ...
     'RIGHT: mean gain of the excitatory neurons over that of the inhibitory ones. The left panel shows %.3g to %.3g; ' ...
     '%d run(s) with a detachment below that are drawn at the bottom of the axis (their values are in the table). ' ...
     '%d neurons. Data: `%s`.\n\n'], ...
     n_net, strjoin(nets, ', '), strjoin(F.titles, ', '), n_seed, spread_txt, F.window_txt, y_lim, n_floor, first.n, F.file);
 fprintf(fid, ['Median over seeds, with [min, max] where they differ. `structural ratio` is the horizontal position; ' ...
-    '`uniform` the diamond''s quantity for that condition; `reined` the fraction of the structural detachment the ' ...
-    'gains removed, 1 - (detachment - 1)/(uniform - 1), given where the structure has an outlier by the null''s ' ...
-    'measure; `lambda_1` the largest Lyapunov exponent (1/s).\n\n']);
-fprintf(fid, ['| network | condition | seeds | structural ratio | detachment | uniform | reined | responsive E | responsive I | ' ...
+    '`linear` the linear network''s detachment Re lambda_1(W)/R_W (the diamonds); `lambda_1` the largest Lyapunov ' ...
+    'exponent (1/s).\n\n']);
+fprintf(fid, ['| network | condition | seeds | structural ratio | detachment | linear | responsive E | responsive I | ' ...
     'gain E/I | kappa | lambda_1 |\n']);
-fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|---|\n');
+fprintf(fid, '|---|---|---|---|---|---|---|---|---|---|---|\n');
 g = @(key, w, c) reshape(V.(key)(w, c, :), 1, []);
 for w = 1:n_net
     for c = 1:n_cond
         n_here = nnz(~isnan(g('ratio_theory_med', w, c)));
         if n_here == 0; continue; end
-        fprintf(fid, '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n', nets{w}, F.cond_names{c}, n_here, ...
+        fprintf(fid, '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |\n', nets{w}, F.cond_names{c}, n_here, ...
             mmm(g('structural_ratio', w, c), '%.3g'), mmm(g('ratio_theory_med', w, c), '%.3f'), ...
-            mmm(g('rho_uniform_theory', w, c), '%.3g'), mmm(g('reined_theory', w, c), '%.3f'), ...
+            mmm(g('linear_ratio', w, c), '%.3g'), ...
             mmm(g('frac_on_E', w, c), '%.3f'), mmm(g('frac_on_I', w, c), '%.3f'), mmm(g('gain_ratio_EI', w, c), '%.3f'), ...
             mmm(g('kappa', w, c), '%.3f'), mmm(g('lambda_1', w, c), '%+.3f'));
     end
 end
-fprintf(fid, '\nWhere each level is drawn, and the diamonds:\n\n');
-fprintf(fid, '| network | structural ratio, median over seeds | per seed | uniform-gain detachment (diamond) |\n|---|---|---|---|\n');
+fprintf(fid, '\nWhere each level is drawn, and the linear network (the diamonds):\n\n');
+fprintf(fid, '| network | structural ratio, median over seeds | per seed | linear network, Re lambda_1(W)/R_W (diamond) |\n|---|---|---|---|\n');
 for w = 1:n_net
     fprintf(fid, '| %s | %.4g | %s | %.4g |\n', nets{w}, x_med(w), ...
-        strjoin(arrayfun(@(v) sprintf('%.4g', v), x_seed(w, :), 'UniformOutput', false), ', '), diamond(w));
+        strjoin(arrayfun(@(v) sprintf('%.4g', v), x_seed(w, :), 'UniformOutput', false), ', '), linear(w));
 end
 fprintf(fid, '\nPer seed (the thin lines):\n\n');
-fprintf(fid, '| network | condition | seed | structural ratio | detachment | uniform | responsive E | gain E/I |\n|---|---|---|---|---|---|---|---|\n');
+fprintf(fid, '| network | condition | seed | structural ratio | detachment | linear | responsive E | gain E/I |\n|---|---|---|---|---|---|---|---|\n');
 for w = 1:n_net
     for c = 1:n_cond
         for s = 1:n_seed
             if isnan(V.ratio_theory_med(w, c, s)); continue; end
             fprintf(fid, '| %s | %s | %d-%d | %.4g | %.4f | %.4g | %.4f | %.4f |\n', nets{w}, F.cond_names{c}, F.seeds(s, :), ...
-                V.structural_ratio(w, c, s), V.ratio_theory_med(w, c, s), V.rho_uniform_theory(w, c, s), ...
+                V.structural_ratio(w, c, s), V.ratio_theory_med(w, c, s), V.linear_ratio(w, c, s), ...
                 V.frac_on_E(w, c, s), V.gain_ratio_EI(w, c, s));
         end
     end

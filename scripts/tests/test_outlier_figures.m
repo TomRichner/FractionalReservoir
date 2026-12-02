@@ -16,6 +16,12 @@
 %      3 calibration states, 2 seeds, three networks (reference and
 %      E-to-E x 1.5 with the full-Jacobian passes; E-to-E x 1.25 without),
 %      the three conditions.
+%      Plan 4 (FD-059): the plane figure's first column is the linear
+%      network (eig(W) of the run files, its own window, no inset) and no
+%      panel has a diamond or a break; the dose figure's black curve is
+%      Re lambda_1(W)/R_W; the slow-variables figure marks the STRUCTURAL
+%      mode, draws every eigenvalue in the condition's color with the
+%      circles on top, and an arrow for a mark outside the window.
 %   3. Each figure draws from it and writes its PNG and its _table.md;
 %      takes its options (seed, networks, conditions, outlier_factor, a
 %      given window with a break, inset off; spread; x_thr and a given
@@ -105,7 +111,38 @@ for k = 1:2
         abs(s.E_slope(k) + s.E_floor(k) + s.E_ceil(k) - 1) < 1e-12 && abs(s.I_slope(k) + s.I_floor(k) + s.I_ceil(k) - 1) < 1e-12);
 end
 insets = findall(o.figs, 'Tag', 'fig_outlier_plane_inset');
-assert(numel(insets) == 6, 'one inset per panel');
+assert(numel(insets) == 6, 'one inset per condition panel');
+% Plan 4 (FD-059): the leftmost column is the linear network of the row's
+% weights, (eig(W) - 1)/tau_d from the run file, on its own window; the
+% condition panels carry no diamond and have no break.
+lin = findall(o.figs, 'Tag', 'fig_outlier_plane_linear');
+assert(numel(lin) == 2 && isempty(findall(o.figs, 'Type', 'line', 'Marker', 'diamond')) && isempty(o.window.far_lim), ...
+    'a linear panel per row; no diamonds; no break in the condition panels');
+assert(numel(findall(o.figs, 'Type', 'axes')) == 6 + 2 + 6, 'six condition panels, two linear panels, six insets');
+nets_ = {'reference', 'EEx1p5'};
+for w = 1:2
+    R = ospec_load_run(tmp, struct('network', nets_{w}, 'condition', 'no_adaptation', 'seed', [7 8]));
+    z = (R.ref.ev_W - 1) / R.tau_d;
+    sl = o.linear_numbers{w};
+    assert(isequal(sl.seeds, [7 8; 1 2]) && abs(sl.rad(1) - R.ref.R_struct / R.tau_d) < 1e-12 && ...
+        abs(sl.rightmost(1) - max(real(z))) < 1e-12 && sl.n_right(1) == nnz(real(z) > 0), 'the linear network''s numbers are the run file''s eig(W)');
+    R2 = ospec_load_run(tmp, struct('network', nets_{w}, 'condition', 'sfa3_stdc2', 'seed', [7 8]));
+    assert(isequal(R2.ref.ev_W, R.ref.ev_W), 'the weights, and so the linear column, are the same in every condition');
+end
+% The dots of a linear panel: every eigenvalue of W once, gray left of zero, black right of it, an outlier green.
+for a = lin'
+    sc = findall(a, 'Type', 'scatter');
+    tags = get(sc, 'Tag');
+    assert(isequal(sort(tags), {'linear_eig_left'; 'linear_eig_outlier'; 'linear_eig_right'}));
+    n_dots = sum(arrayfun(@(s) numel(s.XData), sc));
+    assert(n_dots <= 60 && n_dots >= 50, 'a linear panel draws the %d eigenvalues of W, bar any outside its window (drew %d)', 60, n_dots);
+    le = findall(a, 'Tag', 'linear_eig_left'); ri = findall(a, 'Tag', 'linear_eig_right');
+    assert(all(le.CData == le.CData(1)) && le.CData(1) > 0.3 && isequal(ri.CData, [0 0 0]), 'gray left of the boundary, black right of it');
+    assert(isempty(findall(a, 'Tag', 'fig_outlier_plane_inset')));
+end
+Gl = o.linear_window;
+assert(Gl.re_lim(1) < 0 && Gl.re_lim(2) > 0 && Gl.im_lim(2) > Gl.rad && ~isequal(Gl.re_lim, o.window.re_lim), ...
+    'the linear column has its own window, which holds its bulk');
 dots = findall(insets(1), 'Type', 'scatter');
 assert(numel(dots.XData) == 60 * 3, 'one dot per neuron per state in the inset');
 % Polish of 2026-11-22: no eigenvalue dot lies on a tick label (a tick whose
@@ -116,7 +153,7 @@ txt = fileread(fullfile(fig_dir, 'plane', 'Fig_Outlier_Plane_table.md'));
 assert(contains(txt, 'TICKS LEFT OUT') ~= (isempty(o.window.hidden_re_ticks) && isempty(o.window.hidden_im_ticks)), ...
     'the sidecar says which ticks were left out, or that none was');
 n_covered = 0;
-panels = setdiff(findall(o.figs, 'Type', 'axes'), insets);
+panels = setdiff(findall(o.figs, 'Type', 'axes'), [insets; lin]);
 for a = panels'
     sc = findall(a, 'Type', 'scatter');
     x = [sc.XData]; y = [sc.YData];
@@ -139,15 +176,22 @@ o3 = draw(@fig_outlier_plane, [common, {'re_lim', [-200 60], 'im_lim', [-150 150
     fullfile(fig_dir, 'plane_window'), 'Fig_Outlier_Plane');
 assert(isequal(o3.window.re_lim, [-200 60]) && isequal(o3.window.far_lim, [100 140]) && isequal(o3.window.y_lim, [-150 150]), ...
     'a given window with a break is taken');
-assert(contains(fileread(fullfile(fig_dir, 'plane_window', 'Fig_Outlier_Plane_table.md')), 'THE REAL AXIS IS BROKEN'));
+assert(contains(fileread(fullfile(fig_dir, 'plane_window', 'Fig_Outlier_Plane_table.md')), 'THE REAL AXIS OF THE CONDITION PANELS IS BROKEN'));
 close(o3.figs);
+o5 = fig_outlier_plane(common{:}, 'save', false, 'linear', false);
+assert(isempty(findall(o5.figs, 'Tag', 'fig_outlier_plane_linear')) && isempty(o5.linear_window) && ...
+    numel(findall(o5.figs, 'Type', 'axes')) == 12, 'linear false: the condition columns alone');
+close(o5.figs);
 o4 = fig_outlier_plane('data_file', fullfile(tmp, 'outlier_spectra', 'ospec_index.mat'), 'save', false, 'visible', false);
 assert(isempty(o4.files) && isequaln(o4.numbers, o.numbers), 'the index file given as data_file is the same run');
 close(o4.figs);
 assert(throws(@() fig_outlier_plane(common{:}, 'save', false, 'networks', {'reference', 'EEx2p0'}), 'fig_outlier_plane:NoNetwork'));
 assert(throws(@() fig_outlier_plane(common{:}, 'save', false, 'seed', 99), 'fig_outlier_plane:NoSeed'));
-assert(throws(@() fig_outlier_plane(common{:}, 'save', false, 're_lim', [-200 5], 'im_lim', [-150 150]), 'fig_outlier_plane:MarkOutside'), ...
-    'a diamond outside a given window is an error, not a silent clip');
+assert(throws(@() fig_outlier_plane(common{:}, 'save', false, 're_lim', [-200 60], 'im_lim', [-150 150], 'far_lim', [50 90]), 'fig_outlier_plane:Window'), ...
+    'a far segment that begins inside the main window is an error');
+txt = fileread(fullfile(fig_dir, 'plane', 'Fig_Outlier_Plane_table.md'));
+assert(~contains(lower(txt), 'diamond') && ~contains(txt, 'd_rms') && ~contains(lower(txt), 'uniform-gain') && ...
+    contains(txt, 'FIRST COLUMN, "Linear (f(x) = x)"'), 'the sidecar describes the linear column and no diamond');
 
 %% 3b. fig_outlier_dose
 o = draw(@fig_outlier_dose, common, fullfile(fig_dir, 'dose'), 'Fig_Outlier_Dose');
@@ -164,7 +208,21 @@ n_thin = numel(findall(o.figs, 'Type', 'line', 'LineWidth', 0.75));
 assert(n_thin == 3 * 3 * 2, 'one thin line per panel, condition and seed (found %d)', n_thin);
 ax = findall(o.figs, 'Type', 'axes');
 yl = arrayfun(@(a) a.YLim(2), ax);
-assert(max(yl) >= 1.3 * max(o.diamond) - 1e-9, 'headroom above the top diamond');
+assert(max(yl) >= 1.3 * max(o.linear) - 1e-9, 'headroom above the top of the linear curve');
+% Plan 4 (FD-059): the black curve with open diamonds is the LINEAR network,
+% Re lambda_1(W) over the bulk radius of W, the median over seeds per level.
+hl = findall(o.figs, 'Tag', 'linear_network_ratio');
+assert(isscalar(hl) && isequal(hl.YData(:), o.linear(:)) && isequal(hl.XData(:), o.x(:)) && strcmp(hl.Marker, 'diamond'));
+lin_by_hand = zeros(1, 2); seeds_ = [7 8; 1 2];        % the order of the index
+for k = 1:2
+    Rk = ospec_load_run(tmp, struct('network', 'EEx1p25', 'condition', 'no_adaptation', 'seed', seeds_(k, :)));
+    lin_by_hand(k) = max(real(Rk.ref.ev_W)) / Rk.ref.R_struct;
+end
+assert(abs(o.linear(w) - median(lin_by_hand)) < 1e-12 && o.values.linear_ratio(w, 2, 2) == lin_by_hand(2), ...
+    'the linear curve is eig(W) of the run files');
+txt = fileread(fullfile(fig_dir, 'dose', 'Fig_Outlier_Dose_table.md'));
+assert(~contains(txt, 'd_rms') && ~contains(lower(txt), 'uniform') && ~contains(lower(txt), 'equal-gain'), ...
+    'the dose sidecar has no rms-gain quantity');
 close(o.figs);
 o2 = draw(@fig_outlier_dose, [common, {'spread', 'band', 'conditions', {'sfa3_stdc2'}}], fullfile(fig_dir, 'dose_band'), 'Fig_Outlier_Dose');
 assert(isempty(findall(o2.figs, 'Type', 'line', 'LineWidth', 0.75)) && numel(findall(o2.figs, 'Type', 'patch')) == 3 && ...
@@ -183,6 +241,47 @@ assert(s.n_seeds == 2 && isequal(s.cont_ov, [median([R1.dense.cont_ov]), median(
     isequal(s.cont_ov_all, [R1.dense.cont_ov, R2.dense.cont_ov]), 'the continuation''s overlap, across seeds');
 s0 = o.numbers{1, 1};                                   % no adaptation: the full Jacobian is the frozen one
 assert(max(abs(s0.cont_ov - 1)) < 1e-6 && max(abs(s0.cont_re - s0.frozen_re)) < 1e-3, 'without slow variables the two coincide');
+% Plan 4 (FD-059): the circles are the STRUCTURAL mode (the stage's
+% dense.mode_lam_M and dense.mode_cont), not the rightmost eigenvalue; every
+% eigenvalue of the full Jacobian is one scatter in the condition's color,
+% with no gray layer; a mark outside the window is an arrow at an edge.
+assert(isequal(s.mode_cont_ov, [median([R1.dense.mode_cont_ov]), median([R2.dense.mode_cont_ov])]) && ...
+    max(abs(s.mode_frozen_re - [median(real([R1.dense.mode_lam_M]) - 1), median(real([R2.dense.mode_lam_M]) - 1)] / R1.tau_d)) < 1e-9 && ...
+    isequal(s.mode_cont_re, [median(real([R1.dense.mode_cont])), median(real([R2.dense.mode_cont]))]) && ...
+    isequal(s.mode_is_rightmost, [mean([R1.dense.mode_is_rightmost]), mean([R2.dense.mode_is_rightmost])]), ...
+    'the structural mode''s numbers are the run files''');
+assert(max(abs(s0.mode_cont_re - s0.mode_frozen_re)) < 1e-3 && isequal(o.seed, [7 8]));
+clouds = findall(o.figs, 'Tag', 'slow_variables_spectrum');
+assert(numel(clouds) == 6 && isempty(findall(o.figs, 'Tag', 'slow_variables_filtered')), 'one cloud per panel, no gray layer');
+lam = double([R1.dense.lam]);
+n_in = nnz(real(lam) >= o.window.re_lim(1) & real(lam) <= o.window.re_lim(2) & abs(imag(lam)) <= o.window.y_lim(2));
+n_cloud = arrayfun(@(h) numel(h.XData), clouds);
+assert(any(n_cloud == n_in), 'a panel draws every eigenvalue of the full Jacobian in the window (%d), whatever its dendritic share', n_in);
+st_c = manuscript_style();
+assert(all(arrayfun(@(h) isequal(size(h.CData), [1 3]), clouds)) && ...
+    any(arrayfun(@(h) isequal(h.CData, st_c.condition_color('sfa3_stdc2')), clouds)), 'each cloud in one color, its condition''s');
+n_circ = 0; n_arrow = 0; n_out = 0;
+for q = 1:numel(o.off_left)
+    n_out = n_out + sum(o.off_left{q}(:, 1));
+end
+for h = findall(o.figs, '-regexp', 'Tag', '^slow_variables_(frozen|continuation)$')'
+    n_circ = n_circ + numel(h.XData);
+end
+for h = findall(o.figs, 'Tag', 'slow_variables_offscale')'
+    n_arrow = n_arrow + numel(h.XData);
+    assert(isequal(h.MarkerEdgeColor, [0 0 0]) && ismember(h.Marker, {'<', '>', '^', 'v'}));
+end
+assert((n_out > 0) == (n_arrow > 0) && n_arrow <= n_out, 'arrows where marks lie outside the window, and only there (%d marks, %d arrows)', n_out, n_arrow);
+for a = findall(o.figs, 'Type', 'axes')'
+    kids = a.Children;                                  % first child is drawn last
+    is_mark = arrayfun(@(h) startsWith(string(h.Tag), ["slow_variables_frozen", "slow_variables_continuation", "slow_variables_offscale"]), kids);
+    is_cloud = arrayfun(@(h) strcmp(h.Tag, 'slow_variables_spectrum'), kids);
+    if ~any(is_cloud) || ~any(is_mark); continue; end
+    assert(find(is_cloud) > max(find(is_mark)), 'the circles and arrows are drawn after the cloud'); %#ok<MXFND>
+end
+txt = fileread(fullfile(fig_dir, 'slow', 'Fig_Outlier_Slow_Variables_table.md'));
+assert(contains(txt, 'THE STRUCTURAL MODE') && contains(txt, 'OFF SCALE') && ~contains(upper(txt), 'GRAY DOTS') && n_circ > 0, ...
+    'the sidecar describes the structural mode and has no gray-dots paragraph');
 assert(o.window.re_lim(1) < 0 && o.window.re_lim(2) > 0 && all(o.window.re_ticks > 0) && isempty(o.window.far_lim), ...
     'through the origin, no break, real ticks right of zero only');
 % The common canvas: canvas_w wide unless a composite passes fig_w; a tick
@@ -200,7 +299,8 @@ close(o2.figs);
 o2 = draw(@fig_outlier_slow_variables, [common, {'seed', 1, 'x_thr', 0.3, 're_lim', [-14 10], 'im_lim', [-9 9], ...
     'networks', {'reference'}, 'conditions', {'sfa1_std1'}}], fullfile(fig_dir, 'slow_opts'), 'Fig_Outlier_Slow_Variables');
 assert(isequal(o2.window.re_lim, [-14 10]) && isequal(o2.window.y_lim, [-9 9]) && isequal(size(o2.numbers), [1 1]));
-assert(contains(fileread(fullfile(fig_dir, 'slow_opts', 'Fig_Outlier_Slow_Variables_table.md')), 'at least 0.3 of its squared norm'));
+assert(contains(fileread(fullfile(fig_dir, 'slow_opts', 'Fig_Outlier_Slow_Variables_table.md')), 'instead of 0.3'), ...
+    'x_thr reaches the table''s check of the continuation (it is no longer used in the drawing)');
 close(o2.figs);
 assert(throws(@() fig_outlier_slow_variables(common{:}, 'save', false, 'networks', {'reference', 'EEx1p25'}), ...
     'fig_outlier_slow_variables:NeedsDense'));
