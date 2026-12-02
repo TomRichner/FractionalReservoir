@@ -64,8 +64,8 @@ function cfg = with_spectral_supplement(cfg)
 %   * then the COMPOSITES of the figure plan that read these stages (Plan 2,
 %     integration, 2026-11-21; COMPOSITES below), each with the same
 %     conditions rule, and each only when cfg.stages names every stage it
-%     reads (so 'essential', which skips transient_gain, has neither the
-%     old Figure 6 nor the merged transients figure):
+%     reads ('essential' ran without transient_gain until 2026-12-01 and had neither the
+%     old Figure 6 nor the merged transients figure; it runs it since FD-059 and draws both):
 %       fig_main5_grouped   main        fig_main5_mechanism (outlier_spectra)
 %       fig_main6_grouped   appendix    fig_main6_amplification
 %                                       (frequency_response; transient_gain
