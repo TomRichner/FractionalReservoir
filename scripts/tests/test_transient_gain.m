@@ -83,7 +83,12 @@ ok0 = true; ok_ord = true; ok_unit = true; err_full = 0; err_x = 0;
 for var = {'frozen_x', 'frozen_full', 'active'}
     [Gv, iv] = SRNNCellTypePairs.transient_gain(S, t, i0, p, 0.25, ...
         struct('variant', var{1}, 'report_dt', 0.025, 'directions', dirs));
-    ok0 = ok0 && Gv.worst(1) == 1 && Gv.noise(1) == 1;
+    % The directions above are NOT unit vectors (norms sqrt(n)): the gain
+    % is per unit input, so each starts at 1 whatever norm it was given
+    % (2026-12-01: ei_direction_vectors' push-pull vector has norm sqrt(2),
+    % and a factor sqrt(2) in the saved G_ei_diff was suspected; there is none).
+    ok0 = ok0 && Gv.worst(1) == 1 && Gv.noise(1) == 1 && abs(Gv.dir.ei_diff(1) - 1) < 1e-12 && ...
+        abs(Gv.dir.ei_sum(1) - 1) < 1e-12 && abs(Gv.dir.rand(1) - 1) < 1e-12;
     ok_ord = ok_ord && all(Gv.worst >= Gv.noise - 1e-12) && ...
         all(Gv.worst >= Gv.dir.ei_diff - 1e-12) && all(Gv.worst >= Gv.dir.ei_sum - 1e-12) && ...
         all(Gv.worst >= Gv.dir.rand - 1e-12);
