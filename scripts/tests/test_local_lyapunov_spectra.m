@@ -301,8 +301,10 @@ function c = undo_switch(c)
 names = cellfun(@(f) f.name, c.figures, 'UniformOutput', false);
 base = c.figures{strcmp(names, 'fig_main3_grouped_baseline')};
 base.name = 'fig_main3_grouped';
-base.in_paper = true;
-base.group = 'main';
+% fig_main3_grouped's group is grouped_figure_registry's: appendix since Plan 4
+% (FD-059), when the merged transients figure took its place among the main.
+base.in_paper = false;
+base.group = 'appendix';
 % as_default names the baseline's file (fig_tag, last in its args); before it, the entry had none.
 assert(isequal(base.args(end - 1:end), {'fig_tag', 'Fig_Main3_Grouped_baseline'}));
 base.args = base.args(1:end - 2);
