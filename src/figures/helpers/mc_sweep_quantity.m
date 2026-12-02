@@ -25,8 +25,8 @@ function Q = mc_sweep_quantity(name, D, opts)
 %   bias           S_c, the center of the per-neuron setpoint draw
 %   self_feedback  k, the negative self-feedback on the diagonal of W, in
 %                  multiples of R_W, the bulk radius of W at gain 1
-%   self_coupling  s = -k, the same diagonal term signed as a connection:
-%                  s < 0 negative, s > 0 positive feedback (the model's
+%   self_coupling  w_self = -k, the same diagonal term signed as a connection:
+%                  w_self < 0 negative, > 0 positive feedback (the model's
 %                  alias SRNNCellTypePairs.self_coupling)
 % A result has two of them; asking for another is an error. An axis on a
 % property with no entry here is still a quantity, labeled by its property
@@ -50,7 +50,7 @@ function Q = mc_sweep_quantity(name, D, opts)
 %   label       axis label, with units where it has any
 %   variable    the quantity's mathematical symbol where it has one ('S_c',
 %               'k'), else ''
-%   unit        its unit as text ('R_W', '1/s'), '' where it has none
+%   unit        its unit as text ('R_W', 's^{-1}'), '' where it has none
 %   note        a short gloss of how to read the values, for a caption or
 %               a legend ('< 0 negative, > 0 positive feedback'); '' where
 %               there is none
@@ -150,11 +150,11 @@ switch name
     case {'lle_input', 'lle_noinput'}
         Q.values = T.(name);  Q.symbol = '\lambda_1';
         if strcmp(name, 'lle_input')
-            Q.label = '\lambda_1 with input (1/s)';
+            Q.label = '\lambda_1 with input (s^{-1})';
         else
-            Q.label = '\lambda_1 without input (1/s)';
+            Q.label = '\lambda_1 without input (s^{-1})';
         end
-        Q.clip = LLE_CLIP;  Q.zero_split = true;  Q.zero_line = true;  Q.unit = '1/s';
+        Q.clip = LLE_CLIP;  Q.zero_split = true;  Q.zero_line = true;  Q.unit = 's^{-1}';
         Q.limits = @(v) LLE_CLIP * [-1.05 1.05];
     case {'rate_E', 'rate_I'}
         Q.values = T.(name);  Q.symbol = sprintf('mean rate %s', name(end));
@@ -214,7 +214,9 @@ switch column
         plural = 'self-feedback levels';
         note = 'k > 0 negative feedback';
     case 'self_coupling'
-        symbol = 'self-coupling';  variable = 's';  unit = 'R_W';
+        % w_self, not s (Plan 4, 2026-11-30): s is kept for seconds and the
+        % Laplace variable. The code's name stays self_coupling.
+        symbol = 'self-coupling';  variable = 'w_{self}';  unit = 'R_W';
         plural = 'self-coupling levels';
         note = '< 0 negative, > 0 positive feedback';
     otherwise
