@@ -64,11 +64,20 @@ function cfg = with_spectral_supplement(cfg)
 %   * then the COMPOSITES of the figure plan that read these stages (Plan 2,
 %     integration, 2026-11-21; COMPOSITES below), each with the same
 %     conditions rule, and each only when cfg.stages names every stage it
-%     reads (so 'essential', which skips transient_gain, has no Figure 6):
+%     reads (so 'essential', which skips transient_gain, has neither the
+%     old Figure 6 nor the merged transients figure):
 %       fig_main5_grouped   main        fig_main5_mechanism (outlier_spectra)
-%       fig_main6_grouped   main        fig_main6_amplification
+%       fig_main6_grouped   appendix    fig_main6_amplification
 %                                       (frequency_response; transient_gain
-%                                       and eig_heatmap of the same run)
+%                                       and eig_heatmap of the same run).
+%                                       Main until Plan 4 (FD-059), whose
+%                                       merged figure takes its first row
+%       fig_main_transients_grouped  main  fig_main_transients, tag
+%                                       Fig_Main_Transients_Grouped: the old
+%                                       Figure 3 and the first row of the
+%                                       old Figure 6 in one (Plan 4, FD-059;
+%                                       local_lyapunov, switch_boundary,
+%                                       eig_heatmap, transient_gain)
 %       fig_supp6_grouped   supplement  eigenvalue_density, and since Plan 3
 %                                       frequency_response (S8's two panels
 %                                       are its D and E)
@@ -177,8 +186,10 @@ end
 % runs made at its calibration states).
 COMPOSITES = { ...
     'fig_main5_grouped', @fig_main5_mechanism,     'main',       {'fig_tag', 'Fig_Main5_Grouped'}, {'outlier_spectra'}; ...
-    'fig_main6_grouped', @fig_main6_amplification, 'main',       {'fig_tag', 'Fig_Main6_Grouped'}, ...
+    'fig_main6_grouped', @fig_main6_amplification, 'appendix',   {'fig_tag', 'Fig_Main6_Grouped'}, ...
         {'frequency_response', 'transient_gain', 'eig_heatmap'}; ...
+    'fig_main_transients_grouped', @fig_main_transients, 'main', {'fig_tag', 'Fig_Main_Transients_Grouped'}, ...
+        {'local_lyapunov', 'switch_boundary', 'eig_heatmap', 'transient_gain'}; ...
     'fig_supp6_grouped', @fig_supp6_grouped,       'supplement', {}, {'eigenvalue_density', 'frequency_response'}; ...
     'fig_supp7_grouped', @fig_supp7_grouped,       'supplement', {}, {'outlier_spectra', 'outlier_structures'}; ...
     'fig_supp8_grouped', @fig_supp8_grouped,       'appendix',   {}, {'frequency_response'}};

@@ -18,8 +18,9 @@ function test_paper_figure_groups()
 %      and the supplement) and ied_stim_config (Figure 8), together register
 %      more main or supplementary figures than the limits allow, or name one
 %      entry in both; and from 'fast' upward they register exactly the
-%      figure plan's eight main figures (fig_main1_grouped to
-%      fig_main7_grouped, Fig_Main8_Stim) and ten supplementary ones
+%      figure plan's seven main figures (Plan 4: the roadmap,
+%      fig_main2, 4, 5, the merged transients figure, fig_main7,
+%      Fig_Main8_Stim) and ten supplementary ones
 %      (fig_supp1_grouped to fig_supp5_grouped, fig_supp_leading_grouped,
 %      fig_supp6_grouped, fig_supp7_grouped, fig_supp9_grouped,
 %      fig_supp10_grouped; Plan 3), by name and in order;
@@ -35,7 +36,12 @@ G = paper_figure_groups();
 group_names = {G.name};
 % The figure plan's main and supplementary figures, in the order of the
 % bundles' registries (AC, then the stimulation bundle).
-PLAN_MAIN = [arrayfun(@(k) sprintf('fig_main%d_grouped', k), 1:7, 'UniformOutput', false), {'Fig_Main8_Stim'}];
+% Plan 4 (FD-059, 2026-12-01): seven, the roadmap in place of Figure 1 and
+% the merged transients figure in place of Figures 3 and 6 (those three are
+% appendix now; with_spectral_supplement registers the merged figure after
+% Figure 5).
+PLAN_MAIN = {'fig_main_roadmap_grouped', 'fig_main2_grouped', 'fig_main4_grouped', 'fig_main5_grouped', ...
+    'fig_main_transients_grouped', 'fig_main7_grouped', 'Fig_Main8_Stim'};
 % Plan 3 (2026-11-22): S8 is no longer supplementary (its panels are S6 D
 % and E; fig_supp8_grouped is appendix) and the leading-direction figure
 % is (registered after S5). The names keep their numbers until the text
@@ -135,7 +141,7 @@ if ~(e.in_paper && isequal(fieldnames(e)', {'name', 'fn', 'group', 'in_paper', '
     fprintf('BAD  paper_figure_entry built %s\n', strjoin(fieldnames(e)', ', '));
     n_bad = n_bad + 1;
 end
-if ~isequal(group_names, {'main', 'supplement', 'appendix'}) || ~isequal([G.limit], [8 10 Inf])
+if ~isequal(group_names, {'main', 'supplement', 'appendix'}) || ~isequal([G.limit], [7 10 Inf])
     fprintf('BAD  paper_figure_groups changed: %s, limits %s\n', strjoin(group_names, ', '), mat2str([G.limit]));
     n_bad = n_bad + 1;
 end

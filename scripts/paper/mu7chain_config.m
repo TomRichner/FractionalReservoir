@@ -226,8 +226,14 @@ cfg.param_space_seed = 7202;
 % S3; concept_examples_stage_plan) and 'uncoupled_reference' (the growth
 % rate of the nearly uncoupled network, the dotted line of Figure 4C;
 % uncoupled_reference_stage_plan). Both take minutes at any size.
+% PLUS, IN EVERY MODE (Plan 4, FD-059, 2026-12-01), the opt-in stage
+% 'switch_boundary': the predicted edge of the bulk at the states of the
+% local_lyapunov stage's switching run, drawn over panel C of the merged
+% transients figure (main Figure 5, fig_main_transients). It rebuilds that
+% run from the same cfg.local_lyapunov_* fields, so it runs after it (every
+% opt-in stage follows the stages of paper_stage_names); minutes.
 is_essential = strcmp(run_mode, 'essential');
-NEW_STAGES = {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference'};
+NEW_STAGES = {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'switch_boundary'};
 cfg.stages = [paper_stage_names(), NEW_STAGES];
 cfg.sweeps = {};
 cfg.eig_heatmap_examples = [];
@@ -294,7 +300,17 @@ cfg.stf_preset           = 'single_neuron_stf';
 % Noise and heterogeneity are disabled to isolate the mechanisms.
 cfg.single_neuron_preset = 'single_neuron_mu7chain';
 cfg.illustrations = true;
-cfg.illustration_step_amp = 0.25;   % TR, 2026-09-16: half the mu7revised amplitude
+% Figure 2's step and noise (Plan 4, Brian's comments C20 and C21: a larger
+% step and less noise, so the response to the step reads clearly; the
+% lead's choice, 2026-12-01, Tom may overrule). Step amplitudes 0.25, 0.35
+% and 0.5 were run with the noise halved (sigma_u 0.0125, from the
+% preset's 0.025); at 0.25 with halved noise the single-timescale network's
+% lambda_1 came out slightly positive, so 0.5 was chosen. The noise applies
+% to the illustration stage only (run_paper_illustrations' sigma_u); every
+% other stage keeps the preset's. Was 0.25 (TR, 2026-09-16: half the
+% mu7revised amplitude) at the preset's noise.
+cfg.illustration_step_amp = 0.5;
+cfg.illustration_sigma_u = 0.0125;
 % Top-K of the local-Lyapunov stage (Figure 3's switching data: the
 % expansion row, the Ritz values and the exponent ticks): K = 150 IN EVERY
 % RUN MODE (Tom, 2026-11-21: "go with 150"; Plan 2, package A). Explicit in
@@ -351,7 +367,10 @@ cfg.panelA_gammas = [0.9, 1.6, 2.5];
 % manuscript repository's figures_main_supp_appen.md): every entry is
 % 'main', 'supplement' or 'appendix', and in_paper is derived from it (main
 % and supplement). The main figures here are the grouped composites
-% (grouped_figure_registry: main Figures 1 to 4, supplementary S1 to S5
+% (since Plan 4, FD-059: seven main figures, the roadmap first, the old
+% Figures 1, 3 and 6 in the appendix and the merged transients figure added
+% by with_spectral_supplement. Before it:
+% grouped_figure_registry: main Figures 1 to 4, supplementary S1 to S5
 % and the leading-direction figure,
 % the old composites in the appendix; with_spectral_supplement adds main 5
 % and 6 and S6, S7 (and S8 in the appendix since Plan 3: its panels are
@@ -456,7 +475,9 @@ F = [F, grouped_figure_registry(cfg.preset_name, cfg.fig_root)];
 %   fig_main3_grouped                 local_lyapunov and eig_heatmap
 %   fig_main4_grouped                 the 1-D sweeps and the joint sample
 %   fig_lyapunov_ranked_spectrum      lyapunov_spectrum_n80 (FD-032)
-%   fig_main1_grouped, fig_supp3_grouped   concept_examples (Plan 2)
+%   fig_main_roadmap_grouped, fig_main1_grouped, fig_supp3_grouped
+%                                     concept_examples (Plan 2; the roadmap
+%                                     Plan 4)
 %   fig_supp1_grouped                 single_neuron (paper_illustrations) and
 %                                     the preset's adaptation models
 %   fig_supp4_grouped                 the 1-D sweeps
@@ -469,7 +490,8 @@ if is_essential
     keep = {'fig_sensitivity_analysis_allStd', 'fig_sensitivity_medians', ...
             'fig_param_space_allStd', 'fig_EI_weights_param_space', 'fig_lle_vs_rate', ...
             'fig_eig_heatmap', 'fig_eig_real_histogram', 'fig_lyapunov_ranked_spectrum', ...
-            'fig_main1_grouped', 'fig_main2_grouped', 'fig_main3_grouped', 'fig_main4_grouped', ...
+            'fig_main_roadmap_grouped', 'fig_main1_grouped', 'fig_main2_grouped', 'fig_main3_grouped', ...
+            'fig_main4_grouped', ...
             'fig_supp1_grouped', 'fig_supp3_grouped', 'fig_supp4_grouped', 'fig_supp5_grouped'};
     names = cellfun(@(f) f.name, F, 'UniformOutput', false);
     missing = setdiff(keep, names);

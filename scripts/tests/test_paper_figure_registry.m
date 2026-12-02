@@ -48,6 +48,11 @@ PAPER_FIGURES = {
     'Fig_Main4_Grouped.png',              'AC',  'fig_main4_grouped',               'Fig 4',   ''
     'Fig_Main5_Grouped.png',              'AC',  'fig_main5_grouped',               'Fig 5',   ''
     'Fig_Main6_Grouped.png',              'AC',  'fig_main6_grouped',               'Fig 6',   ''
+    % Plan 4 (FD-059, 2026-12-01): the roadmap is Figure 1 and the merged
+    % transients figure Figure 5; the old Figures 1, 3 and 6 stay registered
+    % (appendix), so their rows above still hold.
+    'Fig_Main_Roadmap.png',               'AC',  'fig_main_roadmap_grouped',        'Fig 1 (Plan 4)', ''
+    'Fig_Main_Transients_Grouped.png',    'AC',  'fig_main_transients_grouped',     'Fig 5 (Plan 4)', ''
     'Fig_Main_MC_Grouped.png',            'C',   'fig_main_mc_grouped',             'Fig 7',   ''
     'Fig_Main_MC_Grouped.png',            'AC',  'fig_main_mc_grouped',             'Fig 7 (A + C bundle)', ''
     'Fig_Stim_Combined.png',              'IED', 'Fig_Stim_Combined',               'Fig 8',   ''

@@ -92,7 +92,7 @@ end
 
 %% 2. The opt-in stage runs only when named
 [st, ~, opt_in] = paper_stage_names();
-assert(isequal(st, all10) && isequal(opt_in, {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'outlier_spectra', 'frequency_response', ...
+assert(isequal(st, all10) && isequal(opt_in, {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'switch_boundary', 'outlier_spectra', 'frequency_response', ...
     'eigenvalue_density', 'outlier_structures', 'mc_gain_sweep', 'noise_switch'}));
 pl = paper_stage_plan(struct('illustrations', true, 'stages', {{'mc_gain_sweep', 'dc_lle'}}));
 assert(isequal(pl.stages, {'dc_lle', 'mc_gain_sweep'}), 'opt-in stages run after the first list');
@@ -499,7 +499,7 @@ for md = {'essential', 'fast'}
         % Block A's stages include the opt-in lyapunov_spectrum_n80 (FD-032)
         % and the four spectral stages (FD-046), which run first of the
         % opt-in stages.
-        assert(isequal(pl.stages, [stages_A, {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', ...
+        assert(isequal(pl.stages, [stages_A, {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'switch_boundary', ...
             'outlier_spectra', 'frequency_response', ...
             'eigenvalue_density', 'outlier_structures', 'mc_gain_sweep', 'noise_switch'}]), ...
             '%s: block A''s stages, then block C''s, then the noise switch', md{1});
@@ -773,8 +773,8 @@ end
 
 function p = with_n80(p)
 % The plan with the opt-in lyapunov_spectrum_n80 (FD-032), concept_examples and
-% uncoupled_reference (Plan 2) and the spectral stages (FD-046): mu7chain_config's.
-added = {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'outlier_spectra', 'frequency_response', 'eigenvalue_density', 'outlier_structures'};
+% uncoupled_reference (Plan 2), switch_boundary (Plan 4) and the spectral stages (FD-046): mu7chain_config's.
+added = {'lyapunov_spectrum_n80', 'concept_examples', 'uncoupled_reference', 'switch_boundary', 'outlier_spectra', 'frequency_response', 'eigenvalue_density', 'outlier_structures'};
 p.stages = [p.stages, added];
 for k = 1:numel(added); p.runs.(added{k}) = true; end
 end

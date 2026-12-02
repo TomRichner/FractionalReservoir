@@ -81,7 +81,9 @@ assert(threw, 'an unknown run mode must be refused');
 % four spectral stages (FD-046, with_spectral_supplement).
 spectral = {'outlier_spectra', 'frequency_response', 'eigenvalue_density', 'outlier_structures'};
 n_spec = numel(spectral);
-plan2_stages = {'concept_examples', 'uncoupled_reference'};   % Plan 2, every mode
+% Plan 2, every mode; and switch_boundary (Plan 4, FD-059), every mode.
+plan2_stages = {'concept_examples', 'uncoupled_reference', 'switch_boundary'};
+n_p2 = numel(plan2_stages);
 for k = {cfg3, cfg4, cfg_med}
     assert(isequal(k{1}.stages, [paper_stage_names(), {'lyapunov_spectrum_n80'}, plan2_stages, spectral]) && ...
         isempty(k{1}.sweeps) && isempty(k{1}.eig_heatmap_examples));
@@ -138,9 +140,13 @@ for c = {cfg3, cfg4}
     % figure, with the functions of the figure plan (Plan 2, Plan 3); S8 is
     % appendix since Plan 3 (its panels are S6 D and E); Figure 7 and S9 are
     % the A + C bundle's.
-    want = {'fig_main1_grouped', 'fig_main1_concept_networks'; 'fig_main2_grouped', 'fig_main2_grouped'; ...
+    % Plan 4 (FD-059): the roadmap and the merged transients figure are main;
+    % the old Figures 1, 3 and 6 are appendix, still registered and drawable.
+    want = {'fig_main_roadmap_grouped', 'fig_main_roadmap'; ...
+        'fig_main1_grouped', 'fig_main1_concept_networks'; 'fig_main2_grouped', 'fig_main2_grouped'; ...
         'fig_main3_grouped', 'fig_main3_grouped'; 'fig_main4_grouped', 'fig_main4_connectivity'; ...
         'fig_main5_grouped', 'fig_main5_mechanism'; 'fig_main6_grouped', 'fig_main6_amplification'; ...
+        'fig_main_transients_grouped', 'fig_main_transients'; ...
         'fig_supp1_grouped', 'fig_supp1_grouped'; 'fig_supp2_grouped', 'fig_supp2_grouped'; ...
         'fig_supp3_grouped', 'fig_supp3_connectivity_gallery'; 'fig_supp4_grouped', 'fig_supp4_grouped'; ...
         'fig_supp5_grouped', 'fig_supp5_grouped'; 'fig_supp_leading_grouped', 'fig_supp_leading_grouped'; ...
@@ -150,7 +156,9 @@ for c = {cfg3, cfg4}
         e = k.figures(strcmp(names, want{w, 1}));
         group = 'supplement';
         if startsWith(want{w, 1}, 'fig_main'); group = 'main'; end
-        if strcmp(want{w, 1}, 'fig_supp8_grouped'); group = 'appendix'; end
+        if ismember(want{w, 1}, {'fig_supp8_grouped', 'fig_main1_grouped', 'fig_main3_grouped', 'fig_main6_grouped'})
+            group = 'appendix';
+        end
         assert(isscalar(e) && strcmp(func2str(e{1}.fn), want{w, 2}) && strcmp(e{1}.group, group), ...
             '%s: %s', k.fig_root, want{w, 1});
     end
@@ -177,7 +185,8 @@ ref_cfg = mu7revisedMedium_config();
 % appendix version of Figure 3 with the Ritz overlay.
 chain_only = {'fig_std_1TS_vs_MTS', 'fig_lyapunov_ranked_spectrum', 'fig_eig_real_histogram', ...
     'fig_eig_heatmap_switch', 'fig_eig_real_histogram_switch', 'fig_main3_grouped_ritz', 'fig_main3_grouped_baseline', ...
-    'fig_main5_grouped', 'fig_main6_grouped', 'fig_supp6_grouped', 'fig_supp7_grouped', 'fig_supp8_grouped'};
+    'fig_main5_grouped', 'fig_main6_grouped', 'fig_supp6_grouped', 'fig_supp7_grouped', 'fig_supp8_grouped', ...
+    'fig_main_transients_grouped'};   % Plan 4 (the roadmap comes from grouped_figure_registry, which the reference shares)
 chain_only = [chain_only, spectral_entry_names()];
 for c = {cfg3, cfg4}
     nm = cellfun(@(f) f.name, c{1}.figures, 'UniformOutput', false);
@@ -207,8 +216,9 @@ for m = run_mode_names()
             % plans accept the bundle (the reading stages refuse a bundle
             % without outlier_spectra).
             i80 = find(strcmp(k.stages, 'lyapunov_spectrum_n80'));
-            assert(isscalar(i80) && isequal(k.stages(i80 + 1:i80 + 2), plan2_stages) && ...
-                isequal(k.stages(i80 + 3:i80 + 2 + n_spec), spectral), '%s: the stages', tag);
+            assert(isscalar(i80) && isequal(k.stages(i80 + 1:i80 + n_p2), plan2_stages) && ...
+                isequal(k.stages(i80 + n_p2 + 1:i80 + n_p2 + n_spec), spectral), '%s: the stages', tag);
+            switch_boundary_stage_plan(k);   % accepts the bundle (Plan 4)
             assert(isequal(paper_stage_plan(k).stages(end - (n_spec - 1) - 2 * ac:end - 2 * ac), spectral), '%s: run order', tag);
             pl = outlier_spectra_stage_plan(k);
             frequency_response_stage_plan(k); eigenvalue_density_stage_plan(k);
@@ -260,7 +270,8 @@ for m = run_mode_names()
             r3 = k.figures{strcmp(names, 'fig_main3_grouped_ritz')};
             b3 = k.figures{strcmp(names, 'fig_main3_grouped_baseline')};
             i3 = find(strcmp(names, 'fig_main3_grouped'));
-            assert(m3.in_paper && strcmp(m3.group, 'main') && ~b3.in_paper && strcmp(b3.group, 'appendix') && ...
+            % (appendix since Plan 4: its rows are in fig_main_transients_grouped)
+            assert(~m3.in_paper && strcmp(m3.group, 'appendix') && ~b3.in_paper && strcmp(b3.group, 'appendix') && ...
                 ~r3.in_paper && strcmp(r3.group, 'appendix') && isequal(m3.fn, b3.fn) && isequal(m3.fn, r3.fn) && ...
                 find(strcmp(names, 'fig_main3_grouped_ritz')) == i3 + 1 && ...
                 find(strcmp(names, 'fig_main3_grouped_baseline')) == i3 + 2, '%s: Figure 3 entries', tag);

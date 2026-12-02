@@ -343,7 +343,13 @@ ll_args={};
 % cfg.local_lyapunov_n_override (optional, tests only; absent = the preset's
 % size) is its 'n_override', so a smoke of the entry point can run this stage
 % on a tiny network (FD-046); no bundle sets it.
-ll_fields={'K','T','step_duration_s','accumulation_start_s','warmup_s','simulation_start_s','spectra_n_samples','spectra_start_s','n_override'};
+% cfg.local_lyapunov_input_directions, _input_worst_case and
+% _input_direction_norm (optional; Plan 4, FD-059) are its options of those
+% names, the directional switches; absent = the random step input. No
+% bundle sets them yet (Tom has not chosen between the two versions). The
+% switch_boundary stage reads the same fields, so the two describe one run.
+ll_fields={'K','T','step_duration_s','accumulation_start_s','warmup_s','simulation_start_s','spectra_n_samples','spectra_start_s','n_override', ...
+    'input_directions','input_worst_case','input_direction_norm'};
 for j=1:numel(ll_fields)
     key=['local_lyapunov_' ll_fields{j}];
     if isfield(cfg,key), ll_args=[ll_args,{ll_fields{j},cfg.(key)}]; end %#ok<AGROW>
