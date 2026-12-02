@@ -147,7 +147,20 @@ assert(strcmp(o1.axes.concepts(1).XLabel.String, 'Dendritic potential') && ...
 assert(any(strcmp(o1.titles, 'Added rotating mode')) == any(strcmp({C.examples.key}, 'oscillation')), 'the added mode''s title');
 close(o1.figs);
 o3 = fig_supp3_connectivity_gallery('run_dir', tmp, 'out_dir', fullfile(fd, 's3'), 'visible', false);
-assert(any(strcmp(o3.files, 'Fig_Supp3_Connectivity_Gallery.png')) && numel(o3.axes.spectrum) == 3, 'S3 written');
+assert(any(strcmp(o3.files, 'Fig_Supp3_Connectivity_Gallery.png')), 'S3 written');
+% S3 (Plan 4, O4, FD-059): the examples' unadapted traces under their tiles.
+% None of the three tiny examples is a network of the tiny gallery (its
+% reference is at gain 0.15, its E-to-E is x 1.5 where the gallery's is
+% x 0.9, its rank-two mode is not the gallery's), so each gets a tile of
+% its own, first, with traces; the three gallery tiles follow without.
+assert(numel(o3.axes.spectrum) == 6 && isequal(o3.example_of_tile, [1 2 3 0 0 0]), 'S3: three example tiles, then the gallery');
+assert(isequal(isgraphics(o3.axes.traces), o3.example_of_tile > 0), 'S3: traces exactly under the examples');
+yl3 = get(o3.axes.traces(1), 'YLabel');   % a mixed gobjects array: get, not chained dot indexing
+assert(isequal(cellstr(yl3.String)', {'Dendritic', 'potential x_i'}) && ...
+    isscalar(findall(o3.figs, 'Tag', 'time_scale_bar')),'S3: the traces'' axis name and one time scale bar');
+assert(o3.height_in <= manuscript_style().canvas_max_h, 'S3: within canvas_max_h');
+tab3 = fileread(fullfile(fd, 's3', 'Fig_Supp3_Connectivity_Gallery_table.md'));
+assert(contains(tab3, 'WITHOUT ADAPTATION') && contains(tab3, 'Weight seed'), 'S3: its table says what the traces are');
 % S3 (Tom, 2026-11-22): balanced plus added, the added matrix on its own
 % color range; a tile with nothing added shows one image.
 has_add = o3.add_clim > 0;
