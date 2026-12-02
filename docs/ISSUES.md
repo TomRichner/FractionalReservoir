@@ -2755,7 +2755,8 @@ number of its 4 GB runs. Still open: a worker count per stage from a memory esti
 
 ### FD-059 Plan 4, Track A: the figure revisions after Brian's review
 
-- **Status:** in progress (2026-12-01). Integration branch `p4`
+- **Status:** code done and merged into `main` (2026-12-01); the final full
+  run (pass 3) is left, Tom's to start. Integration branch `p4`
   (`../FractionalReservoir_wt_p4`); one branch per package, `p4-<name>`.
 - **Serves:** the seven main figures and four supplementary figures of
   `Manuscript7.md`. The specification is `Plan4.md`, section 2, in the
