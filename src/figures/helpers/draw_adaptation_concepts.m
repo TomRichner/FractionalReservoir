@@ -21,6 +21,12 @@ function A = draw_adaptation_concepts(fig, preset_name, pos, opts)
 %                'Increasing STD' under its tail; the arrows in the colors
 %                of those over the curves. Figure 1 asks for them
 %   font_size    (14) of the arrows' words
+%   discs        (true) false: the two response curves only, without the
+%                eigenvalue discs (the roadmap figure, fig_main_roadmap,
+%                which shows no spectrum: Plan 4, 2026-12-01). Rows 2 and 4
+%                of pos are then unused, A.axes is 1 x 2 (sfa_sigmoid,
+%                std_sigmoid) and the arrows are those over the curves.
+%                The default draws what it always drew.
 %
 %   A.axes       1 x 4 axes handles, tags sfa_sigmoid, sfa_discs,
 %                std_sigmoid, std_discs
@@ -49,6 +55,7 @@ arguments
     pos double = [.065 .10 .18 .235; .295 .10 .19 .235; .555 .10 .18 .235; .77 .10 .18 .235]
     opts.arrows (1,1) logical = false     % 'Increasing SFA' and 'Increasing STD' with their arrows
     opts.font_size (1,1) double = 14      % of the arrows' text
+    opts.discs (1,1) logical = true       % false: the response curves only
 end
 
 [~,~,conditions]=srnn_param_preset(preset_name);
@@ -72,15 +79,16 @@ std_colors=[0 0 0;.04 .22 .65;.08 .40 .85;0 .55 .70;0 .65 .55];
 x=linspace(-.6,1.8,450);
 phi=@(z)SRNNCellTypePairs.logisticSigmoid(z,.4);
 ax1=axes(fig,'Position',pos(1,:),'Tag','sfa_sigmoid'); hold(ax1,'on');
-ax2=axes(fig,'Position',pos(2,:),'Tag','sfa_discs'); hold(ax2,'on');
+if opts.discs, ax2=axes(fig,'Position',pos(2,:),'Tag','sfa_discs'); hold(ax2,'on'); end
 ax3=axes(fig,'Position',pos(3,:),'Tag','std_sigmoid'); hold(ax3,'on');
-ax4=axes(fig,'Position',pos(4,:),'Tag','std_discs'); hold(ax4,'on');
+if opts.discs, ax4=axes(fig,'Position',pos(4,:),'Tag','std_discs'); hold(ax4,'on'); end
 theta=linspace(0,2*pi,400);
 for k=1:5
     plot(ax1,x,phi(x-.6*a_levels(k)),'Color',sfa_colors(k,:),'LineWidth',2,'Tag',sprintf('level_%d',k));
+    plot(ax3,x,b_levels(k)*phi(x),'Color',std_colors(k,:),'LineWidth',2,'Tag',sprintf('level_%d',k));
+    if ~opts.discs, continue; end
     center=-.25-1.2*a_levels(k);
     plot(ax2,center+.8*cos(theta),.8*sin(theta),'Color',sfa_colors(k,:),'LineWidth',2,'Tag',sprintf('level_%d',k));
-    plot(ax3,x,b_levels(k)*phi(x),'Color',std_colors(k,:),'LineWidth',2,'Tag',sprintf('level_%d',k));
     radius=1.6*b_levels(k);
     plot(ax4,-1+radius*cos(theta),radius*sin(theta),'Color',std_colors(k,:),'LineWidth',2,'Tag',sprintf('level_%d',k));
 end
@@ -91,7 +99,9 @@ for ax=[ax1 ax3]
     % Sentence case (polish list, 2026-11-22; they were in title case).
     xlabel(ax,'Dendritic potential','FontSize',14); ylabel(ax,'Synaptic output','FontSize',14);
 end
-if opts.arrows
+if ~opts.discs
+    % no discs: nothing to lay out beside the curves
+elseif opts.arrows
     % room under the discs for the arrow 'Increasing SFA' (the Im axis keeps
     % its length, so the arrow passes under it)
     concept_axes(ax2,[-2.5 1],[-1.75 1.25],1.25*.85);
@@ -103,7 +113,7 @@ if opts.arrows
 else
     concept_axes(ax2,[-2.5 1],[-1.25 1.25]);
 end
-concept_axes(ax4,[-2.9 1],[-1.9 1.9]);
+if opts.discs, concept_axes(ax4,[-2.9 1],[-1.9 1.9]); end
 if is_chain
     std_note=sprintf(['STD endpoint (%s, chained vesicle pools): tau_rec=%s s (releasable-pool refill, ' ...
         'reserve refill), tau_rel=%s s, n2=%g, raw reference rate r_ref=%.2f. ' ...
@@ -126,9 +136,10 @@ end
 arrows=gobjects(0);
 if opts.arrows
     arrows=draw_arrows(fig,ax1,ax3,opts.font_size);
-    arrows=[arrows,draw_disc_arrows(fig,ax2,ax4,opts.font_size,b_levels)];
+    if opts.discs, arrows=[arrows,draw_disc_arrows(fig,ax2,ax4,opts.font_size,b_levels)]; end
 end
-A=struct('axes',[ax1 ax2 ax3 ax4],'sfa_colors',sfa_colors,'std_colors',std_colors,'b_levels',b_levels, ...
+if opts.discs, axs=[ax1 ax2 ax3 ax4]; else, axs=[ax1 ax3]; end
+A=struct('axes',axs,'sfa_colors',sfa_colors,'std_colors',std_colors,'b_levels',b_levels, ...
     'is_chain',is_chain,'std_note',std_note,'frozen_note',frozen_note,'arrows',arrows);
 end
 
