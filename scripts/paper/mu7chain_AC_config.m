@@ -1,8 +1,9 @@
-function cfg = mu7chain_AC_config(run_mode, figure_set)
+function cfg = mu7chain_AC_config(run_mode, figure_set, opts)
 % MU7CHAIN_AC_CONFIG Blocks A and C as one bundle: mu7chain_config's stages and figures, then block C's memory-capacity grids and theirs.
 %
 %   cfg = mu7chain_AC_config()                       % 'essential', its set '4cond'
 %   cfg = mu7chain_AC_config('fast')                 % three conditions, set '3cond' (FD-030)
+%   cfg = mu7chain_AC_config(mode, set, 'run_tag', 'final')   % tagged run_dir and fig_root
 %
 % CONDITIONS (FD-030): mu7chain_config's, by mode: four at 'essential', three
 % from 'fast' upward (product MTS not simulated), with the matching figure
@@ -50,8 +51,10 @@ function cfg = mu7chain_AC_config(run_mode, figure_set)
 % What differs from the parts:
 %   cfg.stages    mu7chain_config's selection (every stage where it names
 %                 none) followed by 'mc_gain_sweep' and 'noise_switch'
-%   cfg.run_dir   data/mu7chain_AC_<run_mode>
-%   cfg.fig_root  figs/mu7chain_AC_<run_mode>_<figure_set>; the grouped
+%   cfg.run_dir   data/mu7chain_AC_<run_mode>  (with a run_tag:
+%                 data/mu7chain_AC_<run_mode>_<tag>)
+%   cfg.fig_root  figs/mu7chain_AC_<run_mode>_<figure_set>  (with a run_tag:
+%                 figs/mu7chain_AC_<run_mode>_<tag>_<figure_set>); the grouped
 %                 main figures read their source figures from this root
 %   cfg.figures   block A's entries (main Figures 1 to 6, S1 to S7, the
 %                 leading-direction figure, and the appendix, S8 in it
@@ -123,7 +126,16 @@ function cfg = mu7chain_AC_config(run_mode, figure_set)
 arguments
     run_mode (1,:) char = 'essential'
     figure_set (1,:) char = ''   % '' = the mode's own set; checked by mu7chain_config
+    % '' = the default directories below. A tag sends the run directory and
+    % the figure root to data/mu7chain_AC_<run_mode>_<tag> and
+    % figs/mu7chain_AC_<run_mode>_<tag>_<figure_set>, so a rerun can sit
+    % beside a run that is kept (reproduce_paper_run's RUN_TAG). Set here,
+    % before the registry is pointed at the figure root, so the grouped
+    % entries' source_fig_root follow it.
+    opts.run_tag char = ''
 end
+assert(isempty(opts.run_tag) || ~isempty(regexp(opts.run_tag, '^[A-Za-z0-9]+$', 'once')), ...
+    'mu7chain_AC_config:BadRunTag', 'run_tag must be letters and digits only; got ''%s''.', opts.run_tag);
 
 A = mu7chain_config(run_mode, figure_set);            % also checks the run mode and the set
 figure_set = A.figure_set;                            % resolved: the mode's own when none was named
@@ -152,8 +164,10 @@ cfg.mc_lean = true;
 cfg.noise_switch = struct('store_fs', 250, 'example_fs', 125);
 
 %% Where things land -- apart from either part's own directories
-cfg.run_dir  = ['data/mu7chain_AC_' run_mode];
-cfg.fig_root = ['figs/mu7chain_AC_' run_mode '_' figure_set];
+stem = ['mu7chain_AC_' run_mode];
+if ~isempty(opts.run_tag); stem = [stem '_' opts.run_tag]; end
+cfg.run_dir  = ['data/' stem];
+cfg.fig_root = ['figs/' stem '_' figure_set];
 
 %% The figure registry: block A's entries, then block C's
 % The grouped main figures read their source figures from the figure root
