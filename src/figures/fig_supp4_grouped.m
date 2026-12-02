@@ -79,14 +79,15 @@ slot = @(b, r, c) [X0 + (c - 1) * CW + sum(GAP(1:c - 1)), ROW_Y(b, r), CW, RH];
 ax = cell(1, 2);        % ax{b}(1:7): ratio, size, gain, EE, IE, EI, II
 legends = gobjects(0);
 names = {};
+shared = false(1, 2);   % (block): its two rows share one y label
 for b = 1:2
     src = S.figs(sheet(b));
     G = T.grid(findall(src, 'Type', 'axes'));
     assert(isequal(size(G), [2 3]), 'fig_supp4_grouped:Panels', ...
         'Expected the 2 x 3 panels of fig_sensitivity_medians, found %d x %d.', size(G, 1), size(G, 2));
-    % The unit as s^-1 and the rate named as in Figure 4 (Plan 3 fix X6;
-    % sweep_metrics, which other figures read, keeps its own wording).
-    y_label = strrep(G(1, 1).YLabel.String, '(1/s)', '(s^{-1})');
+    % The rate named as in Figure 4 (sweep_metrics, which other figures
+    % read, keeps its own wording; it writes the unit as s^{-1} since Plan 4).
+    y_label = G(1, 1).YLabel.String;
     if strcmp(y_label, 'Mean Firing Rate'); y_label = st.label_rate; end
     order = [G(1, 1); G(1, 2); G(1, 3); G(2, 1); G(2, 2); G(2, 3)];   % ratio, size, EE, IE, EI, II
     Cp = T.copy(order, fig, b == 1);         % the legend comes with the first block only
@@ -104,14 +105,20 @@ for b = 1:2
     ax{b} = [a(1); a(2); gain; a(3:6)];
     set(ax{b}, 'Units', 'pixels');
     for k = 1:7; ylabel(ax{b}(k), ''); ax{b}(k).XTickLabelRotation = 0; end
-    % A label of words on two lines: at label_fs 'Mean Firing Rate' was
-    % longer than the 140-px panel it names.
-    if ischar(y_label) && ~contains(y_label, '\') && numel(strsplit(y_label)) > 1
-        w = strsplit(y_label);
-        y_label = {strjoin(w(1:floor(end / 2)), ' '), strjoin(w(floor(end / 2) + 1:end), ' ')};
+    % A label of words: at label_fs it is longer than the 140-px panel it
+    % names ('Mean Firing Rate' already was). Since Plan 4 it reads
+    % 'Mean pop. firing rate (normalized)', which is taller than one panel
+    % even on two lines, so the two rows of the block share ONE label, on
+    % one line, centered on the gap between the rows (placed after the fit,
+    % below). On two lines it was too wide: its second line ran into the
+    % ratio's tick labels in the gap.
+    shared(b) = ischar(y_label) && ~contains(y_label, '\') && numel(strsplit(y_label)) > 1;
+    if shared(b)
+        ylabel(ax{b}(1), y_label, 'Interpreter', 'tex');
+    else
+        ylabel(ax{b}(1), y_label, 'Interpreter', 'tex');
+        ylabel(ax{b}(4), y_label, 'Interpreter', 'tex');
     end
-    ylabel(ax{b}(1), y_label, 'Interpreter', 'tex');
-    ylabel(ax{b}(4), y_label, 'Interpreter', 'tex');
     % The E:I neuron counts at the two ends only (the middle tick unlabelled):
     % three counts do not fit a quarter of the canvas.
     if numel(ax{b}(1).XTick) == 3
@@ -143,6 +150,24 @@ T.margin(fig, 6);
 %% The common canvas: the layout above, made on W px, stretched across canvas_w
 T.style(fig);                % again: the labels and titles set since take their roles' sizes
 T.fit(fig);
+% A shared label: on the upper row's axes, its center moved down to the
+% middle of the gap between the block's two rows (axes-normalized units,
+% so the fit's stretch does not move it off).
+% Its x is that of the other block's label (whose ticks, '-1', are wider),
+% so it clears the ratio's tick labels in the gap.
+for b = find(shared)
+    lbl = ax{b}(1).YLabel;
+    lbl.Units = 'normalized';
+    gap_mid = (ROW_Y(b, 2) + RH + ROW_Y(b, 1)) / 2;          % layout px
+    lbl.Position(2) = (gap_mid - ROW_Y(b, 1)) / RH;
+    other = ax{3 - b}(1).YLabel;
+    if ~shared(3 - b) && ~isempty(other.String)
+        other.Units = 'normalized';
+        lbl.Position(1) = other.Position(1);                 % same axes width, same units
+    end
+    lbl.Units = 'pixels';
+    lbl.Position(1) = lbl.Position(1) - 8;                   % and a little more: it touched '100:400'
+end
 
 %% Panel letters
 T.letter(ax{1}(1), 'A', 4 - X0, 18);

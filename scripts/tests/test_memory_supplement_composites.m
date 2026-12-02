@@ -324,12 +324,19 @@ switch name
     case 'fig_supp5_grouped'
         % (A) is the firing-rate histogram stacked by E:I weight ratio, with
         % one color bar (Plan 3: the lambda_1 histogram is main Figure 4B).
-        rate = ax(arrayfun(@(h) contains(strjoin(cellstr(h.XLabel.String), ' '), 'firing rate', 'IgnoreCase', true), ax));
+        % One rate label, under the middle panel (Plan 4: with "(normalized)"
+        % three labels ran into each other); the row is the axes level with it.
+        labelled = ax(arrayfun(@(h) contains(strjoin(cellstr(h.XLabel.String), ' '), 'firing rate', 'IgnoreCase', true), ax));
+        rate = gobjects(0);
+        if isscalar(labelled)
+            rate = ax(arrayfun(@(h) abs(h.Position(2) - labelled.Position(2)) < 1e-6 && ...
+                abs(h.Position(4) - labelled.Position(4)) < 1e-6, ax));
+        end
         cb = findall(fig, 'Type', 'colorbar');
-        ok = numel(rate) == 3 && all(arrayfun(@(h) ~isempty(findall(h, 'Type', 'patch')), rate)) && ...
+        ok = isscalar(labelled) && numel(rate) == 3 && all(arrayfun(@(h) ~isempty(findall(h, 'Type', 'patch')), rate)) && ...
             isscalar(cb) && strcmp(cb.Label.String, 'E:I weight ratio') && isempty(findall(fig, 'Type', 'image')) && ...
             ~any(arrayfun(@(h) contains(strjoin(cellstr(h.XLabel.String), ' '), 'lambda'), ax));   % lambda_1 by any name (G3)
-        n = n + check(ok, 'S5 (A): three firing-rate histograms colored by E:I weight ratio, one color bar, no lambda_1 histogram');
+        n = n + check(ok, 'S5 (A): three firing-rate histograms (one shared x label) colored by E:I weight ratio, one color bar, no lambda_1 histogram');
         lg = findall(fig, 'Type', 'legend');
         ok = isscalar(lg);
         if ok

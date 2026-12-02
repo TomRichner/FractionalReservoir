@@ -231,10 +231,12 @@ s.I_color = [0.0000 0.4470 0.7410];
 % 2026-11-23 (Tom): one name for the leading exponent, "Growth rate, lambda_1"
 % wherever it fits (label_growth) and "lambda_1" where it does not (label_lle);
 % add the unit, (s^{-1}), where the axis has one. Axis labels are in sentence
-% case, like titles.
+% case, like titles. 2026-11-30 (Plan 4, Brian's review): the rate says it is
+% normalized (the rate is phi's output, in (0, 1), not in Hz), and every unit
+% of time is written s^{-1}, never 1/s.
 s.label_lle    = '\lambda_1';
 s.label_growth = 'Growth rate, \lambda_1';
-s.label_rate   = 'Mean pop. firing rate';
+s.label_rate   = 'Mean pop. firing rate (normalized)';
 
 % --- Saving
 s.save_types = {'png', 'svg', 'fig'};
