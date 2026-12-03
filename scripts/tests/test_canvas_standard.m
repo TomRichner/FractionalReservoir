@@ -25,7 +25,8 @@ function T = test_canvas_standard(names, opts)
 %            colour bar, free text and panel letter at its role's size
 %            (canvas_audit: ticks, legends and free text tick_fs; axis and
 %            colour-bar labels label_fs; titles title_fs; panel letters
-%            letter_fs), except the items named in EXCEPTIONS below, each
+%            letter_fs, in letter_weight, bare capitals: the Neuron style
+%            of 2026-12-03), except the items named in EXCEPTIONS below, each
 %            with its reason. An exception the figure no longer uses fails
 %            too, so the list stays true;
 %   lines    the axis lines of every visible axes are axis_lw;
@@ -182,6 +183,15 @@ for j = 1:n
         why{end + 1} = sprintf('%d piece(s) of type off their role''s size: %s', height(bad), list_some( ...
             strcat(bad.kind, {' "'}, cellfun(@(s) shorten(s, 50), bad.name, 'UniformOutput', false), {'" '}, ...
             string(bad.size), {' pt ('}, bad.role, {' '}, string(bad.want), {')'}))); %#ok<AGROW>
+    end
+    % The panel letters in the Neuron style (Tom, 2026-12-03): bare capitals,
+    % bold (the weight is part of canvas_audit's ok). Not "at least one": S1,
+    % the connectivity gallery, is one panel and has no letter.
+    let = A(strcmp(A.role, 'letter'), :);
+    let_str = regexprep(let.name, ' \| .*$', '');        % a text's name is '<text> | axes ...'
+    not_bare = let_str(cellfun(@isempty, regexp(let_str, '^[A-Z]+$', 'once')));
+    if ~isempty(not_bare)
+        why{end + 1} = sprintf('panel letters not bare capitals: %s', strjoin(not_bare, ', ')); %#ok<AGROW>
     end
     used = unique(A.reason(~cellfun(@isempty, A.reason)));
     T.exceptions(j) = strjoin(string(used), '; ');

@@ -61,7 +61,14 @@ s.title_fs = 14;
 s.canvas_w     = 9;      % inches
 s.canvas_tol   = 0.35;   % inches the cropped image may fall short of canvas_w
 s.canvas_max_h = 11.8;   % inches
-s.letter_fs    = 14;     % panel letters, (A), (B), ...
+% Panel letters in the style of Neuron (Tom, 2026-12-03: "Neuron uses bold
+% capital letters, A, B, C, D, and so on without parentheses () in the
+% figures"): a bare bold capital, 17 pt on the 9 in canvas, 1.2 x the tick
+% labels (published Neuron figures measure 1.2 to 1.8 x), about 13 pt at
+% Neuron's full page width. 14 pt and regular weight, '(A)', until then.
+% The string and its properties: panel_letter_text, panel_letter_props.
+s.letter_fs     = 17;
+s.letter_weight = 'bold';
 
 % --- Line weights
 s.axis_lw     = 1.0;    % axis lines + tick marks

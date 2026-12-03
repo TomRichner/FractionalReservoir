@@ -432,7 +432,7 @@ pos = o.figs.Position;                                   % inches
 assert(abs(info.Height / info.Width - pos(4) / pos(3)) < 0.25 * pos(4) / pos(3), '%s: the PNG is about the figure''s shape', tag);
 for k = 1:numel(letters)
     h = findall(o.figs, 'Tag', ['panel_letter_' letters(k)]);
-    assert(isscalar(h) && strcmp(h.String, sprintf('(%s)', letters(k))) && strcmp(h.FontWeight, 'normal'), '%s: letter %s', tag, letters(k));
+    assert(isscalar(h) && strcmp(h.String, letters(k)) && strcmp(h.FontWeight, 'bold'), '%s: letter %s (bold, bare: Neuron style)', tag, letters(k));
 end
 assert(isempty(findall(o.figs, 'Tag', ['panel_letter_' char(letters(end) + 1)])), '%s: no further letter', tag);
 txt = fileread(fullfile(out_dir, [tag '_table.md']));

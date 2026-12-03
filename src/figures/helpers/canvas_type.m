@@ -6,7 +6,7 @@ function A = canvas_type(fig, exceptions)
 %
 % The roles and sizes are canvas_audit's (tick labels, legends and free
 % text tick_fs; axis and colorbar labels label_fs; titles title_fs; panel
-% letters letter_fs; manuscript_style). Items matching an exception
+% letters letter_fs in letter_weight; manuscript_style). Items matching an exception
 % ({pattern, reason}, as in canvas_audit) keep the size they have. An
 % axes' labels and title are given their size after the axes', so the
 % axes' FontSize does not carry over into them (LabelFontSizeMultiplier
@@ -34,8 +34,10 @@ for k = find(fix & is_ax)'
     A.h(k).FontSize = A.want(k);
     A.h(k).XLabel.FontSize = keep{1}; A.h(k).YLabel.FontSize = keep{2}; A.h(k).Title.FontSize = keep{3};
 end
+st = manuscript_style();
 for k = find(fix & ~is_ax)'
     A.h(k).FontSize = A.want(k);
+    if strcmp(A.role{k}, 'letter'); A.h(k).FontWeight = st.letter_weight; end
 end
 A = canvas_audit(fig, exceptions);
 end

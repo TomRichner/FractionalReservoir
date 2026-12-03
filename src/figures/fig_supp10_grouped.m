@@ -241,11 +241,12 @@ end
 end
 
 function letter(fig, ch, x_in, y_in)
-% The panel letter, its bottom left at (x_in, y_in) inches, at letter_fs.
-st = manuscript_style();
+% The panel letter, its bottom left at (x_in, y_in) inches: bold and bare,
+% letter_fs (panel_letter_props; Neuron style, 2026-12-03).
+lp = panel_letter_props(ch);
 annotation(fig, 'textbox', 'Units', 'inches', 'Position', [x_in, y_in, 0.5, 0.3], ...
-    'String', ['(' ch ')'], 'FontSize', st.letter_fs, 'FontName', 'Helvetica', 'LineStyle', 'none', ...
-    'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'left', 'Margin', 0, 'Tag', 'letter');
+    lp{:}, 'FontName', 'Helvetica', 'LineStyle', 'none', ...
+    'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'left', 'Margin', 0);
 end
 
 function t = few_ticks(lim)

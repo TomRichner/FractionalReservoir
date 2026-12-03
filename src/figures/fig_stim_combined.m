@@ -415,10 +415,10 @@ if ~isa(a,'matlab.graphics.axis.Axes'), return; end
 tf = any(t == [a.XLabel a.YLabel a.Title a.Subtitle]);
 end
 function letter(fig,ax,ch,x,fs)
-% "(A)" at the top left of the panel, just above the axes, as the grouped figures do
+% "A" (bold, bare: Neuron style, 2026-12-03) at the top left of the panel, just above the axes, as the grouped figures do
 ip = ax.Position; y = ip(2)+ip(4)+0.006;
 w = 0.04*max(1,fs/7.5);   % wide enough that a larger letter does not wrap
-annotation(fig,'textbox',[x y w 0.02],'String',['(' ch ')'],'FontSize',fs, ...
+annotation(fig,'textbox',[x y w 0.02],'String',ch,'FontSize',fs,'FontWeight','bold', ...
     'FontName','Helvetica','LineStyle','none','VerticalAlignment','bottom', ...
     'HorizontalAlignment','left','Margin',0,'Tag','letter');
 end

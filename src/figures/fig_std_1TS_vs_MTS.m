@@ -603,7 +603,8 @@ panel_title(ax_st, L{9}, 'Sustained output (dotted: ceiling)', title_fs);
 end
 
 function panel_title(ax, letter, txt, fs)
-title(ax, sprintf('%s  %s', letter, txt), 'FontWeight', 'normal', 'FontSize', fs, ...
+% The letter bold, the title after it regular (Neuron style, 2026-12-03).
+title(ax, sprintf('\\bf%s\\rm  %s', letter, txt), 'FontWeight', 'normal', 'FontSize', fs, ...
     'HorizontalAlignment', 'left', 'Units', 'normalized', 'Position', [0 1 0]);
 end
 
