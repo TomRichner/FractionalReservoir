@@ -32,6 +32,15 @@ Entry template:
 **Next:** ...
 ```
 
+## 2026-12-03 15:30 (Plan 4, pass 3: the final run; Neuron panel letters; session 1d28d670)
+
+**Issues touched:** FD-059 (code done -> done), FD-054 (the cap by memory)
+**Commits:** `0af8e443` (`reproduce_paper_run(run_tag)`), `5d7127eb` and `eb8a24af` (FD-054: `parfor_workers_for_memory` caps dc_lle, the stimulation blocks, outlier_spectra and network_mode), the merge of `p5-neuron-letters` (`098cc04c`). Manuscript repo: `010897d` (`figures_latest_neuron/`).
+**Done:** the final run, `reproduce_paper_run('final')` on a pool of 13 from `5d7127eb`, 2026-12-02 00:34 to 2026-12-03 13:20 (36.8 h), into `data/mu7chain_AC_fastmedium_final` and `data/IED_model/ied_stim_production_final`; the earlier runs and the two overlays are untouched. Main bundle: 20 of 20 stages, 91 of 91 figure entries. Stimulation bundle: blocks 96 of 96, burst_mode 9 of 9; network_mode failed on 10 of 12 networks (out of memory, the stage was not capped), then was capped and the bundle resumed in place, 12 of 12 and 8 of 8 entries. Panel letters in Neuron's style (Tom, 2026-12-03): bold capitals without parentheses, 17 pt on the canvas, one definition in `manuscript_style` with `panel_letter_text` / `panel_letter_props`; "letters only", nothing else restyled. All entries of both bundles redrawn from the final run; the manuscript set (7 main, 10 supplementary, PNG and .md) is `figs/p5_neuron/`, copied to the manuscript repo's `figures_latest_neuron/`.
+**Verified:** dc_lle and the stimulation blocks equal the earlier runs to the bit under the cap; the two network_mode networks that had run equal their rerun; `test_canvas_standard` 17 of 17 on the new set; every drawn panel letter of the 17 figures is tagged, bold and without a parenthesis (read from the saved .fig files); the figure tests named in the merge pass. Against the pass-2 set, the sidecar numbers are equal except in the E-to-E x 1.5 network of the mechanism figure, S5 and S8 (outlier_spectra's window, FD-057).
+**Not verified / known gaps:** the quick suite was not rerun on `main` after these merges; outlier_spectra's cap was not measured at full size (the run itself kept at least 16.6 GB free); a worker's MATLAB session hung when a long drawing call outlived the client's 900 s limit (draw in batches with `cfg.only` and `verbose 'near-none'`); many axes have inward ticks where Neuron's figures have them outward, left as they are under "letters only"; Cell Press's own figure guideline page was not reachable, the widths and type sizes used for comparison are from published figures and secondary sources.
+**Next:** Tom's review of `figures_latest_neuron`; the manuscript's embeds still point at `figures_latest/`.
+
 ## 2026-12-01 23:30 (Plan 4, Track A: the figure revisions after Brian's review; session 1d28d670)
 
 **Issues touched:** FD-059 (new -> code done; the final run is left)
