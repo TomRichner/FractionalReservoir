@@ -381,7 +381,7 @@ for si = 1:numel(sheets)
     % and to the left of its top-left corner.
     letters = panel_letters(numel(ax_all));   % (a).. and past (z) correctly
     AddLetters2Plots(cf, letters, ...
-        'FontSize', letter_fs, 'FontWeight', 'normal', 'HShift', -0.03, 'VShift', -0.04);
+        'FontSize', letter_fs, 'FontWeight', manuscript_style().letter_weight, 'HShift', -0.03, 'VShift', -0.04);
 
     % --- Save ONLY the cleaned combined figure, with a STABLE name ---------
     fig_tag = sprintf('%s_%s', spec.fig_tag, sheet.tag);

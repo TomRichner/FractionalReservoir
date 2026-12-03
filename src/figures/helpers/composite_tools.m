@@ -51,9 +51,10 @@ function T = composite_tools()
 %                              keeping its size.
 %   grid(axs)                  the axes as a rows x columns array, read from
 %                              their positions (top row first).
-%   letter(ax, ch, dx, dy)     the panel letter '(A)' at (dx, dy) pixels from
+%   letter(ax, ch, dx, dy)     the panel letter 'A' at (dx, dy) pixels from
 %                              the top-left corner of the plot box of ax
-%                              (default -70, 30), letter_fs, normal weight.
+%                              (default -70, 30), bold, letter_fs
+%                              (panel_letter_props; Neuron style).
 %   style(fig)                 the house type, by role (manuscript_style):
 %                              tick labels, legends and free text tick_fs,
 %                              axis and colour-bar labels label_fs, titles
@@ -206,10 +207,9 @@ function h = panel_letter(ax, ch, dx, dy)
 if nargin < 3 || isempty(dx); dx = -70; end
 if nargin < 4 || isempty(dy); dy = 30; end
 p = getpixelposition(ax);
-st = manuscript_style();
-h = text(ax, dx / p(3), 1 + dy / p(4), sprintf('(%s)', ch), 'Units', 'normalized', 'Clipping', 'off', ...
-    'FontSize', st.letter_fs, 'FontWeight', 'normal', 'Interpreter', 'none', 'Tag', 'composite_panel_letter', ...
-    'HorizontalAlignment', 'left', 'VerticalAlignment', 'bottom');
+lp = panel_letter_props(ch);
+h = text(ax, dx / p(3), 1 + dy / p(4), '', lp{:}, 'Units', 'normalized', 'Clipping', 'off', ...
+    'Interpreter', 'none', 'HorizontalAlignment', 'left', 'VerticalAlignment', 'bottom');
 end
 
 function house_style(fig)

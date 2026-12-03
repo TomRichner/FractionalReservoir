@@ -126,9 +126,9 @@ anchors=[lle(1);blk(1);bottom([1 3])];
 % The letter sits .14 of a full-width top panel to the left of its panel.
 x_letter=[-.14*.36/w -.14*.36/w -.14 -.14];
 for k=1:4
-    text(anchors(k),x_letter(k),1.07,sprintf('(%c)','A'+k-1), ...
+    text(anchors(k),x_letter(k),1.07,panel_letter_text(k), ...
         'Units','normalized','Clipping','off','FontSize',14, ...
-        'FontWeight','normal','Interpreter','none','Tag','main6_panel_letter');
+        'FontWeight','bold','Interpreter','none','Tag','main6_panel_letter');
 end
 lg=findall(fig,'Type','legend');
 for k=1:numel(lg)

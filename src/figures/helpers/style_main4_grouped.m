@@ -107,7 +107,7 @@ delete(findall(fig,'Tag','main4_block_A')); delete(findall(fig,'Tag','main4_bloc
 % panel), measured from each panel's tight box (the axes plus tick labels,
 % y label and title), so the two letters stand off their panels alike.
 b_box=[.005 .31 .04 .035];
-annotation(fig,'textbox',b_box,'String','(B)', ...
+annotation(fig,'textbox',b_box,'String','B','FontWeight','bold', ...
     'LineStyle','none','FontSize',14,'Margin',0,'Tag','main4_block_B');
 drawnow;
 upper=axs(arrayfun(@(ax)ax.Position(2)>.65,axs));
@@ -115,7 +115,7 @@ upper=axs(arrayfun(@(ax)ax.Position(2)>.65,axs));
 [~,first_rate]=min(arrayfun(@(ax)ax.Position(1),rate_axes));
 [a_left,a_top]=tight_corner(upper(first)); [b_left,b_top]=tight_corner(rate_axes(first_rate));
 a_box=[a_left-(b_left-b_box(1)), a_top+(b_box(2)-b_top), b_box(3:4)];
-annotation(fig,'textbox',a_box,'String','(A)', ...
+annotation(fig,'textbox',a_box,'String','A','FontWeight','bold', ...
     'LineStyle','none','FontSize',14,'Margin',0,'Tag','main4_block_A');
 
 end
