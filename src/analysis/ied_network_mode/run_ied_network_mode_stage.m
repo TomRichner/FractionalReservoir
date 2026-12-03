@@ -40,6 +40,22 @@ n_workers = 0;
 if ~isempty(pool); n_workers = pool.NumWorkers; end
 fprintf('[network_mode] %d network(s), %g s windows, %d discharges each; %d worker(s)\n', ...
     n_runs, plan.window_s, plan.n_events, n_workers);
+% At most as many networks at once as fit in memory (FD-054, as in
+% ied_stim_blocks). A network keeps its block's whole trajectory
+% (store_full_state, for the Jacobians) and plot_data while it is analysed:
+% at production (n = 350, 320 s at 500 Hz, 1.42 GiB of trajectory) one
+% network peaked 7.8 GiB above an idle client, 5.5 times the trajectory
+% (measured 2026-12-03, seed 42, sampled every 2 s; on pool workers the
+% two networks that finished on 2026-12-03 were seen at 6.2 GB, sampled
+% every 20 s), and twelve at once ended in MATLAB:nomem for ten of them
+% the same day. The estimate is 6 times the trajectory, 9 % above the
+% measured peak. Every network is the same as before; only how many run
+% side by side changes.
+n_at_once = n_workers;
+if n_workers > 0
+    [n_at_once, cap_note] = parfor_workers_for_memory(6 * netmode_state_gib(plan), pool);
+    fprintf('[network_mode] networks run %s\n', cap_note);
+end
 rows = cell(1, n_runs); ok = false(1, n_runs); message = repmat({''}, 1, n_runs);
 t_stage = tic;
 if n_workers == 0
@@ -47,7 +63,8 @@ if n_workers == 0
         [rows{k}, ok(k), message{k}] = one_run(runs(k), plan, out_dir);
     end
 else
-    one_at_a_time = parforOptions(pool, 'RangePartitionMethod', 'fixed', 'SubrangeSize', 1);
+    one_at_a_time = parforOptions(pool, 'RangePartitionMethod', 'fixed', 'SubrangeSize', 1, ...
+        'MaxNumWorkers', n_at_once);
     parfor (k = 1:n_runs, one_at_a_time)
         [rows{k}, ok(k), message{k}] = one_run(runs(k), plan, out_dir);
     end
@@ -63,6 +80,7 @@ end
 T.file = {runs.file}'; T.ok = ok'; T.message = message';
 settings = rmfield(plan, 'runs');
 settings.n_workers = n_workers;
+settings.n_at_once = n_at_once;
 settings.minutes = toc(t_stage) / 60;
 runs = T;
 save(index_file, 'runs', 'settings');
@@ -85,6 +103,21 @@ catch err
     message = sprintf('%s: %s', err.identifier, err.message);
     fprintf(2, '[network_mode] %s FAILED: %s\n', r.file, message);
 end
+end
+
+function gib = netmode_state_gib(plan)
+% The stored trajectory of one block, in GiB: the network of the plan's
+% first seed built as inm_run_network builds it (not run), the random
+% stream put back.
+saved = rng; restore = onCleanup(@() rng(saved));
+base = ied_base_config(); base.fs = plan.sim.fs;
+cfg = base; cfg.seed = plan.runs(1).seed;
+cfg.duration = plan.sim.settle + plan.sim.block_len;
+ic = struct('dc_levels', 0, 'hold_dur', cfg.duration, 'ramp_dur', 0, ...
+    'noise_intensity', 0, 'intrinsic_drive', [], 'generator', @dc_staircase_stimulus);
+m = ied_build_network(cfg, ic, 'lya_method', 'none', ...
+    'T_range', [-cfg.warmup cfg.duration], 'T_plot', [0 cfg.duration], 'store_full_state', true);
+gib = m.N_sys_eqs * numel(m.t_ex) * 8 / 2^30;
 end
 
 function save_one(file, N)
