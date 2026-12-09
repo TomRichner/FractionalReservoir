@@ -1,7 +1,11 @@
 # A dendritic time constant per neuron in `SRNNCellTypePairs`: design
 
-2026-12-09, branch `tau-d-per-neuron` (from `main` = `5d7127e`). Written
-before any change to the model, for the lead's review. Plan:
+2026-12-09, branch `tau-d-per-neuron` (from `main` = `5d7127e`). Sections
+1 to 9 were written before any change to the model, for the lead's
+review, and stand as written apart from the marked decisions; section 10
+is what was then built and measured. **Status: built and tested on the
+branch; not merged. The real ultrarapid and stages tiers have not been
+run (section 6).** Plan:
 `../post-train-ephys/docs/worklog/2026-12-09-matlab-tau-d-per-neuron-plan.md`
 (approved by Tom, 2026-12-09). Purpose: the MATLAB reference for the same
 feature in the Rust generator. Line numbers are those of `5d7127e`.
@@ -61,10 +65,13 @@ ON when `tau_d_values` is non-empty or any `tau_d_spread > 0`.
   scalar replicated when off). **This is the only thing the class's
   physics reads**, so `dynamics_fast`, `release_kick`,
   `compute_Jacobian_fast` and `jacobian_times` have one code path, as
-  `params.tau_a_matrix` already gives them for the SFA ladders. Dividing
-  a row by the same number, taken from a scalar or from a vector, gives
-  the same bits, so the feature-off results do not move; the gates of
-  section 6 check that. Deriving it from `params.tau_d` keeps the
+  `params.tau_a_matrix` already gives them for the SFA ladders. **With
+  the feature off this is NOT the code that ran before: the arithmetic
+  now divides by a column of equal values where it divided by a scalar.
+  The claim is "same bits", not "same code"** (the lead's condition A).
+  Dividing a row by the same number, taken from a scalar or from a
+  vector, gives the same bits; the gates of section 6 check that at
+  every commit that touches `src/`. Deriving it from `params.tau_d` keeps the
   existing mutation `params.tau_d = obj.tau_d .* (1 + 1e-6)`
   (`regression_tol_mutations_*`) meaningful.
 
@@ -81,7 +88,8 @@ or before `build()`: the scalars they are today. On, after `build()`:
 and `ParamSpaceAnalysis2`'s per-job results do not carry `S_c_vec` or
 `tau_a_matrix` either; that class is out of scope, so its results are not
 extended. The reference dataset of step 6 writes the vector explicitly.
-*(Question for the lead: is that enough for "saved with every result"?)*
+*(Decided by the lead, 2026-12-09: this is enough; `ParamSpaceAnalysis2`
+is not touched.)*
 
 ## 3. Every line to change
 
@@ -161,8 +169,9 @@ warning at 12.5 ms, which a log-normal spread of 0.5 reaches at 4.2
 standard deviations.
 
 The scalar `tau_d` with the feature off gets no such check, as today, so
-that no existing run changes behavior. *(Question for the lead: apply the
-rule to the scalar too?)*
+that no existing run changes behavior. *(Decided by the lead, 2026-12-09:
+the rule as above, on the realized per-neuron vector only; no check on
+the scalar path.)*
 
 ## 5. The Lyapunov paths (read, not assumed)
 
@@ -235,7 +244,10 @@ Other files that call Java, found while looking and left alone:
    guarded beyond the four named in section 3. One that reads
    `model.tau_d` would silently get the nominal value on a network with a
    spread. Before any stage is run on such a network they need an audit.
-   *(Question for the lead: is the list in section 3 the right extent?)*
+   *(Decided by the lead, 2026-12-09: the four guards of section 3 and no
+   more. In plain words: the stage and figure files are NOT audited, and
+   one that reads `model.tau_d` on a network with a spread silently gets
+   the nominal value.)*
 6. `verify_shared_build` compares every property of two reservoirs; the
    reservoir refuses the feature, so `tau_d_vector` is always empty there
    and nothing is added to its skip list.
@@ -354,7 +366,7 @@ changed for the tests.
   coverage plugin over the class under the new and existing class tests,
   reporting any line that mentions `tau_d` and was not executed.
 
-## 9. Open questions for the lead
+## 9. Open questions for the lead (all four answered on 2026-12-09: yes as proposed)
 
 1. Decision 5's rule as in section 4 (error at `tau_i <= dt`, warning
    below `5 dt`, any solver, per-neuron vector only)?
@@ -363,3 +375,116 @@ changed for the tests.
 3. The extent of the guards (section 3), given item 5 of section 7.
 4. `params.tau_d_vec` as the one field the physics reads, with
    `params.tau_d` scalar when off and the vector when on.
+
+## 10. What was built and measured (2026-12-09)
+
+Commits on the branch: `ea000aa` the feature; `e1b8917`, `ab6f872` the
+tests; `b136903` mutation checks and coverage; `b0a1c42` the reference
+dataset. Their messages hold the reasoning and the wrong turns.
+
+**Differences from the design above.**
+- Tests: `test_tau_d_two_halves` holds all of D9 (trajectories and the
+  Lyapunov part) and `test_tau_d_lyapunov` holds C7 and E12. The halves'
+  construction is in `tau_d_two_halves_build` and `tau_d_two_halves_noise`.
+- D9 uses two kinds of halves. 'Rich' (12 neurons, SFA, product and chain
+  depression, facilitation) for the trajectories and one QR comparison;
+  it is stable, because no small logistic network with those mechanisms
+  was chaotic. 'Chaotic' (40 neurons of the mu8p25 network without
+  adaptation) for a second QR comparison and for Benettin and top-K.
+- Benettin on the whole is compared exactly by starting it on half A's
+  states with A's start vector (`SRNNPairsTestAccess.start_vector_override`).
+- E12 uses the logistic nonlinearity on its two networks without
+  adaptation and 8 s of warmup: with 'piecewise' the three estimators
+  disagree at these sizes with or without a spread, and 4 s of warmup
+  left a nearly degenerate band unaligned (the test's header has the
+  numbers). Neither is about `tau_d`.
+- G15 is run with `tau_d_mutation_check`, not `regression_tol_mutate`:
+  that harness runs the tolerance tier against a stored reference, and no
+  stored reference has a per-neuron `tau_d`. The list is in its format
+  (`regression_tol_mutations_tau_d`, 20 entries).
+- The existing lists `regression_tol_mutations_*.m` name the old text of
+  the `tau_d` lines; those entries no longer match. The lists are kept as
+  they are (`CLAUDE.md`).
+- `validate` also refuses a non-scalar `tau_d`.
+
+**Gates on the final code** (`b0a1c42`; `src/` unchanged since `ea000aa`):
+`regression_local_baseline('check', ...)` PASS, 3,950 leaves identical to
+the outputs of `5d7127e`; the five tolerance-tier tests pass;
+`release_noise_off_run`'s outputs `isequal` to those of the untouched
+code.
+
+**Tests on the final code.**
+
+| Test | Checks | Time | Result |
+|---|---|---|---|
+| `test_SRNNCellTypePairs_tau_d` | 108 | 20 s | pass |
+| `test_tau_d_two_halves` (slow list) | 17 | 107 s | pass |
+| `test_tau_d_lyapunov` (slow list) | 17 | 64 s | pass |
+
+Numbers from those runs:
+- Jacobian against central differences (twelve networks, three states
+  each, `tau_i` over a factor of four): largest error 4.3e-10 of the
+  largest entry. `jacobian_times` against `J * Y`: 4.0e-16.
+- Uncoupled neurons: `x_i(t)` against `u_i (1 - exp(-t / tau_i))`, 1.5e-8
+  (rk4, fs = 400). Stationary variance against `sigma_u^2 / (2 tau_i)`:
+  pooled ratio 1.0000 with standard error 0.0047, worst neuron 2.2
+  standard errors, log-log slope -0.989.
+- Two halves, trajectories over 10 s: difference exactly 0 without
+  noise, with Wiener noise and with release noise. QR spectrum, column
+  by column: 2.1e-8 (rich), 2.3e-7 (chaotic; `lambda_1` +0.3700 and
+  -2.2144). Benettin on the whole started on A's states: A's exponent
+  exactly; started on both halves +0.36972 against A's +0.36970 and QR's
+  +0.37002. Top-K: the whole's `lambda_1` +0.3948, the larger half's
+  +0.3948.
+- Estimators with a spread of 0.3: top-K against QR on the five largest
+  0.016 (chaotic, `lambda_1` +0.79) and 0.030 (stable); Benettin against
+  QR 0.0008, 0.0020, 0.0029 (adapting); the sum of the spectrum against
+  the mean trace of `J`, QR 4e-6 or better, top-K 2e-4 or better.
+
+**Existing tests on the final code.** 39 existing tests of the model, the
+integrators, the routes and the reservoir pass; `test_lyapunov_topk` and
+`test_benettin_vs_qr` pass. `test_release_noise_model` fails on this
+machine on six lines, and failed on the same six on `5d7127e` before any
+change: its fixture's Benettin exponent differs here by 1e-13 to 1e-15 in
+three conditions (the fixture was made on another machine). Not caused by
+this work and not changed by it.
+
+**Mutations** (20; results under
+`/Volumes/Data/local_data/FractionalReservoir/tau_d_reference/mutations/`).
+Every one is caught by at least one test. `test_SRNNCellTypePairs_tau_d`
+caught 18 on its first run; the two survivors were `integrator_dZ_one_value`
+(caught by `test_tau_d_two_halves`) and `draw_stream_not_restored` (a test
+was added for it and now catches it). `test_tau_d_two_halves` caught 7 of
+the 8 it was run on (not `kick_no_division`, which is wrong in the halves
+and the whole alike); `test_tau_d_lyapunov` 5 of the 7 Jacobian mutations
+(not the two in the `(x, s)` and `(x, a)` blocks). The feature-off anchor
+tier catches 4 of the 20.
+
+**Coverage** (`tau_d_coverage`, MATLAB's CodeCoveragePlugin on the class,
+under the three new tests and 14 existing class tests): 1,782 of 2,142
+statements (83.2%), 132 of 158 functions. All 61 statement lines that
+mention `tau_d` are executed (three of the 61 name `tau_dec`, a substring
+match). None of the 26 unexecuted functions reads `tau_d`.
+
+**Reference dataset**:
+`/Volumes/Data/local_data/FractionalReservoir/tau_d_reference/dataset_v1/`
+(`spread_network.mat` 32 MB, `two_halves.mat` 84 MB, `README.md`), made by
+`make_tau_d_reference` at `b0a1c42` from a clean tree. A second
+generation was identical in every field.
+
+**Not verified.**
+- The byte-exact ultrarapid, chain, release and stages tiers (no JVM on
+  this machine; section 6).
+- The rest of the quick suite on the final code. Part way through the
+  session MATLAB's settings service failed in this session: any call to
+  `settings`, `addpath`, `path`, `rmpath` or `datetime` aborts the whole
+  evaluation with the message "vector", on the untouched code too, and
+  cannot be caught. Tests that reach one of those (the stage, bundle and
+  figure tests, and a few others) could not be run after that. Before
+  it, on `5d7127e`, the quick suite stood at 30 of 30, 38 of 40 (two
+  Java errors) and 15 of 19 (three Java errors and
+  `test_release_noise_model`) on the 89 tests that were run.
+- The stages, figures and analyses with a per-neuron `tau_d` (out of
+  scope, and not audited).
+- A parallel pool: everything ran with `pool_set(0)`.
+
