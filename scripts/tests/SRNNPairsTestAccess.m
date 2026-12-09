@@ -97,6 +97,14 @@ classdef SRNNPairsTestAccess < SRNNCellTypePairs
             obj.noise_increments = nz;
         end
 
+        function build_tau_d_for_test(obj)
+            % The protected build_tau_d alone, so a test can see what the
+            % draw does to the global random stream (inside build() the
+            % stimulus reseeds the stream right after, which would hide a
+            % draw that left it elsewhere).
+            obj.build_tau_d();
+        end
+
         function build_noise_for_test(obj)
             % Expose the protected build_noise so a test can inspect the drawn
             % increments without running a whole simulation.

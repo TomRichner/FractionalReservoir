@@ -292,6 +292,17 @@ all_passed = check('the spread on or off: W, the setpoints, the SFA ladders, the
 all_passed = check('...and the draw is the one the model without the other spreads makes', ...
     isequal(B.tau_d_vector, m.tau_d_vector)) && all_passed;
 
+% The draw itself must leave the global stream where it was. Inside build()
+% the stimulus reseeds the stream afterwards, so the comparison above does
+% not see a draw that moved it (a mutation check found that, 2026-12-09).
+mt = pair_net(24, 'tau_d_spread', 0.3);
+rng(99, 'twister'); randn(3, 1);
+before = rng;
+mt.build_tau_d_for_test();
+after = rng;
+all_passed = check('the draw leaves the global random stream exactly where it was', ...
+    isequal(before, after) && numel(mt.tau_d_vector) == 24) && all_passed;
+
 m2 = three('tau_d_spread', spread); m2.build();
 m3 = three('tau_d_spread', spread, 'rng_seeds', [23 22]); m3.build();
 m4 = three('tau_d_spread', spread, 'rng_seeds', [23 22], 'tau_d_seed', 21 + 67867967); m4.build();
@@ -323,7 +334,8 @@ for k = 1:size(bad, 1)
         throws_id(@() small_net('tau_d_values', bad{k, 2}), 'SRNNCellTypePairs:InvalidParams')) && all_passed;
 end
 bad = {'tau_d_spread', -0.1; 'tau_d_spread', [0.1 0.1 0.1]; 'tau_d_spread', NaN; 'tau_d_spread', Inf; ...
-    'tau_d_seed', [1 2]; 'tau_d_seed', NaN; 'tau_d', [0.1 0.2]; 'tau_d', 0.1 * ones(24, 1)};
+    'tau_d_seed', [1 2]; 'tau_d_seed', NaN; 'tau_d', [0.1 0.2]; 'tau_d', 0.1 * ones(24, 1); ...
+    'tau_d', 0; 'tau_d', -0.1};
 for k = 1:size(bad, 1)
     all_passed = check(sprintf('%s = %s is refused (InvalidParams)', bad{k, 1}, mat2str(bad{k, 2}(1:min(end, 3)))), ...
         throws_id(@() small_net(bad{k, 1}, bad{k, 2}), 'SRNNCellTypePairs:InvalidParams')) && all_passed;
