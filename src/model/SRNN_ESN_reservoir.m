@@ -1090,6 +1090,15 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
             %   4. Piecewise-constant griddedInterpolant for ODE solver
             %   5. Initial state vector S0
 
+            % The reservoir assumes ONE dendritic time constant: its
+            % release filter, its default input cutoff and hold time, and
+            % its own noise struct all read tau_d as a scalar. A per-neuron
+            % tau_d (realized by build_network, which has run) is refused
+            % here, at build(), and is not replaced by a mean.
+            if ~isempty(obj.tau_d_vector)
+                SRNNCellTypePairs.require_scalar_tau_d(obj.tau_d_vector, 'SRNN_ESN_reservoir');
+            end
+
             % 1. Generate input weights W_in
             obj.generate_input_weights();
 

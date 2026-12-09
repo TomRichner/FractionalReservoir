@@ -287,7 +287,63 @@ classdef SRNNCellTypePairs < handle
 
     %% Shared dynamics and simulation settings
     properties
+        % TAU_D The dendritic time constant: the NOMINAL value, one scalar for
+        % the network. Every neuron has it unless a per-neuron time constant
+        % is requested through the two properties below; then it is the
+        % median of the draw (tau_d_spread) or unused (tau_d_values).
         tau_d = 0.1
+
+        % A DENDRITIC TIME CONSTANT PER NEURON (2026-12-09;
+        % docs/notes/Per_neuron_tau_d_design.md). The model is then
+        %
+        %   tau_i dx_i = (-x_i + u_i + sum_j w_ij theta_j) dt + sigma_u dW_i
+        %
+        % so row i of the x block of the drift, of the release kick, of the
+        % Jacobian and of the noise is divided by its own tau_i. Nothing
+        % else in the equations contains tau_d.
+        %
+        %   tau_d_spread  1 x C, dimensionless ([] = zeros; a scalar is
+        %                 broadcast). The standard deviation of log tau_i
+        %                 for the neurons of each cell type:
+        %                   tau_i = tau_d * exp(tau_d_spread(q) * z_i),
+        %                   z_i ~ N(0, 1),
+        %                 so tau_d is the median and every value is
+        %                 positive. A type with spread 0 has exactly tau_d.
+        %   tau_d_values  n x 1, one positive value per neuron in network
+        %                 order ([] = none). OVERRIDES the draw: nothing
+        %                 is drawn and tau_d_spread is ignored. For a
+        %                 different value per cell type, and for tests and
+        %                 fixtures that need chosen values.
+        %   tau_d_seed    seed of the draw. Empty derives it from
+        %                 rng_seeds(1) (+ 67867967), so a sweep over
+        %                 network seeds also varies the time constants.
+        %
+        % build() draws z as ONE randn(n, 1) for all neurons from its own
+        % twister stream, the global stream saved and restored, so W, the
+        % setpoints, the SFA ladders, the synapse draws, the stimulus and
+        % x0 are bit-identical with the spread on or off, and a type's
+        % values do not depend on the other types' spreads. The realized
+        % vector is tau_d_vector (read-only; EMPTY when neither property
+        % asks for anything, and every result is then what it was without
+        % this feature, to the last bit).
+        %
+        % A TIME CONSTANT TOO SHORT FOR THE STEP. With dt = 1/fs, build()
+        % errors (TauDTooShort) if any tau_i <= dt and warns (TauDShort)
+        % if any tau_i < 5 dt, whatever ode_solver is: the fixed-step
+        % schemes are unstable for -x/tau at dt/tau >= 2 (2.79 for rk4),
+        % and the top-K Lyapunov propagator is a fixed-step Heun on the
+        % stored grid even when the trajectory came from ode45. Nothing
+        % is clipped or redrawn. The scalar tau_d alone is not checked.
+        %
+        % WHAT DOES NOT SUPPORT IT. Code that assumes one time constant
+        % raises PerNeuronTauDUnsupported instead of using a mean:
+        % plot_W_spectrum, SRNN_ESN_reservoir (at build), compute_J_eff,
+        % frozen_gain_disk_at_states (require_scalar_tau_d). The analysis
+        % stages and figures that read tau_d are NOT audited: one that
+        % reads model.tau_d would get the nominal value.
+        tau_d_spread = []
+        tau_d_values = []
+        tau_d_seed = []
 
         % The nonlinearity is chosen by NAME and parameterised by S_a / S_c; the
         % activation_function / _derivative handles are Dependent and rebuilt
@@ -495,8 +551,8 @@ classdef SRNNCellTypePairs < handle
         release_sigma_all
         activation_function             % Built from activation + S_a/S_c
         activation_function_derivative
-        sigma_x_raw                     % Raw diffusion coefficient = sigma_u_noise / tau_d
-        x_noise_std                     % Nominal stationary std of x from noise alone
+        sigma_x_raw                     % Raw diffusion coefficient = sigma_u_noise / tau_d (n x 1 with a per-neuron tau_d, after build)
+        x_noise_std                     % Nominal stationary std of x from noise alone (n x 1 likewise)
         n_per_type
         type_indices
         cell_indices
@@ -527,6 +583,14 @@ classdef SRNNCellTypePairs < handle
         % minimum log-separation floor by the last build (see
         % build_tau_a_matrix). Zeros when no spread was drawn.
         tau_a_clipped = []
+
+        % Realized per-neuron dendritic time constants (n x 1, network
+        % order), set by build_tau_d() from tau_d_values or from the draw
+        % behind tau_d_spread. EMPTY when neither is requested: every
+        % neuron then has the scalar tau_d. The physics never reads this
+        % directly: get_params() emits params.tau_d_vec, always n x 1 (the
+        % scalar replicated when this is empty).
+        tau_d_vector = []
 
         % What build_synapse_spread() drew for std_spread / stf_spread:
         % the standard normals, n x Q, one ROW PER NEURON (all neurons, in
@@ -877,13 +941,24 @@ classdef SRNNCellTypePairs < handle
 
         function value = get.sigma_x_raw(obj)
             % Coefficient the integrator multiplies dW by; sigma_u_noise is
-            % input-referred and u enters dx/dt divided by tau_d.
-            value = obj.sigma_u_noise / obj.tau_d;
+            % input-referred and u enters dx/dt divided by tau_d. One
+            % coefficient per neuron (n x 1) once build() has realized a
+            % per-neuron tau_d: neuron i gets sigma_u_noise / tau_i.
+            if isempty(obj.tau_d_vector)
+                value = obj.sigma_u_noise / obj.tau_d;
+            else
+                value = obj.sigma_u_noise ./ obj.tau_d_vector;
+            end
         end
 
         function value = get.x_noise_std(obj)
-            % Nominal stationary std of x from noise alone (W = 0, u = 0).
-            value = obj.sigma_u_noise / sqrt(2 * obj.tau_d);
+            % Nominal stationary std of x from noise alone (W = 0, u = 0);
+            % n x 1 with a per-neuron tau_d, like sigma_x_raw.
+            if isempty(obj.tau_d_vector)
+                value = obj.sigma_u_noise / sqrt(2 * obj.tau_d);
+            else
+                value = obj.sigma_u_noise ./ sqrt(2 .* obj.tau_d_vector);
+            end
         end
 
         function value = get.n_a(obj)
@@ -1314,6 +1389,27 @@ classdef SRNNCellTypePairs < handle
             params.stf_chain = pair.stf_chain;       % C x C (pre, post) logical
             params.stf_tau_h = pair.stf_tau_h;       % C x C (pre, post), NaN where the route has no calcium trace
             params.tau_d = obj.tau_d;
+            % A PER-NEURON TIME CONSTANT (tau_d_vector, realized by
+            % build_tau_d): params.tau_d is then the n x 1 vector, so that
+            % code outside the class that assumes one value fails or is
+            % refused (require_scalar_tau_d) and is never handed a mean.
+            if ~isempty(obj.tau_d_vector)
+                if numel(obj.tau_d_vector) ~= obj.n
+                    error('SRNNCellTypePairs:StaleTauD', ...
+                        ['The per-neuron time constants (tau_d_vector) were made for a network of ' ...
+                        '%d neurons and n is now %d. Call build() again.'], numel(obj.tau_d_vector), obj.n);
+                end
+                params.tau_d = obj.tau_d_vector;
+            end
+            % THE TIME CONSTANTS THE PHYSICS READS: always n x 1, the
+            % scalar replicated when there is no per-neuron vector, so the
+            % sites that divide an x row by tau_d (dynamics_fast,
+            % release_kick, compute_Jacobian_fast, jacobian_times) have one
+            % code path and cannot disagree about which tau a neuron has.
+            % Dividing by a column of equal values gives the bits that
+            % dividing by the scalar gave. Derived from params.tau_d, so
+            % there is one source.
+            params.tau_d_vec = repmat(params.tau_d, obj.n / numel(params.tau_d), 1);
             params.activation_function = obj.activation_function;
             params.activation_function_derivative = obj.activation_function_derivative;
             % The realized per-neuron setpoints, for diagnostics: the handles
@@ -1595,6 +1691,14 @@ classdef SRNNCellTypePairs < handle
             end
             obj.tau_a_spread = reshape(obj.tau_a_spread, 1, []);
 
+            % Dendritic time-constant spread: the same broadcasting.
+            if isempty(obj.tau_d_spread)
+                obj.tau_d_spread = zeros(1, C);
+            elseif isscalar(obj.tau_d_spread)
+                obj.tau_d_spread = repmat(obj.tau_d_spread, 1, C);
+            end
+            obj.tau_d_spread = reshape(obj.tau_d_spread, 1, []);
+
             % Synapse-parameter spreads, the self-feedback and the release
             % noise: the same broadcasting.
             for name = {'std_spread', 'stf_spread', 'self_feedback', ...
@@ -1754,6 +1858,35 @@ classdef SRNNCellTypePairs < handle
                     isnumeric(obj.tau_a_seed) && isfinite(obj.tau_a_seed))
                 error('SRNNCellTypePairs:InvalidParams', ...
                     'tau_a_seed must be empty or a finite scalar.');
+            end
+            % The per-neuron dendritic time constant (see the tau_d_spread
+            % property). tau_d itself stays one number: a vector goes in
+            % tau_d_values.
+            if ~isnumeric(obj.tau_d) || ~isscalar(obj.tau_d)
+                error('SRNNCellTypePairs:InvalidParams', ...
+                    ['tau_d must be a scalar, the nominal dendritic time constant. ' ...
+                    'For one value per neuron set tau_d_values (n x 1) or tau_d_spread.']);
+            end
+            if numel(obj.tau_d_spread) ~= C || ~isnumeric(obj.tau_d_spread) || ...
+                    ~isreal(obj.tau_d_spread) || ...
+                    any(~isfinite(obj.tau_d_spread)) || any(obj.tau_d_spread < 0)
+                error('SRNNCellTypePairs:InvalidParams', ...
+                    ['tau_d_spread must be empty, a scalar, or a finite nonnegative ' ...
+                    '1 x %d row (one log-normal spread per cell type).'], C);
+            end
+            if ~isempty(obj.tau_d_seed) && ~(isscalar(obj.tau_d_seed) && ...
+                    isnumeric(obj.tau_d_seed) && isfinite(obj.tau_d_seed))
+                error('SRNNCellTypePairs:InvalidParams', ...
+                    'tau_d_seed must be empty or a finite scalar.');
+            end
+            if ~isempty(obj.tau_d_values)
+                v = obj.tau_d_values;
+                if ~isnumeric(v) || ~isreal(v) || ~isvector(v) || numel(v) ~= obj.n || ...
+                        any(~isfinite(v)) || any(v <= 0)
+                    error('SRNNCellTypePairs:InvalidParams', ...
+                        ['tau_d_values must be empty or %d positive finite real values, ' ...
+                        'one dendritic time constant per neuron in network order.'], obj.n);
+                end
             end
             for name = {'std', 'stf'}
                 spread = obj.([name{1} '_spread']);
@@ -2082,6 +2215,69 @@ classdef SRNNCellTypePairs < handle
             obj.build_setpoints();
             obj.build_tau_a_matrix();
             obj.build_synapse_spread();
+            obj.build_tau_d();
+        end
+
+        function build_tau_d(obj)
+            % BUILD_TAU_D Realize the per-neuron dendritic time constants tau_d_vector
+            %
+            % See the tau_d_spread property for the rule. Leaves
+            % tau_d_vector EMPTY when neither tau_d_values nor a positive
+            % tau_d_spread asks for anything, so get_params replicates the
+            % scalar and results are bit-identical to a model without this
+            % feature. tau_d_values, when given, is taken as it is and
+            % nothing is drawn. Otherwise ONE randn(n, 1) for all neurons,
+            % indexed by type, from its own stream: seeded, pinned to
+            % 'twister' (see build_tau_a_matrix), the global state saved
+            % and restored.
+            obj.tau_d_vector = [];
+            explicit = ~isempty(obj.tau_d_values);
+            if ~explicit && ~any(obj.tau_d_spread > 0)
+                return;                        % one time constant: the scalar path
+            end
+            if explicit
+                tau = double(reshape(obj.tau_d_values, [], 1));
+                source = 'tau_d_values';
+            else
+                seed = obj.tau_d_seed;
+                if isempty(seed)
+                    seed = obj.rng_seeds(1) + 67867967;
+                end
+                stream_state = rng;
+                rng(seed, 'twister');
+                z = randn(obj.n, 1);
+                rng(stream_state);
+                tau = repmat(obj.tau_d, obj.n, 1);     % exactly the nominal where the spread is 0
+                for q = 1:obj.n_cellTypes
+                    s = obj.tau_d_spread(q);
+                    if s > 0
+                        idx = obj.type_indices{q};
+                        tau(idx) = obj.tau_d .* exp(s .* z(idx));
+                    end
+                end
+                source = sprintf('tau_d_spread %s, seed %d', mat2str(obj.tau_d_spread), seed);
+            end
+
+            % A time constant too short for the step (the property header
+            % has the reasons). Refused or warned about, never clipped.
+            dt = 1 / obj.fs;
+            n_refused = nnz(tau <= dt);
+            if n_refused > 0
+                error('SRNNCellTypePairs:TauDTooShort', ...
+                    ['%d of %d dendritic time constants are at or below the integration step ' ...
+                    'dt = 1/fs = %g s (the smallest is %g s; from %s). Raise fs, or use a ' ...
+                    'narrower spread or longer values.'], n_refused, obj.n, dt, min(tau), source);
+            end
+            n_short = nnz(tau < 5 * dt);
+            if n_short > 0
+                warning('SRNNCellTypePairs:TauDShort', ...
+                    ['%d of %d dendritic time constants are shorter than five integration steps ' ...
+                    '(5 dt = %g s; the smallest is %g s; from %s). The fixed-step schemes resolve ' ...
+                    'them poorly.'], n_short, obj.n, 5 * dt, min(tau), source);
+            end
+            obj.tau_d_vector = tau;
+            vprintf(obj.verbose, 'verbose', 'Per-neuron tau_d realized (%s): %.4g to %.4g s, median %.4g s\n', ...
+                source, min(tau), max(tau), median(tau));
         end
 
         function build_synapse_spread(obj)
@@ -2596,6 +2792,7 @@ classdef SRNNCellTypePairs < handle
             if ~obj.is_built
                 error('SRNNCellTypePairs:NotBuilt', 'Call build() first.');
             end
+            SRNNCellTypePairs.require_scalar_tau_d(obj.cached_params.tau_d, 'plot_W_spectrum');
             A = -speye(obj.n) + obj.W;
             spectra = {eig(full(A)), eig(full(A / obj.tau_d))};
             titles = {'-I + W', '(-I + W)/\tau_d'};
@@ -2784,6 +2981,25 @@ classdef SRNNCellTypePairs < handle
             end
             layout.x = cursor + (1:n);
             layout.N = cursor + n;
+        end
+
+        function require_scalar_tau_d(tau_d, caller)
+            %REQUIRE_SCALAR_TAU_D Refuse a per-neuron tau_d in code that assumes one time constant.
+            %
+            %   SRNNCellTypePairs.require_scalar_tau_d(params.tau_d, 'caller name')
+            %
+            % params.tau_d is a scalar unless the model has a per-neuron
+            % dendritic time constant (tau_d_spread, tau_d_values), when it
+            % is n x 1. Code that converts an eigenvalue to a rate by
+            % (lambda - 1) / tau_d, centers a disk on -1 / tau_d or filters
+            % with one time constant has no meaning for a vector, and is
+            % not to be given a mean in its place: it calls this first.
+            if ~isscalar(tau_d)
+                error('SRNNCellTypePairs:PerNeuronTauDUnsupported', ...
+                    ['%s assumes one dendritic time constant for the network and this model ' ...
+                    'has one per neuron (tau_d_spread or tau_d_values; %d values). It is not ' ...
+                    'supported there, and no mean is substituted.'], caller, numel(tau_d));
+            end
         end
 
         function S0 = initialize_state(params)
@@ -2988,7 +3204,7 @@ classdef SRNNCellTypePairs < handle
                         params.W(post_idx, pre_idx) * (F .* drive);
                 end
             end
-            dS(layout.x) = (-x + recurrent + u) ./ params.tau_d;
+            dS(layout.x) = (-x + recurrent + u) ./ params.tau_d_vec;
         end
 
         function S = release_kick(S, dRc, params)
@@ -3006,6 +3222,8 @@ classdef SRNNCellTypePairs < handle
             % dendrites as
             %
             %   x_post  <-  x_post + W(post, pre) * dTheta / tau_d
+            %
+            % (each postsynaptic neuron's own tau_d: params.tau_d_vec)
             %
             % with params.W, the matrix dynamics_fast uses (level_of_chaos,
             % the route scale and the self-feedback in it). All routes read
@@ -3043,7 +3261,8 @@ classdef SRNNCellTypePairs < handle
             to_x = params.W * dTheta;         % column q is read on the rows of type q
             for post = 1:C
                 rows = x_rows(params.type_indices{post});
-                S(rows) = S(rows) + to_x(params.type_indices{post}, post) ./ params.tau_d;
+                S(rows) = S(rows) + to_x(params.type_indices{post}, post) ./ ...
+                    params.tau_d_vec(params.type_indices{post});
             end
         end
 
@@ -3309,6 +3528,9 @@ classdef SRNNCellTypePairs < handle
             %   (x, s)  W_block diag(rho Fs(:, k)) / tau_d
             %   (x, x)  -1/tau_d  +  W_block diag(F phi') / tau_d
             %   (x, a)  -c_eff W_block diag(F phi') / tau_d
+            % where "/ tau_d" divides ROW i by neuron i's own time constant
+            % (params.tau_d_vec, n x 1; equal values unless the model has a
+            % per-neuron tau_d),
             % because the rate is r = phi(x - c_eff sum_k a_k) and a route's
             % synaptic output is theta = rho F(s), rho the route's release
             % drive: the rate, plus the spontaneous release rate where the
@@ -3335,7 +3557,7 @@ classdef SRNNCellTypePairs < handle
             rate_prime = params.activation_function_derivative(x_eff);
             J = sparse(layout.N, layout.N);
             row_x = layout.x;
-            J(row_x, row_x) = spdiags(-ones(n, 1) ./ params.tau_d, 0, n, n);
+            J(row_x, row_x) = spdiags(-ones(n, 1) ./ params.tau_d_vec, 0, n, n);
 
             for q = 1:C
                 idx = params.type_indices{q}; nq = params.n_per_type(q);
@@ -3370,6 +3592,9 @@ classdef SRNNCellTypePairs < handle
                 neuron = (1:npre)';
                 for post = 1:C
                     post_idx = params.type_indices{post};
+                    % Each x row is divided by its own neuron's tau_d: a
+                    % column over the postsynaptic rows of the block.
+                    tau_post = params.tau_d_vec(post_idx);
                     R = route{pre, post};
                     model = R.model;
                     P = R.P;
@@ -3402,19 +3627,19 @@ classdef SRNNCellTypePairs < handle
                         % (x, s): theta = rho F, so d theta / d s_k = rho dF/ds_k.
                         to_theta = drive .* Fs;                          % npre x ns
                         D = sparse(repmat(neuron, ns, 1), at(:), to_theta(:), npre, n_s);
-                        J(row_x(post_idx), row_s) = (W_block * D) ./ params.tau_d;
+                        J(row_x(post_idx), row_s) = (W_block * D) ./ tau_post;
                     end
 
                     % (x, x) and (x, a): d theta / d r = F, through phi'.
                     rate_block = W_block * spdiags(F .* pre_rate_prime, 0, npre, npre);
                     J(row_x(post_idx), row_x(pre_idx)) = ...
-                        J(row_x(post_idx), row_x(pre_idx)) + rate_block ./ params.tau_d;
+                        J(row_x(post_idx), row_x(pre_idx)) + rate_block ./ tau_post;
                     if na > 0
                         replicate = kron(ones(1, na), speye(npre));
                         block = -params.c_eff(pre) .* rate_block;
                         J(row_x(post_idx), row_a) = ...
                             J(row_x(post_idx), row_a) + ...
-                            (block * replicate) ./ params.tau_d;
+                            (block * replicate) ./ tau_post;
                     end
                 end
             end
@@ -3457,6 +3682,7 @@ classdef SRNNCellTypePairs < handle
             %     a_k rows  : tau_inv(k) * (-Ya_k + dr)
             %     s   rows  : A * Ys + B .* dr_pre       (per neuron of the route)
             %     x   rows  : (-Yx + sum over routes W_block * dtheta) / tau_d
+            %                 (row i by neuron i's own tau_d, params.tau_d_vec)
             %   where Ys is the route's slice of Y and
             %     dtheta = F .* dr_pre + rho .* (Fs * Ys)
             %   is the perturbation of the route's synaptic output
@@ -3504,7 +3730,7 @@ classdef SRNNCellTypePairs < handle
             end
 
             % The routes' rows and the x rows
-            Z(layout.x, :) = -Yx ./ params.tau_d;
+            Z(layout.x, :) = -Yx ./ params.tau_d_vec;
             for pre = 1:C
                 pre_idx = params.type_indices{pre};
                 npre = params.n_per_type(pre);
@@ -3536,7 +3762,7 @@ classdef SRNNCellTypePairs < handle
                         dtheta = dtheta + drive .* reshape(sum(Fs .* Ys, 2), npre, K);
                     end
                     Z(layout.x(post_idx), :) = Z(layout.x(post_idx), :) + ...
-                        (params.W(post_idx, pre_idx) * dtheta) ./ params.tau_d;
+                        (params.W(post_idx, pre_idx) * dtheta) ./ params.tau_d_vec(post_idx);
                 end
             end
         end

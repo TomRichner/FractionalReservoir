@@ -18,6 +18,8 @@ function disk = frozen_gain_disk_at_states(model, idx)
 % See also: run_eig_heatmap, run_local_lyapunov, fig_eig_real_histogram,
 %           jacobian_spectra_at_states
 params = model.get_params();
+% The disk has ONE center, -1 / tau_d: a per-neuron tau_d is refused.
+SRNNCellTypePairs.require_scalar_tau_d(params.tau_d, 'frozen_gain_disk_at_states');
 t_used = model.t_out(idx);
 rms_gain = zeros(numel(idx), 1);
 for k = 1:numel(idx)

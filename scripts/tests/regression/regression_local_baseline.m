@@ -66,7 +66,7 @@ if strcmp(action, 'capture')
     for k = 1:size(runs, 1)
         runs{k, 2}(fullfile(baseline_dir, runs{k, 1}));
     end
-    made_on = char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss'));
+    made_on = datestr(now, 'yyyy-mm-dd HH:MM:SS'); %#ok<TNOW1,DATST>
     matlab_version = version;
     threads = maxNumCompThreads;
     save(info_file, 'commit', 'dirty', 'made_on', 'matlab_version', 'threads');
@@ -80,7 +80,11 @@ if ~isfile(info_file)
 end
 B = load(info_file);
 fprintf('Baseline: %s\n  captured %s from commit %s\n', baseline_dir, B.made_on, B.commit);
-scratch = fullfile(tempdir, ['regression_local_' char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'))]);
+% (datestr, not datetime: on 2026-12-09 the settings service of this
+% machine's MATLAB session failed part way through a day's work, after
+% which datetime, addpath and settings aborted any call; datestr does not
+% go through it.)
+scratch = fullfile(tempdir, ['regression_local_' datestr(now, 'yyyymmdd_HHMMSS')]); %#ok<TNOW1,DATST>
 mkdir(scratch);
 n_leaves = 0;
 for k = 1:size(runs, 1)
