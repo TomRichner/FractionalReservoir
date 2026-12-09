@@ -22,6 +22,17 @@ classdef SRNNPairsTestAccess < SRNNCellTypePairs
         %   dRc        n x n_steps: the centered release increments
         % Empty (the default) leaves build_noise exactly the class's own.
         noise_override = []
+
+        % START_VECTOR_OVERRIDE The initial tangent direction of 'benettin'
+        % and 'qr' (N x 1), in place of each method's own start. Empty
+        % (the default) leaves the class's behavior.
+        start_vector_override = []
+    end
+
+    methods (Access = protected)
+        function v0 = lyapunov_start_vector(obj)
+            v0 = obj.start_vector_override;
+        end
     end
 
     methods
