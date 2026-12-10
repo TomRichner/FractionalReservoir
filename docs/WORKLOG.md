@@ -32,6 +32,16 @@ Entry template:
 **Next:** ...
 ```
 
+## 2026-12-09 19:00 (no Java: checksums and paths in MATLAB; branch `native-digest`, not merged)
+
+**Issues touched:** none (Tom's request of 2026-12-09; no issue opened)
+**Commits:** on `native-digest` from `main` = `5d7127e`: "hex_digest, canonical_path: checksums and canonical paths without Java"
+**Done:** the seven Java calls in the repository (`regression_digest`, `test_psa_sample_seed`, `test_mu7chain_bundle`, `fig_main2_dynamics`, `ei_weight_fraction`) replaced by `src/util/hex_digest.m` and `src/util/canonical_path.m`, with `scripts/tests/test_hex_digest.m`.
+**Verified:** on the Mac mini, R2026b. `test_hex_digest` passes with a JVM and with `matlab -nojvm`. `regression_digest` of three kept run folders (1,057 leaves each): `isequaln` between this branch without a JVM and `main` with Java. With `-nojvm`, `test_psa_sample_seed` and `test_regression_tolerance` pass, and the three ultrarapid tests run to the comparison.
+**Not verified / known gaps:** `test_mu7chain_bundle`, the two figure files, the stages and full tiers, and everything on the workstation were not run. `matlab.internal.crypto.BasicDigester` is an undocumented interface; `hex_digest` falls back to Java if it goes.
+**Raised, not acted on:** on the Mac mini the ultrarapid tests differ from their references on untouched `main` too (283, 429 and 422 differences, with Java and without), so the byte-exact references are specific to the workstation that made them. Branch `tau-d-per-neuron` (per-neuron `tau_d`) carries `regression_local_baseline`, a bit-for-bit comparison against outputs captured on the same machine, which is what can gate a change there.
+**Next:** Tom decides on merging; run the ultrarapid and stages tiers on the workstation on this branch first.
+
 ## 2026-12-01 23:30 (Plan 4, Track A: the figure revisions after Brian's review; session 1d28d670)
 
 **Issues touched:** FD-059 (new -> code done; the final run is left)
