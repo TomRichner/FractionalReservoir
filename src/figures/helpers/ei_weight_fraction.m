@@ -59,7 +59,5 @@ memo(key) = v;
 end
 
 function key = digest(x)
-md = java.security.MessageDigest.getInstance('SHA-1');
-md.update(getByteStreamFromArray(x));
-key = sprintf('%02x', typecast(md.digest(), 'uint8'));
+key = hex_digest(getByteStreamFromArray(x), 'SHA-1');   % no Java: see hex_digest
 end

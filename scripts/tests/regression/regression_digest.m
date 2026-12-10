@@ -70,7 +70,7 @@ if ~isfolder(run_dir)
         error('regression_digest:NoRunDir', 'Run directory not found: %s', run_dir);
     end
 end
-run_dir = char(java.io.File(run_dir).getCanonicalPath());
+run_dir = canonical_path(run_dir);
 
 % Accumulators (grown geometrically; a digest is a few thousand rows)
 cap = 4096; n_leaf = 0;
@@ -145,7 +145,7 @@ if ~isempty(opts.fig_root)
     fr = opts.fig_root;
     if ~isfolder(fr) && isfolder(fullfile(project_root, fr)); fr = fullfile(project_root, fr); end
     if isfolder(fr)
-        fr = char(java.io.File(fr).getCanonicalPath());
+        fr = canonical_path(fr);
         fl = dir(fullfile(fr, '**', '*'));
         fl = fl(~[fl.isdir]);
         ff = cell(numel(fl), 1);
@@ -314,9 +314,7 @@ function h = md5_hex(x)
 % moves the sum by less than the sum's own rounding.
 if isempty(x); h = 'empty'; return; end
 x(isnan(x)) = NaN;                           % one NaN bit pattern
-md = java.security.MessageDigest.getInstance('MD5');
-md.update(typecast(x, 'uint8'));
-h = sprintf('%02x', typecast(md.digest(), 'uint8'));
+h = hex_digest(typecast(x, 'uint8'), 'MD5');   % no Java: see hex_digest
 end
 
 function s = strip_dates(s)

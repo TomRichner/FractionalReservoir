@@ -336,7 +336,8 @@ end
 % directory exists.
 bad = mu7chain_config('essential');
 bad.stages = setdiff(bad.stages, {'transient_gain'}, 'stable');
-bad.run_dir = fullfile(tempdir, sprintf('mu7chain_worstcase_preflight_%s', char(java.util.UUID.randomUUID)));
+[~, unique_name] = fileparts(tempname);   % a name no other run has; no Java
+bad.run_dir = fullfile(tempdir, sprintf('mu7chain_worstcase_preflight_%s', unique_name));
 assert(throws_id(@() run_all_paper_analyses(bad), 'run_all_paper_analyses:WorstCaseNeedsTransientGain'), ...
     'worst case without transient_gain must fail in the pre-flight');
 assert(~isfolder(bad.run_dir), 'a refused bundle must not create its run directory');

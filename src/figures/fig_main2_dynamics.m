@@ -50,8 +50,7 @@ else
     source=fullfile(source_fig_root,'fig_example_timeseries','fig_example_timeseries.png');
     assert(isfile(source),'fig_main2_dynamics:MissingSource','No saved representative data or selected archived artwork.');
     fid=fopen(source,'rb'); guard=onCleanup(@()fclose(fid)); bytes=fread(fid,Inf,'*uint8');
-    md=java.security.MessageDigest.getInstance('SHA-256'); md.update(typecast(bytes,'int8'));
-    digest=reshape(dec2hex(typecast(md.digest(),'uint8'),2).',1,[]); clear guard
+    digest=hex_digest(bytes,'SHA-256'); clear guard   % no Java: see hex_digest
     assert(strcmpi(digest,'22c1371f18ae2938a0e6d7250dc7ee98eeb379e551e3cae4cf6e57a71380e2b9'), ...
         'fig_main2_dynamics:UncalibratedRaster','Raster calibration is valid only for the explicitly verified mu7 source.');
     artwork=imread(source); window=[0 20];

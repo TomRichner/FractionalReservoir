@@ -27,7 +27,8 @@
 fprintf('=== test_psa_sample_seed ===\n');
 
 P = 'regression_pairs_noStim_noise0p025_dualStd_3cond';
-scratch = fullfile(tempdir, sprintf('psa_sample_seed_%s', char(java.util.UUID.randomUUID())));
+[~, unique_name] = fileparts(tempname);   % a name no other run has; no Java
+scratch = fullfile(tempdir, sprintf('psa_sample_seed_%s', unique_name));
 mkdir(scratch);
 figs_before = findall(groot, 'Type', 'figure');
 rng_at_start = rng;
