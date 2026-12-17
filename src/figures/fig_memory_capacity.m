@@ -162,7 +162,7 @@ ylim(ax_c, [0, 1.35 * y_h]);
 % panel (TR, 2026-09-15: statistics belong in the figure's table, which the
 % report includes); they are in Fig_Memory_Capacity_table.md below.
 
-AddLetters2Plots(fig, {'(a)', '(b)', '(c)'}, 'FontSize', 18, 'FontWeight', 'normal', ...
+AddLetters2Plots(fig, panel_letters(3), 'FontSize', 18, 'FontWeight', manuscript_style().letter_weight, ...
     'HShift', -0.04, 'VShift', -0.09);
 if ~cfg.visible; set(fig, 'Visible', 'off'); end
 

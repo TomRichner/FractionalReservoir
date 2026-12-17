@@ -217,7 +217,7 @@ for pass = 1:2               % the key settles its width only after a redraw
 end
 
 %% Panel letters, level with each other in the top row
-T.letter(ax_a, 'A', -MARGIN(1), 8);
+T.letter(ax_a, 'A', -MARGIN(1) + 2, 8);   % 2 px in from the canvas edge, as (E) and (F): the bold A reached it
 T.letter(ax_b, 'B', -MARGIN(2), 8);
 T.letter(ax_c, 'C', -MARGIN(3), 8);
 T.letter(ax_noise, 'D', -MARGIN(4), 8);

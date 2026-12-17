@@ -403,7 +403,7 @@ lab = axes(fig, 'Position', [0 0 1 1], 'XLim', [0 1], 'YLim', [0 1], 'Visible', 
 letter_y = [H_in - 0.1, y_spec + ph_spec + 0.25, y_act + ph_act + 0.4, top_D + 0.2];
 for k = 1:4
     L = char('A' + k - 1);
-    text(lab, 0.08 / W_in, letter_y(k) / H_in, ['(' L ')'], 'FontSize', st.letter_fs, 'VerticalAlignment', 'top', ...
+    text(lab, 0.08 / W_in, letter_y(k) / H_in, L, 'FontSize', st.letter_fs, 'FontWeight', st.letter_weight, 'VerticalAlignment', 'top', ...
         'Tag', ['letter_' L]);
 end
 

@@ -214,15 +214,17 @@ end
 % remaining reconstruction rows are self-labeled by their delay/R^2 titles.
 % Per-axis VShift: a modest upward nudge for (a)/(b) -- the two-line y-label on
 % (a) frees up space, so the letters can sit lower than before.
-AddLetters2Plots({ax_a, ax_b}, {'(a)', '(b)'}, ...
-    'FontSize', 18, 'FontWeight', 'normal', 'HShift', -0.06, 'VShift', [-0.02 -0.02]);
+% Bold capitals without parentheses since 2026-12-03 (Neuron style).
+AddLetters2Plots({ax_a, ax_b}, panel_letters(2), ...
+    'FontSize', 18, 'FontWeight', manuscript_style().letter_weight, 'HShift', -0.06, 'VShift', [-0.02 -0.02]);
 
 % (c) is lettered manually: recon_ax(1) lives in the nested tiledlayout, whose
 % reported position confuses AddLetters2Plots (it lands up by (a)). Place it in
-% axis-normalized coordinates at the panel's top-left corner instead.
-text(recon_ax(1), -0.025, 1.16, '(c)', 'Units', 'normalized', ...
-    'FontSize', 18, 'FontWeight', 'normal', 'HorizontalAlignment', 'center', ...
-    'VerticalAlignment', 'bottom', 'Clipping', 'off');
+% axis-normalized coordinates at the panel's top-left corner instead. Tagged
+% panel_letter_C, which is how fig_supp9_grouped finds and removes it.
+text(recon_ax(1), -0.025, 1.16, 'C', 'Units', 'normalized', ...
+    'FontSize', 18, 'FontWeight', manuscript_style().letter_weight, 'HorizontalAlignment', 'center', ...
+    'VerticalAlignment', 'bottom', 'Clipping', 'off', 'Tag', 'panel_letter_C');
 
 if ~cfg.visible; set(fig, 'Visible', 'off'); end
 

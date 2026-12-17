@@ -98,7 +98,7 @@ end
 
 letter_axes = num2cell(cax);
 AddLetters2Plots(letter_axes, panel_letters(nCols), ...
-    'FontSize', opts.letter_fs, 'FontWeight', 'normal', 'HShift', -0.03, 'VShift', -0.06);
+    'FontSize', opts.letter_fs, 'FontWeight', manuscript_style().letter_weight, 'HShift', -0.03, 'VShift', -0.06);
 
 if isgraphics(cbax)
     ylim_cb = get(cbax, 'YLim');

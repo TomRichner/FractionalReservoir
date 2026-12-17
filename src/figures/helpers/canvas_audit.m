@@ -15,7 +15,8 @@ function A = canvas_audit(fig, exceptions)
 %   label     axis names (also those complex_plane_axes       label_fs
 %             writes as text, 'Re (s^{-1})'), colorbar labels
 %   title     axes titles and subtitles                       title_fs
-%   letter    panel letters, "(A)"                             letter_fs
+%   letter    panel letters, "A" (bold, no parentheses;        letter_fs,
+%             Neuron style, Tom 2026-12-03)                   letter_weight
 %
 % exceptions  n x 2 cell {pattern, reason}: an item whose name matches the
 %             regular expression pattern is allowed another size; the
@@ -24,7 +25,8 @@ function A = canvas_audit(fig, exceptions)
 %
 % A is a table, one row per visible item with text: kind (axes, xlabel,
 % ylabel, title, subtitle, legend, colorbar, cblabel, text, annotation),
-% role, name, size (points), want (points), ok (size == want, or an
+% role, name, size (points), want (points), weight (FontWeight), ok
+% (size == want, and for a letter weight == letter_weight; or an
 % exception), reason, h (the graphics object). Its UserData holds the
 % figure's size in inches (fig_in) and the thinnest visible axes line and
 % data line (min_axis_lw, min_line_lw).
@@ -96,7 +98,13 @@ sz = zeros(n, 1); w = zeros(n, 1);
 for k = 1:n; sz(k) = rows{k, 4}; w(k) = want.(role{k}); end
 h = gobjects(n, 1);
 for k = 1:n; h(k) = rows{k, 5}; end
+weight = repmat({''}, n, 1);
+for k = 1:n
+    if isprop(h(k), 'FontWeight'); weight{k} = char(h(k).FontWeight); end
+end
 ok = abs(sz - w) < 0.01;
+is_let = strcmp(role, 'letter');
+ok(is_let) = ok(is_let) & strcmp(weight(is_let), st.letter_weight);
 reason = repmat({''}, n, 1);
 for k = 1:n
     for e = 1:size(exceptions, 1)
@@ -107,7 +115,7 @@ for k = 1:n
         end
     end
 end
-A = table(kind, role, name, sz, w, ok, reason, h, 'VariableNames', {'kind', 'role', 'name', 'size', 'want', 'ok', 'reason', 'h'});
+A = table(kind, role, name, sz, w, weight, ok, reason, h, 'VariableNames', {'kind', 'role', 'name', 'size', 'want', 'weight', 'ok', 'reason', 'h'});
 
 u = fig.Units; fig.Units = 'inches'; fsz = fig.Position(3:4); fig.Units = u;
 vis_ax = findall(fig, '-isa', 'matlab.graphics.axis.Axes', 'Visible', 'on');
@@ -133,6 +141,10 @@ tf = any(t == [ax.XLabel ax.YLabel ax.ZLabel ax.Title]) || (isprop(ax, 'Subtitle
 end
 
 function tf = is_letter(h, s)
+% By tag (panel_letter_props tags every letter 'panel_letter_<X>'); a bare
+% capital is not enough, since text such as the P, S and W of the input
+% steps is one too. '(A)' still counts, so that a letter drawn the old way
+% is found and reported.
 tf = startsWith(h.Tag, 'panel_letter') || any(strcmp(h.Tag, {'letter', 'composite_panel_letter'})) || ...
     ~isempty(regexp(s, '^\([A-Z]\)$', 'once'));
 end

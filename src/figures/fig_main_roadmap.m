@@ -149,10 +149,12 @@ titles = {'Fixed connectivity alone is fragile', 'Adaptation adds a dynamic laye
     'Adaptation lowers cellular gain', 'Three predictions tested here'};
 corner = [xP(1), y1 + h_row1; xP(2), y1 + h_row1; xP(1), y2 + h_row2; xP(2), y2 + h_row2];
 for k = 1:4
-    L = char('A' + k - 1);
-    text(cv, corner(k, 1), corner(k, 2) + title_h / 2, ['(' L ')'], 'FontSize', st.letter_fs, ...
-        'VerticalAlignment', 'middle', 'Tag', ['panel_letter_' L]);
-    text(cv, corner(k, 1) + 0.45, corner(k, 2) + title_h / 2, titles{k}, 'FontSize', st.title_fs, ...
+    % The letter bold and bare (Neuron style, Tom 2026-12-03), the title
+    % after it in regular weight; 0.3 in apart now that the letter has no
+    % parentheses (0.45 in with '(A)').
+    L = panel_letter_text(k); lp = panel_letter_props(L);
+    text(cv, corner(k, 1), corner(k, 2) + title_h / 2, '', lp{:}, 'VerticalAlignment', 'middle');
+    text(cv, corner(k, 1) + 0.3, corner(k, 2) + title_h / 2, titles{k}, 'FontSize', st.title_fs, ...
         'VerticalAlignment', 'middle', 'Tag', ['panel_title_' L]);
 end
 

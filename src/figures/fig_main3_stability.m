@@ -365,8 +365,8 @@ if ~show_lambda
     if opts.real_histogram_row, rows(end+1,:)={'D',g.hist}; end
     for k=1:size(rows,1)
         y=rows{k,2}(1)+rows{k,2}(2)+.006;
-        text(sep,.004*s,y,['(' rows{k,1} ')'],'FontSize',st.letter_fs,'VerticalAlignment','bottom', ...
-            'Clipping','off','Tag','row_letter');
+        lp=panel_letter_props(rows{k,1});   % bold and bare (Neuron style, 2026-12-03)
+        text(sep,.004*s,y,'',lp{:},'VerticalAlignment','bottom','Clipping','off');
     end
 end
 uistack(sep,'bottom');
@@ -428,7 +428,7 @@ end
         hold(ax,'on'); xlim(ax,[0 T]);
     end
     function letter(ax,ch)
-        text(ax,-.42,1.05,['(' ch ')'],'Units','normalized','FontSize',st.letter_fs, ...
-            'VerticalAlignment','top','Clipping','off');
+        lp=panel_letter_props(ch);
+        text(ax,-.42,1.05,'',lp{:},'Units','normalized','VerticalAlignment','top','Clipping','off');
     end
 end

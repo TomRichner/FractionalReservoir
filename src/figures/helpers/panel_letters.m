@@ -1,9 +1,13 @@
 function labels = panel_letters(n)
-% PANEL_LETTERS Parenthesised panel labels: (a), (b), ... (z), (aa), (ab), ...
+% PANEL_LETTERS Panel labels A, B, ... Z, AA, AB, ... for n panels (panel_letter_text).
 %
-%   labels = PANEL_LETTERS(28)   % {'(a)', ..., '(z)', '(aa)', '(ab)'}
+%   labels = PANEL_LETTERS(28)   % {'A', ..., 'Z', 'AA', 'AB'}
 %
-% Every figure that letters its panels used
+% Bare capitals since 2026-12-03 (the Neuron style, Tom: "bold capital
+% letters, A, B, C, D, and so on without parentheses"); the callers draw
+% them in manuscript_style's letter_weight. Until then '(a)', '(b)', ...
+%
+% Every figure that letters its panels used to write
 %
 %   arrayfun(@(ch) sprintf('(%c)', ch), char('a' + (0:n-1)), ...)
 %
@@ -17,7 +21,7 @@ function labels = panel_letters(n)
 % tex ("Error in state of SceneNode"), and again when openfig read it back. The
 % figure still saved; the label was simply wrong.
 %
-% See also: AddLetters2Plots
+% See also: panel_letter_text, panel_letter_props, AddLetters2Plots
 
 arguments
     n (1,1) double {mustBeInteger, mustBeNonnegative}
@@ -25,16 +29,6 @@ end
 
 labels = cell(1, n);
 for k = 1:n
-    labels{k} = sprintf('(%s)', base26(k));
-end
-end
-
-function s = base26(k)
-% 1 -> a, 26 -> z, 27 -> aa, 28 -> ab, ... (spreadsheet-column style).
-s = '';
-while k > 0
-    r = mod(k - 1, 26);
-    s = [char('a' + r), s]; %#ok<AGROW>
-    k = floor((k - 1) / 26);
+    labels{k} = panel_letter_text(k);
 end
 end

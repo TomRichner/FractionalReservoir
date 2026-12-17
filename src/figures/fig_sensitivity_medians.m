@@ -385,7 +385,7 @@ for mi = 1:numel(metric_specs)
     % of the [0 1] ticks, right at the top), so a letter placed just outside that
     % corner lands on top of it. These offsets clear it on both metrics.
     AddLetters2Plots(ax_cell, letters, ...
-        'FontSize', letter_fs, 'FontWeight', 'normal', 'HShift', -0.075, 'VShift', -0.05);
+        'FontSize', letter_fs, 'FontWeight', manuscript_style().letter_weight, 'HShift', -0.075, 'VShift', -0.05);
 
     made_figs(end+1) = fh; %#ok<AGROW>
     if cfg.save, save_figure_stable(out_dir, spec.fig_tag, fh); end

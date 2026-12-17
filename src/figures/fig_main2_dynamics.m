@@ -155,9 +155,10 @@ for c=1:n_col
             end
             % Near the sheet's left edge, a little above the top of the row
             % (moved right and up, second round).
-            text(ax,(G.letter_dx-G.left)/G.ax_w,1.05+G.letter_dy/G.row_h,sprintf('(%c)',char('A'+j-1)),'Units','normalized', ...
-                'FontSize',st.letter_fs,'HorizontalAlignment','left','VerticalAlignment','top','Clipping','off', ...
-                'Tag','dynamics_letter');
+            % Bold and bare (Neuron style, Tom 2026-12-03; panel_letter_props).
+            lp=panel_letter_props(j);
+            text(ax,(G.letter_dx-G.left)/G.ax_w,1.05+G.letter_dy/G.row_h,'',lp{:},'Units','normalized', ...
+                'HorizontalAlignment','left','VerticalAlignment','top','Clipping','off');
         end
         % Few ticks (Tom, 2026-11-22): an axis from 0 to 1 has 0 and 1 only;
         % the input row runs 0 to 1.4 times the step with ticks at 0 and the

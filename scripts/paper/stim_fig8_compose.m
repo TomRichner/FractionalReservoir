@@ -189,11 +189,12 @@ function letter(fig, ch, x_in, ax, raise)
 % The panel letter, its bottom at the top of ax plus raise (inches; the
 % height of a title above the axes), its left at x_in.
 if nargin < 5; raise = 0.05; end
-st = manuscript_style();
+% Bold and bare, letter_fs (panel_letter_props; Neuron style, 2026-12-03).
+lp = panel_letter_props(ch);
 u = ax.Units; ax.Units = 'inches'; p = ax.Position; ax.Units = u;
 annotation(fig, 'textbox', 'Units', 'inches', 'Position', [x_in, p(2) + p(4) + raise, 0.5, 0.3], ...
-    'String', ['(' ch ')'], 'FontSize', st.letter_fs, 'FontName', 'Helvetica', 'LineStyle', 'none', ...
-    'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'left', 'Margin', 0, 'Tag', 'letter');
+    lp{:}, 'FontName', 'Helvetica', 'LineStyle', 'none', ...
+    'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'left', 'Margin', 0);
 end
 
 function unthin(axs)

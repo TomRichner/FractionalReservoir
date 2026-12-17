@@ -251,7 +251,7 @@ for c = 1:numel(conds)
 end
 lg = legend(axB, hb, [leg_names, {'Human SEEG (median)'}], 'FontSize', fsz - 3, 'Box', 'off');
 lg.Units = 'inches'; lg.Position(1:2) = [rx + 0.05, 8.95];
-annotation(fig, 'textbox', [(rx - 0.85) / W, (H - 0.5) / H, 0.6 / W, 0.42 / H], 'String', '(B)', ...
+annotation(fig, 'textbox', [(rx - 0.85) / W, (H - 0.5) / H, 0.6 / W, 0.42 / H], 'String', 'B', 'FontWeight', 'bold', ...
     'EdgeColor', 'none', 'FontSize', fsz + 2, 'VerticalAlignment', 'middle', 'Margin', 0);
 
 % ---- (C) paired pulse --------------------------------------------------------
@@ -291,7 +291,7 @@ xlabel(axC2, 'Time after first pulse (ms)', 'FontSize', fsz);
 legend(axC2, [hs1 hs2], {sprintf('SFA (+%.2f)', max(d_sfa)), sprintf('depression (%.2f)', -max(d_std))}, ...
     'Location', 'northwest', 'FontSize', fsz - 4, 'Box', 'off');
 style_axes(axC2, fsz);
-annotation(fig, 'textbox', [(rx - 0.85) / W, 4.55 / H, 0.6 / W, 0.42 / H], 'String', '(C)', ...
+annotation(fig, 'textbox', [(rx - 0.85) / W, 4.55 / H, 0.6 / W, 0.42 / H], 'String', 'C', 'FontWeight', 'bold', ...
     'EdgeColor', 'none', 'FontSize', fsz + 2, 'VerticalAlignment', 'middle', 'Margin', 0);
 
 axC3 = mkax(rx + cw + 0.85, 0.65, W - (rx + cw + 0.85) - 0.2, 3.55); hold(axC3, 'on');

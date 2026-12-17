@@ -95,7 +95,8 @@ is_trace = arrayfun(@(a) startsWith(strjoin(cellstr(a.Title.String), ' '), 'dela
 assert(nnz(is_trace) == 4, 'fig_supp9_grouped:NoTraces', ...
     'fig_memory_capacity_example drew %d axes titled ''delay = ...''; S9 lays out four.', nnz(is_trace));
 tx = findall(ex_axes(is_trace), 'Type', 'text');            % the source's own panel letter
-delete(tx(arrayfun(@(t) ~isempty(regexp(strjoin(cellstr(t.String), ' '), '^\([a-z]\)$', 'once')), tx)));
+delete(tx(arrayfun(@(t) startsWith(t.Tag, 'panel_letter') || ...
+    ~isempty(regexp(strjoin(cellstr(t.String), ' '), '^\([a-z]\)$', 'once')), tx)));   % by tag; '(c)' before 2026-12-03
 A = T.copy(ex_axes(is_trace), fig, false);
 [~, order] = sort(arrayfun(@(a) -a.Position(2), A.axes)); ax_a = A.axes(order);   % top first: the delays in order
 TR_X = [46 466]; TR_W = 350;                % the traces' hidden y tick labels still count in their inset
@@ -222,7 +223,7 @@ set(lgA, 'Units', 'pixels', 'Location', 'none');
 lgA.Position(1:2) = [TR_X(1), Y1 - lgA.Position(4) - 6];
 
 %% Panel letters
-T.letter(ax_a(1), 'A', -TR_X(1), 22);
+T.letter(ax_a(1), 'A', -TR_X(1) + 2, 22);   % 2 px in from the canvas edge: the bold A reached it
 T.letter(maps(1), 'B', -X0 + 2, 50);
 T.letter(sct(1), 'C', -SX0 + 2, 50);
 

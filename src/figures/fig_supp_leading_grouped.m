@@ -73,7 +73,10 @@ assert(numel(S_tau.figs) >= 2, 'fig_supp_leading_grouped:NoBlocks', ...
 W = round(st.canvas_w * get(groot, 'ScreenPixelsPerInch'));
 Y_C = 62; H_C = 190;                       % (C), its two-line titles above
 Y_AB = Y_C + H_C + 48 + 24 + 74; H_AB = 190;   % (A), (B): above the titles of (C) and their own two-line x labels
-H = Y_AB + H_AB + 30 + 18;                 % the title of (A), and its letter
+% The title of (A), and its letter: 26 px above them since the letters are
+% 17 pt bold (Neuron style, 2026-12-03); with 18 px the top of A and B was
+% cut off at the canvas edge.
+H = Y_AB + H_AB + 30 + 26;
 fig = T.canvas(W, H, cfg.visible);
 
 % (A): the lambda_1 panel of the tau sweep (its first figure).

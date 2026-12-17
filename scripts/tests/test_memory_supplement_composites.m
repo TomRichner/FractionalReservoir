@@ -25,7 +25,8 @@
 %      row name is refused.
 %   2. composite_tools: copy keeps the pixel positions and the legend with
 %      its axes; place maps a block's bounding box onto the rectangle; grid
-%      reads rows and columns; letter writes '(A)'; condition_title gives
+%      reads rows and columns; letter writes 'A', bold, letter_fs (the
+%      Neuron style since 2026-12-03); condition_title gives
 %      sentence case, on two lines when asked.
 %   3. every composite builds with save false (one figure, its panel
 %      letters, out.panels naming a source for each letter, no file) and
@@ -105,8 +106,9 @@ P = vertcat(C.axes.Position);
 box = [min(P(:, 1)), min(P(:, 2)), max(P(:, 1) + P(:, 3)) - min(P(:, 1)), max(P(:, 2) + P(:, 4)) - min(P(:, 2))];
 n_fail = n_fail + check(max(abs(box - [100 50 700 400])) < 1e-6, 'tools: place maps the block''s bounding box onto the rectangle');
 h = T.letter(C.axes(1), 'A');
-n_fail = n_fail + check(strcmp(h.String, '(A)') && h.FontSize == 14 && strcmp(h.FontWeight, 'normal'), ...
-    'tools: the panel letter is ''(A)'', 14 pt, normal weight');
+st_l = manuscript_style();
+n_fail = n_fail + check(strcmp(h.String, 'A') && h.FontSize == st_l.letter_fs && strcmp(h.FontWeight, 'bold') && ...
+    strcmp(h.Tag, 'panel_letter_A'), sprintf('tools: the panel letter is ''A'', %g pt, bold (Neuron style)', st_l.letter_fs));
 tl = T.condition_title('sfa3_stdc2', true);
 n_fail = n_fail + check(strcmp(T.condition_title('no_adaptation'), 'No adaptation') && ...
     isequal(tl, {'Multiple-timescale', 'adaptation'}), 'tools: condition titles in sentence case, two lines when asked');
@@ -165,7 +167,7 @@ for j = 1:size(jobs, 1)
         n_fail = n_fail + check(false, sprintf('%s builds (save false): %s', name, err.message));
         continue
     end
-    found = sort(arrayfun(@(t) t.String(2), findall(o.figs, 'Tag', 'composite_panel_letter'))');
+    found = sort(arrayfun(@(t) t.String, findall(o.figs, '-regexp', 'Tag', '^panel_letter_'))');   % bare capitals since 2026-12-03
     ok = isscalar(o.figs) && isgraphics(o.figs) && isequal(found, letters) && isempty(o.files) && ...
         isequal(sort(fieldnames(o.panels))', num2cell(letters));
     n_fail = n_fail + check(ok, sprintf('%s builds: one figure, letters %s, a source named for each, no file', name, letters));
