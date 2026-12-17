@@ -2,8 +2,10 @@ function [t, Y] = sde_fixed_step(odefun, tspan, y0, ~, noise, scheme)
 %SDE_FIXED_STEP Fixed-step SDE integrators for ADDITIVE noise.
 %   [t, Y] = sde_fixed_step(odefun, tspan, y0, opts, noise, scheme)
 %
-%   Integrates   dy = f(t,y) dt + sigma dW   where sigma is a constant scalar
-%   applied to the state components named by noise.idx. Same call shape as
+%   Integrates   dy = f(t,y) dt + sigma dW   where sigma is constant in time
+%   and state: one scalar for all the state components named by noise.idx,
+%   or one coefficient per component (a per-neuron dendritic time constant
+%   in SRNNCellTypePairs gives neuron i sigma_u / tau_i). Same call shape as
 %   ode_rk4 plus the two trailing arguments; the odeset options are accepted
 %   for signature compatibility and IGNORED (fixed step, no tolerances).
 %
@@ -47,7 +49,8 @@ function [t, Y] = sde_fixed_step(odefun, tspan, y0, ~, noise, scheme)
 %                 adjacent fine-step columns (exact for Brownian increments).
 %     .t0, .fs    absolute time of column 1, and the sampling rate the columns
 %                 are laid out on.
-%     .sigma      scalar diffusion coefficient (already in raw dy/dt units).
+%     .sigma      diffusion coefficient (already in raw dy/dt units): a
+%                 scalar, or a column with one value per row of idx.
 %     .idx        state indices that receive noise.
 %
 %   ABSOLUTE-TIME INDEXING is what makes Benettin work. Columns are addressed
@@ -100,7 +103,7 @@ function [t, Y] = sde_fixed_step(odefun, tspan, y0, ~, noise, scheme)
                 char(string(scheme)));
     end
 
-    has_noise = ~isempty(noise) && noise.sigma ~= 0;
+    has_noise = ~isempty(noise) && any(noise.sigma ~= 0);
     i0 = 1; idx = []; s = 0;
     if has_noise
         sde_fixed_step_check_noise(noise, t);
@@ -137,8 +140,10 @@ function [t, Y] = sde_fixed_step(odefun, tspan, y0, ~, noise, scheme)
         j  = i0 + k - 1;
         if has_noise
             rh = sqrt(h);
-            dW = (s * rh) * noise.xi1(:, j);
-            dZ = (s * rh) * noise.xi2(:, j);
+            % .* so that a column s scales row i by s_i; for a scalar s
+            % it is the product it always was, to the bit.
+            dW = (s * rh) .* noise.xi1(:, j);
+            dZ = (s * rh) .* noise.xi2(:, j);
         end
 
         switch scheme_code
@@ -212,6 +217,12 @@ function sde_fixed_step_check_noise(noise, t)
         error('sde_fixed_step:BadNoiseStruct', ...
             'noise.xi1 and noise.xi2 must be the same size ([%s] vs [%s]).', ...
             num2str(size(noise.xi1)), num2str(size(noise.xi2)));
+    end
+    if ~isscalar(noise.sigma) && ~(iscolumn(noise.sigma) && numel(noise.sigma) == numel(noise.idx))
+        error('sde_fixed_step:BadNoiseStruct', ...
+            ['noise.sigma must be a scalar or a column with one coefficient per ' ...
+             'noise-driven state (%d); it is [%s].'], ...
+            numel(noise.idx), num2str(size(noise.sigma)));
     end
     if size(noise.xi1, 1) ~= numel(noise.idx)
         error('sde_fixed_step:BadNoiseStruct', ...

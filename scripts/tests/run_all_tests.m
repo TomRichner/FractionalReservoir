@@ -139,6 +139,8 @@ function names = slow_test_names()
         'test_lyapunov_topk'                % 165 s  top-K against the ode45 full-spectrum QR reference
         'test_sensitivity_refactor'         %  61 s  two sensitivity sweeps on a parallel pool
         'test_benettin_vs_qr'               %  50 s  SRNNModel2, n = 300, both methods
+        'test_tau_d_two_halves'             % 110 s  per-neuron tau_d: a block-diagonal network against its two halves, QR at N = 120 and 80 (MacBook, 2026-12-09)
+        'test_tau_d_lyapunov'               %  64 s  per-neuron tau_d: QR, top-K and Benettin on three small networks with a spread (MacBook, 2026-12-09)
         'test_select_conditions_figure'     % 120 s  cfg.conditions end to end on fig_lle_vs_rate; reads data/regression_fast/reference_post_refactor (SKIPs without it)
         'test_sweep_figures_conditions'     %  66 s  the sweep figures with a selection of conditions; needs the same regression run
         'test_RMTBlocks_predictions'        %  37 s  eigenvalue statistics over many draws

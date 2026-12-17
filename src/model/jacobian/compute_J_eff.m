@@ -53,6 +53,9 @@ function J_eff = compute_J_eff(S, params)
     n = params.n;
     W = params.W;
     tau_d = params.tau_d;
+    % One time constant is assumed below ((-I + W G) / tau_d); a per-neuron
+    % tau_d of SRNNCellTypePairs is refused, not averaged.
+    SRNNCellTypePairs.require_scalar_tau_d(tau_d, 'compute_J_eff');
     
     % Get adaptation scaling parameters
     if isfield(params, 'c_E')
