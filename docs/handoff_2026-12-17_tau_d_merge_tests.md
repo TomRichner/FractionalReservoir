@@ -96,7 +96,20 @@ Return with `git checkout main`.
 
 ## What was checked on the Mac mini
 
-See the top entry of `docs/WORKLOG.md`.
+All finished on the merged code:
+
+- With the spread off, every saved value of three regression runs
+  (3,950) is identical to the code's before the merge.
+- The paper's multiple-timescale network has no spread and one `tau_d`
+  of 0.1 s.
+- The three `tau_d` test files pass.
+- Quick suite: 108 of 112 pass. The other four also failed on this Mac
+  before the merge: `test_regression_rapid`, `_rapid_chain` and
+  `_rapid_release`, with the same number of differing rows as before
+  (283, 429, 422), and `test_release_noise_model`. **On the work PC these
+  four are expected to pass.**
+
+Details: the entry of 2026-12-17 in `docs/WORKLOG.md`.
 
 ## When done
 
