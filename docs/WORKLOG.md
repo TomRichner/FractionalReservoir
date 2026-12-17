@@ -32,6 +32,15 @@ Entry template:
 **Next:** ...
 ```
 
+## 2026-12-17 14:00 (`tau-d-per-neuron` merged into `main`; Mac mini)
+
+**Issues touched:** none.
+**Commits:** `492b6af` (main into the branch), the merge into `main`, and this entry with the handoff note. `main` before the merge is tagged `pre-tau-d-merge` (`b6b46f5`).
+**Done:** the branch is in `main`, with the per-neuron `tau_d` off by default. The only conflict was this file.
+**Verified** (Mac mini, R2026b, `pool_set(0)`, code of `492b6af`): `regression_local_baseline('check', ...)` 3,950 leaves identical to the outputs kept from `5d7127e`; the paper preset's `sfa3_stdc2` network has no spread and a scalar `tau_d` of 0.1; `test_SRNNCellTypePairs_tau_d` passes.
+**Not verified / known gaps:** the other two `tau_d` tests and the quick suite were still running at the push, which Tom asked for; their result is added below when they finish. **The byte-exact and stages tiers and the paper run have not been run on the merged code**: they need the work PC. `docs/handoff_2026-12-17_tau_d_merge_tests.md` says which and how.
+**Next:** Tom runs the handoff note's tests on the work PC.
+
 ## 2026-12-09 17:45 (a per-neuron dendritic time constant in `SRNNCellTypePairs`; worker for the lead of `post-train-ephys`, branch `tau-d-per-neuron`, MacBook)
 
 **Issues touched:** none (no issue opened; the plan is `../post-train-ephys/docs/worklog/2026-12-09-matlab-tau-d-per-neuron-plan.md`, approved by Tom 2026-12-09).
