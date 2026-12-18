@@ -1,0 +1,123 @@
+{
+  "stage": "outlier_spectra",
+  "plan": "tiny",
+  "plan_sha256": "8b1bfd0088b40863b68a6526dd3df87953451f89cc2de794825c1d1bbff593be",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 22.110579375,
+    "release": "2026b",
+    "commit": "4b163da1b8f17503f7c2ade10028a972ac858cc9",
+    "dirty": false,
+    "made": "2026-12-18 04:50",
+    "files": [
+      {
+        "file": "outlier_spectra/ospec_index.mat",
+        "bytes": 83048,
+        "sha256": "3974125e06fff556cabe0ffa89a5f3b2db5ff1dd04da1b98c6ea00bf3efe1c73"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_no_adaptation_s7-8.mat",
+        "bytes": 12260,
+        "sha256": "84d5505fdbaac27a85a4ffb1257bf47736e347310d95a3b59b1cb316f9af272a"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_sfa1_std1_s7-8.mat",
+        "bytes": 42159,
+        "sha256": "0dc119230858451ab2dde29d69266a9b157b6e407651b472dfbd83f78cbdc7f4"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_sfa3_stdc2_s7-8.mat",
+        "bytes": 50338,
+        "sha256": "3d7c1458647e3a53c6945d0c3040a483d849fc75ce1b5418d18e09eda4e8974d"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_no_adaptation_s7-8.mat",
+        "bytes": 18084,
+        "sha256": "b57449cdd1ad31a907cb7af325b9057ef17549ec829632d14bacdc3a7ba8eb79"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_sfa1_std1_s7-8.mat",
+        "bytes": 30927,
+        "sha256": "9b2f756fe82e5575db3b9772b74fb7fe3212b182048ea110307562f04b518d26"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_sfa3_stdc2_s7-8.mat",
+        "bytes": 32104,
+        "sha256": "295054e5b975dedc373dd267724587109364fa8f8d2c7e04188250d12247c192"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_no_adaptation_s7-8.mat",
+        "bytes": 13027,
+        "sha256": "f3c02405d395b94b47f32dfafe016d47a047b856ad0be93b6c49a914182b2aaf"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_sfa1_std1_s7-8.mat",
+        "bytes": 34906,
+        "sha256": "d2380525f47eecc74c34e66d4c89e38567dafd65ad9ef808f8822ea4136fbb1f"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_sfa3_stdc2_s7-8.mat",
+        "bytes": 41751,
+        "sha256": "151eaa6b1bcd541570449d7c4d7b43f319ac7fee2472070a37f38d2fdd505e98"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_no_adaptation_s1-2.mat",
+        "bytes": 30419,
+        "sha256": "8274c794c53be42426c5e6de34d41878a621fdb51d20aa393ed0d525248bcc8f"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_sfa1_std1_s1-2.mat",
+        "bytes": 47313,
+        "sha256": "1be67d308b8df7bdd9366a765e32c2ce30dea8f475a1a0897f7efb7ca23dcd79"
+      },
+      {
+        "file": "outlier_spectra/ospec_reference_sfa3_stdc2_s1-2.mat",
+        "bytes": 54001,
+        "sha256": "57361038e81e2f785f295d388a6eec824b43e251a8f4f376603bf6f01c3811bb"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_no_adaptation_s1-2.mat",
+        "bytes": 13611,
+        "sha256": "bb85cfdfe56fa9cbd6683fb65e00b993de60f5455248c017e415f2a8a840064a"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_sfa1_std1_s1-2.mat",
+        "bytes": 31833,
+        "sha256": "1e7b1d3ce29d7e7c3912b5829755b9b001cbdda6cdaa6bed3cd03714787d95fb"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p25_sfa3_stdc2_s1-2.mat",
+        "bytes": 32847,
+        "sha256": "87e80ec2fe15f7df1d9ae9d952d21df22db07ff11e90e0c6157315a89a4fa3b5"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_no_adaptation_s1-2.mat",
+        "bytes": 13766,
+        "sha256": "6738f2b338b36eeef5c4391a73e1a3cea096dd478d795b60d356b28c8368bf73"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_sfa1_std1_s1-2.mat",
+        "bytes": 37350,
+        "sha256": "0d729eebc571895263c91131c05b837a4d3f6ac3a2e53acd65b14de8108ed218"
+      },
+      {
+        "file": "outlier_spectra/ospec_EEx1p5_sfa3_stdc2_s1-2.mat",
+        "bytes": 42656,
+        "sha256": "e9c9668b9c9161b80581d9dbbadc5ef36b0b293003bf2d8ada59c3b6ce8dfc08"
+      }
+    ],
+    "rust_fixture": "export_stage_outlier_spectra"
+  },
+  "rust": {
+    "seconds": 0.58748554166666667,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_outlier/release/fracres",
+    "commit": "d93c3663e890373399bf5130a12aa99b377ef42f",
+    "made": "2026-12-18 04:50",
+    "files": {
+      "file": "outlier_spectra/outlier_spectra.h5",
+      "bytes": 1.907156E+6,
+      "sha256": "7a13eef7719fb54755f68ba91e727df7f881c57ed9d4b6c9019749ad6189fc3a"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "outlier_structures",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of outlier_structures: 40 neurons, five networks, three conditions, two seeds, a window of 1 s sampled every 0.05 s after 6 s of settling; 30 planned runs of which 18 are made.",
+    "One network per target: lrA1p5W0p0 (low rank, real), lrA1p4W1p0 (low rank, rotating), reference on the weight seed [27 28] with no outlier intended (rightmost; its second seed is a noise realization, the name's -noise1 token), EEx1p5 (block means), ind200 on the weight seed [25 26] with an expected local outlier.",
+    "The structural check is loosened (check_tol 0.25, check_min_re 0.95) so that at 40 neurons it passes some draws and fails others: lrA1p5W0p0 and EEx1p5 pass on [7 8] and fail on [1 2], lrA1p4W1p0 passes on both, ind200 fails (all its runs are skipped: the rows of runs_table without a file).",
+    "The four networks that run are the gallery structures of plans/tiny/concept_examples.json (EE_up, local_outlier, lowrank_rot, lowrank_real), which is what S7 B draws."
+  ],
+  "floors": [
+    "MATLAB's plan and the crate: n_override at least 20; dt_mode above 0",
+    "S7 B: at least one finished run, and at least one gallery structure of concept_examples of the same run folder among this stage's keys (key = name, or name_w<seed>)",
+    "at the stage's own check (15 %, 1.05 R) only the two low-rank networks pass at 40 neurons and block-mean networks pass from about 80: the check's two knobs are part of this plan"
+  ],
+  "settings": {
+    "n_override": 40,
+    "networks": [
+      {
+        "name": "lrA1p5W0p0",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "lrA1p4W1p0",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "reference",
+        "weight_seed": [
+          27,
+          28
+        ],
+        "expect": "none"
+      },
+      {
+        "name": "EEx1p5",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "ind200",
+        "weight_seed": [
+          25,
+          26
+        ],
+        "expect": [
+          1.16,
+          0.64
+        ]
+      }
+    ],
+    "n_seeds": 2,
+    "T_settle": 6,
+    "window_s": 1,
+    "n_cal": 2,
+    "n_null": 5,
+    "n_shuffle": 3,
+    "n_keep": 8,
+    "k_full": 6,
+    "check_tol": 0.25,
+    "check_min_re": 0.95
+  }
+}

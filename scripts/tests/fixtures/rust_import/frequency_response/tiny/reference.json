@@ -1,0 +1,31 @@
+{
+  "stage": "frequency_response",
+  "plan": "tiny",
+  "plan_sha256": "b9d6e84e95c56689f852461af3f531ff3cdd4cafd637cc996efb3c58cd47aad6",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 3.966220125,
+    "release": "2026b",
+    "commit": "4b163da1b8f17503f7c2ade10028a972ac858cc9",
+    "dirty": false,
+    "made": "2026-12-18 04:51",
+    "files": {
+      "file": "frequency_response/frequency_response_data.mat",
+      "bytes": 1.545352E+6,
+      "sha256": "c5d209b2586816ba22dcbf1da97e3ea6128c1584bda25db16ea315992bf037c4"
+    },
+    "rust_fixture": "export_stage_frequency_response"
+  },
+  "rust": {
+    "seconds": 0.21059275,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_outlier/release/fracres",
+    "commit": "d93c3663e890373399bf5130a12aa99b377ef42f",
+    "made": "2026-12-18 04:51",
+    "files": {
+      "file": "frequency_response/frequency_response.h5",
+      "bytes": 1.369473E+6,
+      "sha256": "ba16c47365c443619ea7dc7bc316c6a305e63b86feda45c9034f62b06fac8b1e"
+    }
+  }
+}

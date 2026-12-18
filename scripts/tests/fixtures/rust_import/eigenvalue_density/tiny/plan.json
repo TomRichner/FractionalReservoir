@@ -1,0 +1,14 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "eigenvalue_density",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of eigenvalue_density: the stage takes no setting (MATLAB's plan refuses any); its sizes are those of the outlier_spectra file of the same run folder (plans/tiny/outlier_spectra.json: 18 runs, 2 calibration states each).",
+    "Runs with the dense spectra (reference, EEx1p5) and without (EEx1p25: the counts on the full Jacobian are NaN)."
+  ],
+  "floors": [
+    "S8: the networks reference and EEx1p5, every condition of the bundle for both; tau_d 0.1"
+  ],
+  "settings": {}
+}
