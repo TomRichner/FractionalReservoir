@@ -20,12 +20,22 @@ function [ok, leaves] = rust_import_compare(stage, ref, new, opts)
 %     (regression_tol_compare reports a 'new' leaf and passes it, which is
 %     right for a model that gains fields and wrong for an importer: a
 %     misnamed field would pass as one missing leaf and one new one);
-%   - the excluded leaves are neither compared nor counted as missing.
+%   - the excluded leaves are neither compared nor counted as missing;
+%   - a leaf of a class the crate measures against the larger of the value
+%     and 1 (the stage's unit_one) is held to that unit where the leaf is
+%     smaller than 1.
 %
 % Name-value options
 %   stable    key prefixes of the runs the plan expects to be stable
 %             ('examples(1)', 'kicked'): the class STATE is STATE_STABLE
-%             under them and STATE_CHAOTIC elsewhere. Default: none.
+%             under them and STATE_CHAOTIC elsewhere, and likewise every
+%             class X the profile has as X_STABLE and X_CHAOTIC (MEASURE).
+%             Default: none.
+%   stable_regexp  the same as regular expressions of key prefixes, taken
+%             as written ('sweep_\w+\.psa\.results_contracting'). Keep the
+%             expression SHORT: it is matched against every leaf, and one
+%             that lists hundreds of jobs takes a quarter of a millisecond
+%             a leaf. Default: none.
 %   verbose   print the summary (default true)
 %
 % Prints one line per class (leaves, the worst relative difference, the
@@ -38,6 +48,7 @@ arguments
     ref (1,1) struct
     new (1,1) struct
     opts.stable cell = {}
+    opts.stable_regexp cell = {}
     opts.verbose (1,1) logical = true
 end
 P = rust_import_tol_settings(stage);
@@ -55,16 +66,20 @@ T.anchor_superseded = cell(0, 2);
 override = cell(0, 2); class_of = cell(0, 2);
 for k = 1:size(rows.classes, 1)
     [pattern, name] = rows.classes{k, :};
-    if strcmp(name, 'STATE')
-        for j = 1:numel(opts.stable)
-            % The prefix, anything below it, then the class's own pattern,
-            % which begins at a field ('\.name'). (Alternatives, not a
-            % bracket set: MATLAB's regexp misreads '[.({]' inside a group.)
-            scoped = ['^' regexptranslate('escape', opts.stable{j}) '(\..*|\(.*|\{.*)?' strip_anchor(pattern)];
-            override(end + 1, :) = {scoped, P.class.STATE_STABLE}; %#ok<AGROW>
-            class_of(end + 1, :) = {scoped, 'STATE_STABLE'}; %#ok<AGROW>
+    if isfield(P.class, [name '_STABLE'])
+        if ~isempty(opts.stable) || ~isempty(opts.stable_regexp)
+            % Any of the prefixes, anything below it, then the class's own
+            % pattern, which begins at a field ('\.name'). One expression
+            % for all prefixes: a sweep has a prefix per job. (Alternatives,
+            % not a bracket set: MATLAB's regexp misreads '[.({]' inside a
+            % group.)
+            prefixes = strjoin([cellfun(@(p) regexptranslate('escape', p), opts.stable, 'UniformOutput', false), ...
+                opts.stable_regexp], '|');
+            scoped = ['^(?:' prefixes ')(\..*|\(.*|\{.*)?' strip_anchor(pattern)];
+            override(end + 1, :) = {scoped, P.class.([name '_STABLE'])}; %#ok<AGROW>
+            class_of(end + 1, :) = {scoped, [name '_STABLE']}; %#ok<AGROW>
         end
-        name = 'STATE_CHAOTIC';
+        name = [name '_CHAOTIC']; %#ok<AGROW>
     end
     override(end + 1, :) = {pattern, P.class.(name)}; %#ok<AGROW>
     class_of(end + 1, :) = {pattern, name}; %#ok<AGROW>
@@ -73,22 +88,41 @@ T.override = override;
 
 [~, leaves] = regression_tol_compare(ref, new, 'settings', T, 'verbose', false);
 leaves.class = repmat({'exact'}, height(leaves), 1);
+% A pattern at a time over all keys (a sweep has thousands of leaves): the
+% first class row that matches a key is its class, the first excluded row
+% that matches takes it out.
+hit = @(pattern) ~cellfun(@isempty, regexp(leaves.key, pattern, 'once', 'start'));
+unclassed = true(height(leaves), 1);
+for j = 1:size(class_of, 1)
+    at = unclassed & hit(class_of{j, 1});
+    leaves.class(at) = class_of(j, 2);
+    unclassed = unclassed & ~at;
+end
+extra = strcmp(leaves.status, 'new');
+leaves.status(extra) = {'FAIL'};
+leaves.detail(extra) = {'in the import, not in MATLAB''s file'};
+kept = true(height(leaves), 1);
+for j = 1:size(rows.excluded, 1)
+    at = kept & hit(rows.excluded{j, 1});
+    leaves.status(at) = {'excluded'};
+    leaves.detail(at) = rows.excluded(j, 2);
+    leaves.class(at) = {'excluded'};
+    kept = kept & ~at;
+end
+% The classes the crate measures against the larger of the value and 1
+% (the stage's unit_one): a leaf of one that the tier's rule failed passes when its
+% largest absolute difference is within the class's tolerance, which is
+% that rule at its tightest (the unit is at least 1). A sweep's job that
+% has a gap of 1.8e-15 per second between two equal exponents is the case:
+% rounding on both sides, a hundred percent of itself.
+unit_one = {};
+if isfield(rows, 'unit_one'); unit_one = rows.unit_one; end
 for k = 1:height(leaves)
-    key = leaves.key{k};
-    for j = 1:size(class_of, 1)
-        if ~isempty(regexp(key, class_of{j, 1}, 'once')); leaves.class{k} = class_of{j, 2}; break; end
-    end
-    if strcmp(leaves.status{k}, 'new')
-        leaves.status{k} = 'FAIL';
-        leaves.detail{k} = 'in the import, not in MATLAB''s file';
-    end
-    for j = 1:size(rows.excluded, 1)
-        if ~isempty(regexp(key, rows.excluded{j, 1}, 'once'))
-            leaves.status{k} = 'excluded';
-            leaves.detail{k} = rows.excluded{j, 2};
-            leaves.class{k} = 'excluded';
-            break
-        end
+    if strcmp(leaves.status{k}, 'FAIL') && ismember(leaves.class{k}, unit_one) && ...
+            isfinite(leaves.max_abs(k)) && leaves.max_abs(k) <= P.class.(leaves.class{k})
+        leaves.status{k} = 'pass';
+        leaves.detail{k} = sprintf('within %.0e of a unit of 1: |difference| %.3e (the leaf is smaller than 1)', ...
+            P.class.(leaves.class{k}), leaves.max_abs(k));
     end
 end
 bad = ismember(leaves.status, {'FAIL', 'missing'});
@@ -107,9 +141,17 @@ if opts.verbose
         fprintf('  %-14s %4d leaves  worst relative difference %.1e  (allowed %.0e)  %d FAIL\n', names{k}, height(L), ...
             worst, tol, nnz(ismember(L.status, {'FAIL', 'missing'})));
     end
+    % The excluded leaves by reason (a sweep has two per job): how many,
+    % and the first.
     X = leaves(strcmp(leaves.status, 'excluded'), :);
-    for k = 1:height(X)
-        fprintf('  excluded       %s: %s\n', X.key{k}, X.detail{k});
+    reasons = unique(X.detail, 'stable');
+    for k = 1:numel(reasons)
+        at = find(strcmp(X.detail, reasons{k}));
+        if isscalar(at)
+            fprintf('  excluded       %s: %s\n', X.key{at}, reasons{k});
+        else
+            fprintf('  excluded       %d leaves (%s, ...): %s\n', numel(at), X.key{at(1)}, reasons{k});
+        end
     end
     F = leaves(bad, :);
     for k = 1:min(height(F), 40)

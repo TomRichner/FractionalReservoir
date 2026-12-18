@@ -40,23 +40,54 @@ function P = rust_import_tol_settings(stage)
 %   EIGENVALUE     1e-9   an eigenvalue of a nonsymmetric matrix, relative
 %                         to the extent of its spectrum (the leaf's largest
 %                         modulus, which is this tier's rule)
+%   MEASURE_STABLE  1e-9  a measure a sweep keeps of a job that contracts
+%                         (lambda_1 < 0 in MATLAB): an exponent, a function
+%                         of the spectrum, a share of the leading vector, a
+%                         mean rate, a local rate; and a median or extreme
+%                         of those over jobs
+%   MEASURE_CHAOTIC 1e-6  the same of a job that does not contract: the
+%                         sweeps cross into chaos, and over the 4 s of a
+%                         tiny job a rounding difference grows by
+%                         exp(4 lambda_1)
+%   RATIO_OF_COUNTS 1e-12 a ratio of two counts (the share of intervals
+%                         with a positive local rate, the mean length of
+%                         its positive runs)
+%   GRID_TIME      1e-9   a time of a grid formed by two arithmetics (the
+%                         start of each interval of the Lyapunov window)
 % The crate measures some classes against max(|value|, 1) and this tier
 % against the leaf's largest magnitude; for the leaves below the two differ
 % by less than a factor of ten either way, far inside the margins seen
 % (differences of 1e-15 to 1e-12).
+%
+% THE UNIT OF A MEASURE (a stage's unit_one, below). The crate holds a
+% sweep's MEASURE_STABLE and MEASURE_CHAOTIC relative to the LARGER OF THE
+% VALUE AND 1 (per second, or a share): a measure of a job is a rate of
+% order one, and some are zero up to rounding (the gap between two equal
+% exponents of a silent network: 1.8e-15 on one side, 0 on the other). The
+% tier's rule takes the leaf's own magnitude as the unit, under which such
+% a scalar differs by a hundred percent of itself. For the classes a stage
+% names in unit_one, rust_import_compare therefore also passes a leaf whose
+% largest absolute difference is within the class's tolerance: the crate's
+% rule, for a leaf smaller than 1. It is the same number, 1e-9 or 1e-6, of
+% the same unit as in the crate's own test of the stage; a leaf larger than
+% 1 is unaffected, and so is every stage that does not name the class.
 %
 % A STAGE'S ROWS (P.stage.<name>):
 %   classes   n x 2 cell {pattern, class}: a leaf whose key matches the
 %             regular expression takes that class's tolerance (first match
 %             wins). The class 'STATE' is STATE_STABLE under a run the plan
 %             expects to be stable and STATE_CHAOTIC under any other;
-%             rust_import_compare is told which runs are stable. A STATE
+%             rust_import_compare is told which runs are stable. The class
+%             'MEASURE' is split the same way, by job (MEASURE_STABLE,
+%             MEASURE_CHAOTIC). A STATE
 %             pattern begins at a field ('\.x_trace$'), so that it can be
 %             read below a run's key.
 %   spectra   cell of patterns: leaves that are the eigenvalues of one
 %             matrix. Two correct routines return them in different orders,
 %             so the imported ones are matched to MATLAB's, nearest first,
 %             before the comparison (they are compared as a set).
+%   unit_one  (optional) cell of class names measured against the larger
+%             of the value and 1 (above). The sweeps name their measures.
 %   excluded  n x 2 cell {pattern, reason}: leaves that are a property of
 %             the run that made the file, not a result. Not compared,
 %             whichever side has them; counted and printed with the reason.
@@ -69,8 +100,9 @@ function P = rust_import_tol_settings(stage)
 %           import_rust_run
 
 P = struct();
-P.class = struct('STATE_STABLE', 1e-9, 'STATE_CHAOTIC', 1e-6, 'EXPONENT', 1e-9, 'WEIGHT', 1e-12, 'EIGENVALUE', 1e-9);
-STAGES = struct('concept_examples', @concept_examples);
+P.class = struct('STATE_STABLE', 1e-9, 'STATE_CHAOTIC', 1e-6, 'EXPONENT', 1e-9, 'WEIGHT', 1e-12, 'EIGENVALUE', 1e-9, ...
+    'MEASURE_STABLE', 1e-9, 'MEASURE_CHAOTIC', 1e-6, 'RATIO_OF_COUNTS', 1e-12, 'GRID_TIME', 1e-9);
+STAGES = struct('concept_examples', @concept_examples, 'sweeps', @sweeps, 'uncoupled_reference', @uncoupled_reference);
 % The outlier group. Its classes, by the crate's names and values (src/tolerance.rs; tests/regression/ospec.rs
 % says which quantity of a run is of which):
 %   MEASURE_STABLE   1e-9   a gain, a rate, a radius, a statistic of those, of a run with lambda_1 < 0
@@ -95,6 +127,24 @@ STAGES.outlier_spectra = @outlier_spectra_index;
 STAGES.outlier_structures = @outlier_structures_index;
 STAGES.eigenvalue_density = @eigenvalue_density;
 STAGES.frequency_response = @frequency_response;
+% The memory stages: their classes, with the crate's values (tests/regression.rs).
+%   READOUT_SCORE    1e-6   a score of a ridge readout (R^2, memory capacity)
+%                           and what is computed from scores; the readout is
+%                           a regularized least-squares solve of the run's
+%                           states, which the two sides factor differently
+%   HORIZON          1e-12  a memory horizon: a delay of the grid, none but
+%                           the grid's rounding
+%   MEASURE_STABLE   1e-9   a mean rate of a run that contracts
+%   RATIO_OF_COUNTS  1e-12  a count, or a ratio of two counts (a p-value of
+%                           an exact or drawn sign-flip test, a share of
+%                           neurons)
+P.class.READOUT_SCORE = 1e-6;
+P.class.HORIZON = 1e-12;
+P.class.MEASURE_STABLE = 1e-9;
+P.class.RATIO_OF_COUNTS = 1e-12;
+STAGES.memory_capacity = @memory_capacity;
+STAGES.mc_example = @mc_example;
+STAGES.mc_gain_sweep = @mc_gain_sweep;
 % The transient group (eig_heatmap, transient_gain, local_lyapunov, switch_boundary). Its classes, by the crate's
 % names and values (src/tolerance.rs), beside those above:
 %   PROJECTED          1e-9   an entry of the Jacobian projected on the tracked subspace, or of its Gram matrix
@@ -146,6 +196,58 @@ S.spectra = {'\.ev$', '\.K_eig_rate$'};
 S.excluded = { ...
     '^settings\.verbose$', ['how much MATLAB''s stage printed (cfg.verbose): a property of the run, which the ' ...
         'crate has no counterpart of and the importer does not write']};
+end
+
+function S = sweeps()
+% One struct per sweep folder (rust_import_psa_tree: psa, the object as its
+% saveobj struct; summary; results_<condition>; tau_levels) and
+% run_manifest. A job is results.<condition>{config_idx}.
+S = psa_rows();
+S.excluded = [S.excluded; { ...
+    ... % run_manifest.mat: what import_rust_run records of a Rust run, and what run_all_analyses records of MATLAB's.
+    '^run_manifest\.(backend|rust_commit|rust_version|rust_plan|importer_commit)$', ['what made an imported folder ' ...
+        '(the crate, its plan, the importer): MATLAB''s own manifest has no such field']; ...
+    '^run_manifest\.(git_commit|git_commit_short|git_branch|git_dirty|matlab_version|timestamp|master_save_figs)$', ...
+        'a property of the run that made the file (its checkout, release, date, whether figures were saved)'; ...
+    '^run_manifest\.(activation|S_a|S_c|fs|ode_solver)$', ['MATLAB''s manifest repeats these of the preset and the ' ...
+        'bundle; no figure reads them and import_rust_run writes only what the crate recorded']; ...
+    '^run_manifest\.conditions_run', ['the bundle''s conditions: from bundle.json, which a folder of single stages ' ...
+        '(fracres stage) does not have. test_rust_import_figures draws from a bundle and needs them']; ...
+    '^run_manifest\.(sweeps_run|sweeps_skipped)', ['the reference''s manifest was written by run_all_analyses called ' ...
+        'with no sweep (its sweeps take no sizes; make_rust_import_reference), which it records']}];
+end
+
+function S = uncoupled_reference()
+% data: uncoupled_reference_data.mat (ref, settings); sweep: the stage's
+% ParamSpaceAnalysis2 folder.
+S = psa_rows();
+S.classes = [S.classes; { ...
+    ... % ref: per run (with lead_frac_x and mean_rate, classed with the jobs' above) and per gain.
+    '\.(lambda_1|lambda_1_median|lambda_1_min|lambda_1_max|reference)$', 'MEASURE'}];
+S.excluded = [S.excluded; { ...
+    '^data\.settings\.psa_dir$', 'where the sweep''s folder is: a path of the run'; ...
+    '^data\.settings\.minutes$', ['how long MATLAB''s stage took: a property of the run, which the importer does not ' ...
+        'write']}];
+end
+
+function S = psa_rows()
+% The leaves of a ParamSpaceAnalysis2 folder. The grid, the levels, the
+% order of the points, the seeds, the conditions and the model defaults are
+% made by MATLAB's code on both sides and are EXACT (no row); what the
+% crate computed is each job's result.
+S.classes = { ...
+    ['\.(LLE|lambda_2|lambda_gap|h_KS_bits|D_KY|cond_max|lambda_1_drift|p95_finite_0p2s|lead_frac_x|lead_frac_sfa|' ...
+        'lead_frac_std|lead_frac_stf|mean_rate|mean_synaptic_output|local_rate_lead)$'], 'MEASURE'; ...
+    '\.(frac_local_positive|mean_positive_excursion_s)$', 'RATIO_OF_COUNTS'; ...
+    '\.t_lya_lead$', 'GRID_TIME'};
+S.spectra = {};
+S.unit_one = {'MEASURE_STABLE', 'MEASURE_CHAOTIC'};
+S.excluded = { ...
+    '\.run_duration$', 'the wall time of a job'; ...
+    '\.(analysis_start_time|analysis_completed)$', 'when the run began and ended'; ...
+    '\.output_dir$', 'where the run folder is'; ...
+    '\.orth_defect_max$', ['the rounding left by a QR factorization, the routine''s and not the model''s (MATLAB''s ' ...
+        'Householder and the crate''s differ, both a few 1e-15): the tests hold each side''s below 1e-12 instead']};
 end
 
 %% ------------------------------------------------------------------------
@@ -267,6 +369,61 @@ S.excluded = { ...
 end
 
 %% ------------------------------------------------------------------------
+% The memory stages. A pattern that names a field that may hold a cell or a
+% struct ends in (\.|\(|\{|#|$), so that it covers what lies below it and
+% its #size (alternatives, not a bracket set: see rust_import_compare).
+
+function S = memory_capacity()
+% MC_<time>_trials<N>_results.mat: results_all (run_memory_capacity).
+S.classes = { ...
+    ... % Scores of the readout, and the statistics of the scores over the trials (bootstrap intervals
+    ... % included: the same draws on both sides, of numbers that agree to a score's tolerance).
+    '^results_all\.(MC_trials|R2_trials)$', 'READOUT_SCORE'; ...
+    '^results_all\.summary\.(MC_mean|MC_sem|R2_mean)$', 'READOUT_SCORE'; ...
+    '^results_all\.summary\.(MC_ci95|R2_ci95)\.(lo|hi)$', 'READOUT_SCORE'; ...
+    '^results_all\.summary\.stats\(\d+\)\.(mean_diff|cohens_dz)$', 'READOUT_SCORE'; ...
+    '^results_all\.summary\.stats\(\d+\)\.p_perm$', 'RATIO_OF_COUNTS'; ...
+    ... % The horizons: delays of the grid, and their means, spreads and intervals.
+    '^results_all\.H_trials$', 'HORIZON'; ...
+    '^results_all\.summary\.(H_mean|H_sem)$', 'HORIZON'; ...
+    '^results_all\.summary\.H_ci95\.(lo|hi)$', 'HORIZON'};
+S.spectra = {};
+S.excluded = { ...
+    '^results_all\.(run_tag|timestamp)$', ['the time MATLAB''s stage saved (and the file''s name carries): a ' ...
+        'property of the run; the importer takes the crate''s file''s time']; ...
+    '^results_all\.settings\.(f|tau_d|S_c|S_a|activation|std_zero_floor|cell_type_names|c|tau_a|synapse_config)(\.|\(|\{|#|$)', ...
+        ['the probe reservoir''s description of the preset (MATLAB''s object properties), which the crate''s ' ...
+        'file names by preset_name and does not restate; no figure reads it']};
+end
+
+function S = mc_example()
+% mc_example_data.mat (run_memory_capacity_example).
+S.classes = { ...
+    '^results\{\d+\}\.predictions\(\d+\)\.y_pred$', 'READOUT_SCORE'; ...
+    '^results\{\d+\}\.(R2_d|MC)$', 'READOUT_SCORE'; ...
+    '^(MC|R2\{\d+\})$', 'READOUT_SCORE'};
+S.spectra = {};
+S.excluded = { ...
+    '^(base_args|condition_args)(\.|\(|\{|#|$)', ['the name-value cells of the whole preset and of each ' ...
+        'condition that MATLAB''s stage was built from; the crate''s file names the preset (settings.preset_name) ' ...
+        'and the conditions instead, and no figure reads them']};
+end
+
+function S = mc_gain_sweep()
+% mc_gain_sweep_<grid>/mc_gain_sweep/mc_gain_sweep_results.mat, per grid: T and settings
+% (run_mc_gain_sweep_set). The test compares T column by column (<grid>.T.<column>).
+S.classes = { ...
+    '\.T\.(mc_total|R2_delay)$', 'READOUT_SCORE'; ...
+    '\.T\.horizon$', 'HORIZON'; ...
+    '\.T\.(lle_input|lle_noinput)$', 'EXPONENT'; ...
+    '\.T\.(rate_E|rate_I)$', 'MEASURE_STABLE'; ...
+    '\.T\.(frac_pinned|frac_silent)$', 'RATIO_OF_COUNTS'};
+S.spectra = {};
+S.excluded = { ...
+    '\.T\.seconds$', 'the wall time of a run: a property of the machine'; ...
+    '\.settings\.(n_run|n_workers|minutes|git)(\.|\(|\{|#|$)', ['how MATLAB''s run was made (jobs run in that ' ...
+        'call, workers, minutes, its commit), not what it found']};
+end
 % The transient group. Every run of its tiny plans contracts (the reference maker checks expect.stable), but for one
 % network of transient_gain, whose leaves the class STATE holds to STATE_STABLE or STATE_CHAOTIC by what MATLAB found.
 

@@ -1,0 +1,31 @@
+{
+  "stage": "mc_example",
+  "plan": "tiny",
+  "plan_sha256": "78ca37131f835794af3ce0f0a1992c61da455d7cb99e492af61f867c018a8581",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 3.5319199583333334,
+    "release": "2026b",
+    "commit": "67070baf885c41f68b729e1abb3b3e32946f53e3",
+    "dirty": false,
+    "made": "2026-12-18 05:13",
+    "files": {
+      "file": "mc_example/mc_example_data.mat",
+      "bytes": 255864,
+      "sha256": "0432e10fd623d978b6d9874ebd8cd3def8ffd1f370cb210e826446e008e18917"
+    },
+    "rust_fixture": "export_stage_mc_example"
+  },
+  "rust": {
+    "seconds": 0.061405291666666667,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_memory/release/fracres",
+    "commit": "c53342fc314e6d98ad4f540103be97d33141c708",
+    "made": "2026-12-18 05:23",
+    "files": {
+      "file": "mc_example/mc_example.h5",
+      "bytes": 182827,
+      "sha256": "809fb82c34d1a1a724017e071b3e0b2e78771848eb9e6ca56d3b5bd261a9b80b"
+    }
+  }
+}

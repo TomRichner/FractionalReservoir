@@ -33,8 +33,9 @@ function report = import_rust_run(run_dir, opts)
 %                      preset_default_values, make_all_paper_figures):
 %                      preset_name, model_class, run_mode and
 %                      conditions_run, copied from bundle.json (without
-%                      one: preset_name and model_class from a stage file's
-%                      root attributes, and no conditions_run), and what
+%                      one: preset_name, model_class and run_mode from a
+%                      stage file's root attributes, and no conditions_run),
+%                      and what
 %                      made the folder: backend 'rust', rust_commit,
 %                      rust_version, rust_plan, importer_commit,
 %                      matlab_version, timestamp. Fields of MATLAB's
@@ -214,6 +215,10 @@ if isempty(m.preset_name)
         if all(ismember({'preset_name', 'model_class'}, names))
             m.preset_name = char(string(h5readatt(f, '/', 'preset_name')));
             m.model_class = char(string(h5readatt(f, '/', 'model_class')));
+            % The run mode: the stamp every stage file carries.
+            if isempty(m.run_mode) && ismember('fracres_mode', names)
+                m.run_mode = char(string(h5readatt(f, '/', 'fracres_mode')));
+            end
             break
         end
     end

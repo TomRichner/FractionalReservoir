@@ -1,0 +1,31 @@
+{
+  "stage": "memory_capacity",
+  "plan": "drawn",
+  "plan_sha256": "c9c1db9b6e0352389ca1f673c29dc45c5fe975226cb041de3110e02287a3708c",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 18.357118041666666,
+    "release": "2026b",
+    "commit": "67070baf885c41f68b729e1abb3b3e32946f53e3",
+    "dirty": false,
+    "made": "2026-12-18 05:13",
+    "files": {
+      "file": "memory_capacity/MC_sample_hold_20261218_051248_trials5_results.mat",
+      "bytes": 73704,
+      "sha256": "94b484546c907990032def609e02dfddd1a3a8035a258774e4c8b95a6c166311"
+    },
+    "rust_fixture": "export_stage_memory_capacity"
+  },
+  "rust": {
+    "seconds": 0.086374416666666662,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_memory/release/fracres",
+    "commit": "c53342fc314e6d98ad4f540103be97d33141c708",
+    "made": "2026-12-18 05:23",
+    "files": {
+      "file": "memory_capacity/memory_capacity.h5",
+      "bytes": 84609,
+      "sha256": "684c90cc8783db384e491a813789b05283eab1a1d273a059d9d986f67f1ad2ed"
+    }
+  }
+}

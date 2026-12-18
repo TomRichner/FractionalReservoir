@@ -1,0 +1,115 @@
+{
+  "stage": "sweeps",
+  "plan": "tiny",
+  "plan_sha256": "b5189e1204b582c9f783bb805f14a1c4a48ab8ce4a986e5dcbd44ba018fc6426",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 75.142137208333338,
+    "release": "2026b",
+    "commit": "c39a765d05e8746fe7a3470a2e6771b833942639",
+    "dirty": false,
+    "made": "2026-12-18 05:00",
+    "files": [
+      {
+        "file": "run_manifest.mat",
+        "bytes": 771,
+        "sha256": "2d94ec7157d75aab1777dd62140693db506be1afbf1f15add134df8945d8fa7a"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_n_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17530,
+        "sha256": "b581ea0c99df2e61daed079de4f69ba72ec6fdd12cde6e906bd25794cf1db94f"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_f_E_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 16909,
+        "sha256": "18604f5becd5a331990f76a09ab26112a049bf3b4d4aecedda93f9e7e91cf8a3"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_f_E_nLevs_3_dec_18_26_04_59/param_space_summary.mat",
+        "bytes": 130664,
+        "sha256": "9f2164acf3a3cf1515b7a95c318e74bdddb23b50df81bd881cab9ee7653bd9b0"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_level_of_chaos_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17644,
+        "sha256": "17cfd489bc2d807bc70734e17d4d4480d3eb27f1555f3e0705e54474b4332bb7"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_mu_EE_relative_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17714,
+        "sha256": "0fb15863a50f3760238e99105a787c8797c62378aad3f90313dd0fc9d4614cb1"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_mu_EI_relative_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17701,
+        "sha256": "5ace280d824ed696f669b4da65ec51fb98534bc4ebc06e51ed57d9c59fd4993f"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_mu_IE_relative_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17669,
+        "sha256": "e4b95ab45c385e7d4c509dd39959e0a3ce1dcbea7da7cf6fab2d172e0f85882e"
+      },
+      {
+        "file": "1D_sensitivity_sensitivity_mu_II_relative_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 17723,
+        "sha256": "cdaf2fe13454613d855e50df36193cb90076429bff1569f971fcbea3e31a4a4b"
+      },
+      {
+        "file": "tau_sensitivity_tau_timescales_tau_a_EI_max_nLevs_3_dec_18_26_04_59/psa_object.mat",
+        "bytes": 7964,
+        "sha256": "c41f26387f6509613a5ff2e38a7df84654cb2402ae3ef5bd1dab8fae6a347a4b"
+      },
+      {
+        "file": "tau_sensitivity_tau_timescales_tau_a_EI_max_nLevs_3_dec_18_26_04_59/param_space_summary.mat",
+        "bytes": 102568,
+        "sha256": "e5c6ca2995b455e78a2dd75314922f81057ac203ee604f66393e6d7012a4a21e"
+      },
+      {
+        "file": "tau_sensitivity_tau_timescales_tau_a_EI_max_nLevs_3_dec_18_26_04_59/sfa3_stdc2/param_space_results_sfa3_stdc2.mat",
+        "bytes": 97416,
+        "sha256": "07de30e5523e3f4e19d3997eba26a6b4c1b3b348171de525d8e351df1821f9d4"
+      },
+      {
+        "file": "tau_sensitivity_tau_timescales_tau_a_EI_max_nLevs_3_dec_18_26_04_59/tau_levels.mat",
+        "bytes": 497,
+        "sha256": "a07814fa40cb4464eadc89b5e7c2d20b368d5608d07f2a25ec5a24937ac73a4c"
+      },
+      {
+        "file": "tau_sensitivity_tau_timescales_tau_a_EI_max_nLevs_3_dec_18_26_04_59/tau_levels.md",
+        "bytes": 328,
+        "sha256": "22658ec4e71747f8ffd03baae30c1dfe76be86e0d9caea18d37d72b37109d8c5"
+      },
+      {
+        "file": "param_space_nLevs_2_dec_18_26_05_00/psa_object.mat",
+        "bytes": 35643,
+        "sha256": "4c61196b35ee0813f10f9ac605cf380c9b7bf6283652c1a366b44762b2316739"
+      }
+    ],
+    "rust_fixture": "export_stage_sweeps"
+  },
+  "rust": {
+    "seconds": 1.527259375,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_sweeps/release/fracres",
+    "commit": "184af10abec46c2b74fd9f680e5185cbed5128cf",
+    "made": "2026-12-18 05:00",
+    "files": [
+      {
+        "file": "sweeps/sensitivity.h5",
+        "bytes": 537558,
+        "sha256": "4abcf7ab6683611fd5af60d07f6f745641cbb9d436d8cdcf9f73a48e816e0644"
+      },
+      {
+        "file": "sweeps/tau.h5",
+        "bytes": 93288,
+        "sha256": "412f2c4962681a534ac203b045a5bd61018162ff80a01b3d3f6db356dfbb20ec"
+      },
+      {
+        "file": "sweeps/param_space.h5",
+        "bytes": 132550,
+        "sha256": "cf71ef30c30a0e17c6cc364a4aa38266c0bd75c4e68c91e32a74330c1d8328d8"
+      }
+    ]
+  }
+}

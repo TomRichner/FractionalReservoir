@@ -1,0 +1,31 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "sweeps",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of the sweeps stage (docs/Rust_Analyses_Plan.md, section 5): networks of 24 to 56 neurons at in-degree 10, 4 s (the tau sweep 16.5 s), three conditions.",
+    "sensitivity: the seven 1-D sweeps (n rounded to whole neurons, f_E, the gain, the four block means of which two are negative), 3 levels x 2 repetitions, the Lyapunov window stated. The levels cross from contraction into chaos.",
+    "tau: the slowest SFA time constant of the chain alone (the one fully adapted condition of the three), 3 levels x 2 repetitions, the Lyapunov window left to the class default ([15, 16.5] s).",
+    "param_space: a seeded strict subset of the joint grid (12 of 2^7 points, sample seed 7202).",
+    "MATLAB's sweep functions take no sizes: the knobs here are the fields of the run context they read (resolve_run_context: n_levels, n_reps, cfg.n_grid_points, model_defaults), and n_range replaces the range of n that run_sensitivity_analysis and run_param_space_analysis fix at [100, 1000]."
+  ],
+  "floors": [
+    "Figure 3 A, S4: all seven 1-D sweeps, each with a reps axis and at least 2 levels (xlim of the level axis)",
+    "S5 B: in every 1-D sweep a successful job of every condition at the level nearest the PRESET's value (n: 500, so the largest level here)",
+    "S6 A, B: the tau sweep with at least 2 levels, on exactly one of the drawn conditions, by the top-K estimator (lead_frac_sfa)",
+    "Figure 3 C: the multiple-timescale condition needs one bin of rate (width 0.1) holding 3 networks of the joint sample: with none, plot draws no median line (checked in MATLAB R2026b) and fig_main4_connectivity's assert of that line fails. The first 6 points of this sample give it 3 networks in [0.1, 0.2), the 12 here give 6",
+    "crate: n_range above the in-degree (a network of fewer neurons than inputs is a failed job)"
+  ],
+  "settings": {
+    "model": {"n": 40, "indegree": 10, "F_ref_n": 40, "F_ref_indegree": 10, "lya_warmup": 2},
+    "n_range": [24, 56],
+    "sensitivity": {"n_levels": 3, "n_reps": 2, "T_range": [0, 4], "lya_T_interval": [2, 4]},
+    "tau": {"n_levels": 3, "n_reps": 2, "T_range": [0, 16.5], "lya_T_interval": null},
+    "param_space": {"n_levels": 2, "n_grid_points": 12, "T_range": [0, 4], "lya_T_interval": [2, 4]}
+  },
+  "expect": {
+    "contracting_jobs_min": 20,
+    "expanding_jobs_min": 20
+  }
+}
