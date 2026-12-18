@@ -34,7 +34,7 @@ if isempty(file)
     error('rust_stage_copy:NotFound', 'No function %s on the path.', name);
 end
 text = fileread(file);
-copy_name = sprintf('rsc_%s_%d_%s', name, feature('getpid'), char(datetime('now', 'Format', 'HHmmssSSS')));
+copy_name = sprintf('rsc_%s_%d_%s', name, matlabProcessID, char(datetime('now', 'Format', 'HHmmssSSS')));
 copy_name = copy_name(1:min(end, namelengthmax));
 first = regexp(text, '^\s*function[^\n]*', 'match', 'once');
 if isempty(first) || numel(strfind(first, [name '('])) ~= 1

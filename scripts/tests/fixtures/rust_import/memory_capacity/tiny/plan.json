@@ -1,0 +1,22 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "memory_capacity",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of memory_capacity (docs/Rust_Analyses_Plan.md, section 5): five paired trials of the three conditions of 3cond on the noise-free twin resized to 40 neurons at in-degree 20 and gain 0.3, the task at 100 Hz (6 s washout, 60 s training, 30 s test, delays to 4.5 s).",
+    "The network contracts at gain 0.3 (lambda_1 < 0 in every condition: the tiny plan of mc_gain_sweep measures it on networks 3001 and 3002), so the readouts are compared point by point. The lean path MATLAB runs estimates no lambda_1, so the plan has no expect.stable.",
+    "Five trials, so the sign-flip tests enumerate every pattern (the bundle's branch: perm_exact_max_N 20); plans/cases/memory_capacity/drawn.json takes the branch that draws them.",
+    "MATLAB's run_memory_capacity takes no network size and no task length: its lines with these sizes are FractionalReservoir's rust_import_ref_memory_capacity (the knobs model_args and protocol are named after run_mc_gain_sweep's options of those names)."
+  ],
+  "floors": [
+    "Figure 6 A to C: the three conditions of 3cond (fig_main7_memory asserts three memory axes) and at least two conditions for the shape of R2_mean (squeeze); at least one delay",
+    "the readout: more hold samples in training than neurons (60 s / 0.3 s = 200 > 40)",
+    "in-degree 20, not 10: at 10 some networks of 40 have a presynaptic neuron with no weight onto a cell type, and MATLAB's fairness check refuses conditions that differ in their dead states (ISSUES FR-026)"
+  ],
+  "settings": {
+    "n_trials": 5,
+    "model_args": ["n", 40, "indegree", 20, "F_tracks_network", false, "F_ref_n", 40, "F_ref_indegree", 20, "level_of_chaos", 0.3],
+    "protocol": {"T_wash_sec": 6, "T_train_sec": 60, "T_test_sec": 30, "d_max_sec": 4.5, "fs": 100}
+  }
+}

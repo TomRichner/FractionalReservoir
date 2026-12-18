@@ -80,7 +80,7 @@ for v = 1:numel(VARIANTS)
         r.syn_med = g.syn_med.';
         rows{c} = r;
     end
-    results = [rows{:}]; %#ok<NASGU>
+    results = [rows{:}];
     settings = struct('preset_name', R.preset_name, 'display_window', R.display_window, 'step_time', R.step_time, ...
         'step_off', R.step_off, 'step_amplitude', R.step_amplitude, 'neurons_per_type', R.neurons_per_type, ...
         'T_range', R.t_range, 'fs', R.fs, 'seeds', R.seeds, 'protocol', R.protocol, 'lya_method', R.lya_method);
@@ -88,7 +88,7 @@ for v = 1:numel(VARIANTS)
         if isfield(R, f{1}); settings.(f{1}) = R.(f{1}); end
     end
     settings.ode_solver = R.ode_solver;
-    settings.sigma_u = R.sigma_u; %#ok<STRNU>
+    settings.sigma_u = R.sigma_u;
     out_dir = fullfile(run_dir, VARIANTS{v});
     if ~isfolder(out_dir); mkdir(out_dir); end
     file = [VARIANTS{v} '_data.mat'];

@@ -72,7 +72,7 @@ for i = 1:numel(cond_names)
     r.summary = summary(file, c, A, r);
     rows{i} = r;
 end
-results = [rows{:}]; %#ok<NASGU>
+results = [rows{:}];
 
 acceptance = struct('fixed_on', A.acceptance_fixed_on, 'A_slope_free_min', A.A_slope_free_min, ...
     'B_slope_noisy_min', A.B_slope_noisy_min, 'L_abs_diff_max', A.L_abs_diff_max, ...
@@ -86,7 +86,7 @@ settings = struct('preset_name', A.preset_name, 'run_mode', A.run_mode, 'model_c
     'T_small', row(A.T_small), 'lya_small_warmup', A.lya_small_warmup, 'K_small', A.K_small, ...
     'max_restarts', A.max_restarts, 'block_names', {rust_import_text_list(A.families)}, ...
     'n_trials_reshoot', A.n_trials_reshoot, 'n_trials_lle', A.n_trials_lle, 'n_jac', A.n_jac, 'h_jac', A.h_jac, ...
-    'jac_kink_margin', A.jac_kink_margin, 'acceptance', acceptance); %#ok<NASGU>
+    'jac_kink_margin', A.jac_kink_margin, 'acceptance', acceptance);
 
 per = cell(1, numel(cond_names));
 for i = 1:numel(cond_names)
@@ -99,7 +99,7 @@ for i = 1:numel(cond_names)
     per{i} = p;
 end
 verdict = struct('fixed_on', A.acceptance_fixed_on, 'amendments', {rust_import_text_list(A.acceptance_amendments)}, ...
-    'conditions', {cond_names}, 'per_condition', [per{:}], 'all_pass', logical(A.all_pass)); %#ok<NASGU>
+    'conditions', {cond_names}, 'per_condition', [per{:}], 'all_pass', logical(A.all_pass));
 
 out_dir = fullfile(run_dir, FOLDER);
 if ~isfolder(out_dir); mkdir(out_dir); end
