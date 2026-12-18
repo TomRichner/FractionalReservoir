@@ -1,0 +1,19 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "mc_example",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of mc_example: the three conditions of 3cond on seeds [3 4], the network and task of plans/tiny/memory_capacity.json (40 neurons, gain 0.3, 100 Hz, 6 s washout, 60 s training, 30 s test, delays to 4.5 s: 15 delays).",
+    "MATLAB's run_memory_capacity_example takes no network size and no task length: its lines with these sizes are FractionalReservoir's rust_import_ref_mc_example."
+  ],
+  "floors": [
+    "S9 A draws the delays [1 5 10 15] (fig_memory_capacity_example): at least 15 delays, d_max_sec >= 4.5 at T_hold 0.3",
+    "each of those predictions non-empty: at least 10 test columns past the longest delay (30 s / 0.3 s = 100 > 25)",
+    "the full-adaptation condition sfa3_stdc2 among the conditions"
+  ],
+  "settings": {
+    "model_args": ["n", 40, "indegree", 20, "F_tracks_network", false, "F_ref_n", 40, "F_ref_indegree", 20, "level_of_chaos", 0.3],
+    "protocol": {"T_wash_sec": 6, "T_train_sec": 60, "T_test_sec": 30, "d_max_sec": 4.5, "fs": 100}
+  }
+}

@@ -49,7 +49,11 @@ FIGURES = { ...
     ... % The outlier group. S8 reads two stages that read outlier_spectra's file, so the run needs that stage too.
     'fig_main5_grouped',        {'outlier_spectra'}; ...                                               % Figure 4
     'fig_supp7_grouped',        {'outlier_spectra', 'outlier_structures', 'concept_examples'}; ...     % S7
-    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}};      % S8
+    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}; ...   % S8
+    ... % The memory figures; registered by mu7chain_AC_config at fastmedium whatever the run holds (the tau
+    ... % sweep is a condition of the registration, not a file either figure reads).
+    'fig_main7_grouped',        {'memory_capacity', 'mc_example', 'mc_gain_sweep'}; ...   % Figure 6
+    'fig_supp9_grouped',        {'mc_example', 'mc_gain_sweep'}};                         % S9
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;
