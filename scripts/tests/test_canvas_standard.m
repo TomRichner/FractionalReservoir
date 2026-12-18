@@ -5,6 +5,8 @@ function T = test_canvas_standard(names, opts)
 %   test_canvas_standard('fig_main3_grouped')         % a former main figure, by name
 %   test_canvas_standard({'fig_main5_grouped', 'fig_supp6_grouped'})
 %   test_canvas_standard('fig_main2_grouped', 'out_dir', 'figs/p3')
+%   test_canvas_standard(names, 'run_dir', r)        % from another run folder (an imported Rust run)
+%   test_canvas_standard('fig_supp10_grouped', 'ied_run_dir', s)
 %   T = test_canvas_standard(...)                     % the table, no error
 %
 % THE STANDARD (the manuscript repository's
@@ -49,6 +51,17 @@ function T = test_canvas_standard(names, opts)
 %          Figure 8's images hold clinical recordings: they stay under
 %          figs/ and are never added to git.
 %
+% run_dir      a run folder of the main bundle to draw from in place of
+%              data/mu7chain_AC_fast (an imported Rust run, for one: T5,
+%              test_rust_import_figures). Its registry is that of its mode:
+%              run_manifest.mat's run_mode, else 'fast'. Copied first, as
+%              the default run is.
+% ied_run_dir  a run folder of the stimulation bundle in place of
+%              data/IED_model/ied_stim_fast, for S10. Figure 8 is SKIP
+%              with it: its model panels come from a .fig drawn by that
+%              run's own figure pass, which this test does not make.
+% Both empty (the default): the data below, as before the options.
+%
 % THE DATA. data/mu7chain_AC_fast and data/IED_model/ied_stim_fast of this
 % checkout, else of the main checkout. The mu7chain run is COPIED to a
 % temporary folder first, because fig_param_space_allStd writes a prep
@@ -68,6 +81,8 @@ function T = test_canvas_standard(names, opts)
 arguments
     names = {}
     opts.out_dir (1,:) char = ''
+    opts.run_dir (1,:) char = ''
+    opts.ied_run_dir (1,:) char = ''
 end
 
 % Plan 4 (FD-059, 2026-12-01): the seven main figures and the ten
@@ -109,12 +124,26 @@ figs_before = findall(groot, 'Type', 'figure');
 
 ied_names = {'Fig_Main8_Stim', 'fig_supp10_grouped'};
 run_dir = ''; ied_dir = find_run(root, fullfile('data', 'IED_model', 'ied_stim_fast'));
+if ~isempty(opts.ied_run_dir)
+    assert(isfolder(opts.ied_run_dir), 'test_canvas_standard:NoRun', 'No folder %s', opts.ied_run_dir);
+    ied_dir = opts.ied_run_dir;
+end
 if any(~ismember(names, ied_names))
     src = find_run(root, fullfile('data', 'mu7chain_AC_fast'));
+    mode = 'fast';
+    if ~isempty(opts.run_dir)
+        assert(isfolder(opts.run_dir), 'test_canvas_standard:NoRun', 'No folder %s', opts.run_dir);
+        src = opts.run_dir;
+        manifest = fullfile(src, 'run_manifest.mat');
+        if isfile(manifest)
+            M = load(manifest);
+            if isfield(M, 'run_mode') && ~isempty(M.run_mode); mode = char(M.run_mode); end
+        end
+    end
     if ~isempty(src)
         run_dir = fullfile(tmp, 'mu7chain_AC_fast');
         copyfile(src, run_dir);
-        B = mu7chain_AC_config('fast', '3cond');
+        B = mu7chain_AC_config(mode, '3cond');
         reg_names = cellfun(@(e) e.name, B.figures, 'UniformOutput', false);
     end
 end
@@ -130,6 +159,10 @@ for j = 1:n
     t0 = tic;
     try
         if strcmp(name, 'Fig_Main8_Stim')
+            if ~isempty(opts.ied_run_dir)
+                error('test_canvas_standard:Skip', ['Figure 8 is not drawn from a given ied_run_dir (its model ' ...
+                    'panels are a .fig of that run''s own figure pass)']);
+            end
             o = draw_fig8(root, ied_dir, out_dir);
         elseif strcmp(name, 'fig_supp10_grouped')
             o = draw_supp10(ied_dir, out_dir);
