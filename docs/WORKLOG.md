@@ -32,6 +32,14 @@ Entry template:
 **Next:** ...
 ```
 
+## 2026-12-17 22:30 (the Rust and MATLAB split decided; handoff to the Mac mini)
+
+**Issues touched:** none.
+**Commits:** this entry.
+**Done:** Tom decided how the paper pipeline is split: every analysis stage runs in Rust (`../FractionalReservoirRust`), every figure is drawn by the existing figure code here, and an importer in this repository turns each Rust stage file into the `.mat` the MATLAB stage would have written. New analyses are still written in MATLAB first and then ported. A `tau_d` spread of 0.1 goes into a later run. The work moves to the Mac mini (Modal). The record, with what the crate lacks for the current 17 figures, is `docs/handoff_2026-12-17_rust_stages_matlab_figures.md` in the Rust repository.
+**Verified:** nothing was built.
+**Next:** the Mac mini writes the plan and shows it to Tom.
+
 ## 2026-12-17 21:30 (the `tau-d-per-neuron` merge tests on the work PC; worker matlab-opus-4)
 
 **Issues touched:** none.
