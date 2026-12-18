@@ -1,0 +1,22 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "uncoupled_reference",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of uncoupled_reference: the gains 0.01 and 0.05, 2 repetitions, three conditions, on the network of the tiny sweeps plan (40 neurons, in-degree 10, 4 s with lambda_1 over [2, 4] s).",
+    "The knobs are those of uncoupled_reference_stage_plan (cfg.uncoupled_reference): gains, n_reps, model."
+  ],
+  "floors": [
+    "one gain and one repetition; a condition with no successful run at the first gain is an error on both sides",
+    "S6 C reads only the table's numbers from it; the figure draws without the stage"
+  ],
+  "settings": {
+    "gains": [0.01, 0.05],
+    "n_reps": 2,
+    "model": {"n": 40, "indegree": 10, "F_ref_n": 40, "F_ref_indegree": 10, "T_range": [0, 4], "lya_T_interval": [2, 4], "lya_warmup": 2}
+  },
+  "expect": {
+    "stable": ["no_adaptation", "sfa1_std1", "sfa3_stdc2"]
+  }
+}
