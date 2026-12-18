@@ -1,0 +1,24 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "transient_gain",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of transient_gain (docs/Rust_Analyses_Plan.md, section 5): 40 neurons, 12 s, a horizon of 0.5 s, two seed pairs ([1 2], [2 3]), three regular states and at most one onset and one quiet midpoint per network, the bundle's three conditions.",
+    "local_lyapunov's worst-case input step reads this stage's file (plans/tiny/local_lyapunov.json): the same 40 neurons and the seeds [1 2], so that the direction fits; the second seed pair is what the selection of the worst case filters out.",
+    "With adaptation the runs contract; without it the run is as MATLAB finds it (the reference maker records it)."
+  ],
+  "floors": [
+    "MATLAB's stage: duration_s > 10 + 2 horizon_s (the sample window [T/2, T - horizon] after the 5 s of alignment), so 12 s for a horizon of 0.5 s",
+    "Figure 5 F: at least one regular state per condition; horizon_s >= report_dt; the gains positive (a log axis). Its table's window is 2 s; a shorter horizon still draws",
+    "local_lyapunov's worst case: n_override equal to local_lyapunov's (40) and a regular state on the seeds [1 2] in every condition"
+  ],
+  "settings": {
+    "n_override": 40,
+    "duration_s": 12,
+    "horizon_s": 0.5,
+    "n_seeds": 2,
+    "n_regular": 3,
+    "n_excursion": 1
+  }
+}

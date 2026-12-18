@@ -1,0 +1,38 @@
+{
+  "stage": "transient_gain",
+  "plan": "tiny",
+  "plan_sha256": "27a41608808b93855b8c41e19c4d2ee6e773324577482579cc7303ea2ff7b4b7",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 20.37775825,
+    "release": "2026b",
+    "commit": "3a326493b6ef7c5c0ef5624787b97cecbe692b5b",
+    "dirty": false,
+    "made": "2026-12-18 05:53",
+    "files": [
+      {
+        "file": "transient_gain/transient_gain_data.mat",
+        "bytes": 415568,
+        "sha256": "a5674c6c537d3778d2bf9fb464aa838164cc8139339f6793422f098ad068e3b3"
+      },
+      {
+        "file": "transient_gain/transient_gain_trials.mat",
+        "bytes": 425120,
+        "sha256": "5633cd475ae7ef3dfb34e539702c3aaa908f7f099d9f68b3aef00000e2eadb2d"
+      }
+    ],
+    "rust_fixture": "export_stage_transient_gain"
+  },
+  "rust": {
+    "seconds": 0.67357270833333338,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_transient/release/fracres",
+    "commit": "0651e57bd69a9632bf050fa9546fe3863078b365",
+    "made": "2026-12-18 05:57",
+    "files": {
+      "file": "transient_gain/transient_gain.h5",
+      "bytes": 194992,
+      "sha256": "8c7210c4d55cf0ae9009da2d0d2bb444fa77b1c9d6c69e8511dad730fe2e19e5"
+    }
+  }
+}

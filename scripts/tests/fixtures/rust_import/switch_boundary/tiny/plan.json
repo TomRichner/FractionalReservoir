@@ -1,0 +1,38 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "switch_boundary",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of switch_boundary: the local_lyapunov run of plans/tiny/local_lyapunov.json made again (the same knobs, by the names switch_boundary_stage_plan reads, cfg.local_lyapunov_*), with the bundle's input directions and the worst case from the run folder's transient_gain file, and its check against that run's spectra file (match_rtol 1e-9).",
+    "The grid is -40:0.5:10 by 0:0.5:30 (101 x 61 = 6161 points), wider than the bundle's (-30 to 10 by 0 to 18) because the heat maps of 40 neurons reach further: more than one chunk of 2000 of MATLAB's plane_radius, with points left of sigma_min = -8, which the edge ignores."
+  ],
+  "floors": [
+    "the run knobs equal to local_lyapunov's plan, or the stage refuses (TrajectoryMismatch); K is not one of them (the stage makes no Lyapunov pass)",
+    "Figure 5: at least two states, two real parts and two imaginary parts from 0; the grid must cover the heat maps' window (here about -35 to 7 by 0 to 28), or fig_main_transients reaches its warning, whose arguments are not scalars, and fails (MATLAB:warning:nonScalarInput, at -12:0.25:6 by 0:0.25:8)",
+    "not taken here (the regression case alone): no spectra file in the run folder, no input directions, a grid with no point inside (edge NaN)"
+  ],
+  "settings": {
+    "T": 8,
+    "step_duration_s": 1,
+    "warmup_s": 1,
+    "simulation_start_s": -2,
+    "n_override": 40,
+    "spectra_n_samples": 5,
+    "spectra_start_s": 4,
+    "sigma": {
+      "colon": [
+        -40,
+        0.5,
+        10
+      ]
+    },
+    "w": {
+      "colon": [
+        0,
+        0.5,
+        30
+      ]
+    }
+  }
+}
