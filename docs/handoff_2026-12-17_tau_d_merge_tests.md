@@ -3,7 +3,12 @@
 - **Date:** 2026-12-17
 - **From:** the Mac mini, where the merge was made
 - **For:** Tom, or an agent, on the work PC
-- **Status:** **open.** These tests have NOT been run on the merged code.
+- **Status:** **regression tests done and passed; the essential run not completed** (work PC, 2026-12-17, `main` at `4ae7f8f`, pool of 12):
+  1. Byte-exact rapid tiers: 3 of 3 pass, no differences (994, 1,791 and 1,057 leaves; 81, 85 and 45 s).
+  2. Stages tier: pass, 1,246 leaves, no differences, 60 ignored by the reference's own ignore list (2 patterns); no ignore was added by hand (206 s).
+  3. `test_release_noise_model`: pass (33 s).
+  4. Quick suite: 112 of 112 pass (32.6 min).
+  5. `mu7chain_run('essential')`: started 18:57, stopped at Tom's request at 21:27 during `transient_gain` (stage 2 of 12 after the sweeps), not completed; no error up to that point (sweeps and `eig_heatmap` finished). **`mu7chain_run('essential')` now takes several hours** (it runs `transient_gain` and the spectral stages since this note's estimate), so whoever wants that check should plan for it. Partial output: `data/mu7chain_essential_partial_2026-12-17_stopped/`; the earlier complete run is back in `data/mu7chain_essential` and `figs/mu7chain_essential_4cond`.
 
 ## What was merged
 

@@ -32,6 +32,16 @@ Entry template:
 **Next:** ...
 ```
 
+## 2026-12-17 21:30 (the `tau-d-per-neuron` merge tests on the work PC; worker matlab-opus-4)
+
+**Issues touched:** none.
+**Commits:** this entry and the status of `docs/handoff_2026-12-17_tau_d_merge_tests.md`. No code change was needed.
+**Done:** the handoff note's steps 1 to 4 on `main` at `4ae7f8f` (clean tree, R2026a, `pool_set(12)`); step 5 started and stopped at Tom's request.
+**Verified:** (1) `test_regression_rapid`, `_rapid_chain`, `_rapid_release`: 3 of 3 pass, byte-exact, no differences in 994, 1,791 and 1,057 leaves (81, 85, 45 s). (2) `test_regression_stages` with 12 workers: pass, 1,246 leaves, no differences, 60 leaves ignored by the reference's own ignore list (2 patterns), nothing ignored by hand (206 s). (3) `test_release_noise_model`: pass (33 s). (4) `run_all_tests('quick')`: 112 of 112 pass (1,955 s). So the merge moved nothing the byte-exact references see. Logs: `data/tau_d_merge_tests/` (local).
+**Not verified / known gaps:** **the essential pipeline end to end on the merged code.** `mu7chain_run('essential')` ran 18:57 to 21:27 and was stopped by Tom's decision during `transient_gain` (stage 2 of 12 after the sweeps); sweeps (all jobs ok) and `eig_heatmap` had finished with no error, figures were not reached. Reason (Tom): it is the pipeline smoke check, not a regression tier, and essential mode has grown to several hours (it now runs `transient_gain` and the spectral stages). It was stopped by killing the worker's own MATLAB and its pool, since the MCP call could not be interrupted. Partial output: `data/mu7chain_essential_partial_2026-12-17_stopped/` (marker `data/tau_d_merge_tests/essential_stopped.txt`); the complete earlier run is back in `data/mu7chain_essential` and `figs/mu7chain_essential_4cond`. Lowest free memory sampled: 15.3 GB.
+**Raised, not acted on:** in that run the joint param-space batch 1 took 19.5 min against 7.6 min on 2026-11-12 (same seed, same 100 jobs), and the 1-D sweeps about 1.6x longer; not investigated (stages were added since, and machine load is unknown), but worth a timing comparison at `pre-tau-d-merge` if speed matters.
+**Next:** the lead reviews and pushes; whoever wants the essential check plans several hours for it.
+
 ## 2026-12-17 14:00 (`tau-d-per-neuron` merged into `main`; Mac mini)
 
 **Issues touched:** none.
