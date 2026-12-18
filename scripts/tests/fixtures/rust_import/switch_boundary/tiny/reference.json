@@ -1,0 +1,31 @@
+{
+  "stage": "switch_boundary",
+  "plan": "tiny",
+  "plan_sha256": "dc6d4d92048bdae7a0433d5ef913c44478558f101c0b39ba42fd44ff2930311d",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 3.7170995416666668,
+    "release": "2026b",
+    "commit": "3a326493b6ef7c5c0ef5624787b97cecbe692b5b",
+    "dirty": false,
+    "made": "2026-12-18 05:53",
+    "files": {
+      "file": "switch_boundary/switch_boundary_data.mat",
+      "bytes": 321199,
+      "sha256": "101ebffd572d9f9895cf2272bfa7752e8231ab148417e3049b46dabcc4202104"
+    },
+    "rust_fixture": "export_stage_switch_boundary"
+  },
+  "rust": {
+    "seconds": 0.098234666666666665,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_transient/release/fracres",
+    "commit": "0651e57bd69a9632bf050fa9546fe3863078b365",
+    "made": "2026-12-18 05:57",
+    "files": {
+      "file": "switch_boundary/switch_boundary.h5",
+      "bytes": 625094,
+      "sha256": "c06b1477408da2cd27e035a89470a5c7d124940283dabca3497364eeb054dd0d"
+    }
+  }
+}

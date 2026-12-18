@@ -1,0 +1,32 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "eig_heatmap",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of eig_heatmap: the reference network alone (the bundle's examples at essential: Figure 5 reads the reference; the other examples feed an appendix figure and are the crate's regression case small), 40 neurons, the bundle's three conditions, five states.",
+    "The run is fastmedium's, 60 s with the window [30, 60] s: MATLAB's stage takes no length."
+  ],
+  "floors": [
+    "Figure 5 E: at least one sampled state per condition (its percentiles)",
+    "MATLAB's stage: the run's length is the mode's (no override); with the stage's three examples the crate's regression case takes 3.8 s, with the reference alone a third of that",
+    "not taken here (the crate's regression cases small and chaotic): the examples other than the reference, a run that does not contract"
+  ],
+  "settings": {
+    "n_override": 40,
+    "n_samples": 5,
+    "examples": [
+      {
+        "label": "reference",
+        "overrides": {}
+      }
+    ]
+  },
+  "expect": {
+    "stable": [
+      "no_adaptation",
+      "sfa1_std1",
+      "sfa3_stdc2"
+    ]
+  }
+}
