@@ -253,7 +253,7 @@ for c = 1:numel(names)
         if xl(1) < sg(1) || xl(2) > sg(end) || yl(2) > wf(end)
             warning('fig_main_transients:Grid', ...
                 'The switch_boundary grid ([%g, %g] x +-%g) does not cover the heat map''s window of %s ([%g, %g] x +-%g).', ...
-                sg(1), sg(end), wf(end), names{c}, xl, yl(2));
+                sg(1), sg(end), wf(end), names{c}, xl(1), xl(2), yl(2));
         end
         plot(ax, real(zc), imag(zc), '--', 'Color', [0.3 0.3 0.3], 'LineWidth', 1.2, 'Tag', 'boundary_frozen');
         M = contourc(sg, wf, h', [0 0]);
