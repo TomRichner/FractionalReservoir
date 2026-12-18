@@ -40,7 +40,11 @@
 
 FIGURES = { ...
     'fig_main_roadmap_grouped', {'concept_examples'}; ...      % Figure 1
-    'fig_supp3_grouped',        {'concept_examples'}};         % S1
+    'fig_supp3_grouped',        {'concept_examples'}; ...      % S1
+    ... % The outlier group. S8 reads two stages that read outlier_spectra's file, so the run needs that stage too.
+    'fig_main5_grouped',        {'outlier_spectra'}; ...                                               % Figure 4
+    'fig_supp7_grouped',        {'outlier_spectra', 'outlier_structures', 'concept_examples'}; ...     % S7
+    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}};      % S8
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;
