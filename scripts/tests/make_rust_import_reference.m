@@ -87,6 +87,9 @@ MAKERS.outlier_spectra = @run_outlier_spectra;
 MAKERS.outlier_structures = @run_outlier_structures;
 MAKERS.eigenvalue_density = @run_eigenvalue_density;
 MAKERS.frequency_response = @run_frequency_response;
+% The stimulation bundle (ied_stim_config): the plan is laid over its cfg.sim and cfg.burst_mode_stage.
+MAKERS.ied_stim_blocks = @run_ied_stim_blocks;
+MAKERS.burst_mode = @run_burst_mode;
 % A stage that reads another's files: the fixture of the SAME plan name of
 % each stage named here is copied into the run folder first, MATLAB's half
 % before MATLAB's stage and the crate's half before fracres, so that the
@@ -423,6 +426,39 @@ for k = 1:numel(stages)
     end
     copyfile(from, run_dir);
 end
+end
+
+%% ------------------------------------------------------------------------
+% The stimulation bundle. Its stages take the plan through the stimulation
+% bundle's config (ied_stim_config of the plan's mode): rust_plan_cfg lays
+% the plan over cfg.sim and cfg.burst_mode_stage, which a main-bundle cfg
+% is given first (rust_plan_cfg_ied_stim_blocks, rust_plan_cfg_burst_mode).
+
+function files = run_ied_stim_blocks(cfg, run_dir, ~)
+% ied_stim_blocks ITSELF, called as ied_stim_run calls it (every field of
+% cfg.sim as a name-value argument), into run_dir: summary.mat,
+% summary.csv, run_settings.mat and one -v7.3 file per block, the signals
+% of the whole block in each. KEPT, to hold the fixture to a few hundred
+% kB: the three summaries and the block files of the example network (the
+% first seed), which are the ones fig_ied_stim_blocks reads; the other
+% networks' block files differ from them only in their numbers, which
+% summary.mat holds too (the signals apart, which the crate writes for the
+% example network only: test_rust_import_ied_stim_blocks says so).
+args = namedargs2cell(cfg.sim);
+ied_stim_blocks('data_dir', run_dir, args{:});
+L = load(fullfile(run_dir, 'summary.mat'), 'rows');
+example = L.rows.seed(1);
+blocks = L.rows.block(L.rows.seed == example);
+files = [{'summary.mat', 'summary.csv', 'run_settings.mat'}, ...
+    arrayfun(@(b) sprintf('seed%03d_block%d.mat', example, b), blocks(:)', 'UniformOutput', false)];
+end
+
+function files = run_burst_mode(cfg, run_dir, ~)
+% The stage ITSELF on the bundle's config of it: burst_mode_stage_plan,
+% run_burst_mode_stage (no pool: its networks run in the client).
+stage_plan = burst_mode_stage_plan(cfg.burst_mode_stage);
+run_burst_mode_stage(cfg.burst_mode_stage, run_dir, stage_plan);
+files = [{[stage_plan.folder '/burst_mode_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
 end
 
 %% ------------------------------------------------------------------------
