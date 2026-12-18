@@ -82,6 +82,18 @@ end
 
 MAKERS = struct('concept_examples', @run_concept_examples, 'sweeps', @run_sweeps, ...
     'uncoupled_reference', @run_uncoupled_reference);
+% The outlier group (outlier_spectra, outlier_structures, and the two stages that read outlier_spectra's files).
+MAKERS.outlier_spectra = @run_outlier_spectra;
+MAKERS.outlier_structures = @run_outlier_structures;
+MAKERS.eigenvalue_density = @run_eigenvalue_density;
+MAKERS.frequency_response = @run_frequency_response;
+% A stage that reads another's files: the fixture of the SAME plan name of
+% each stage named here is copied into the run folder first, MATLAB's half
+% before MATLAB's stage and the crate's half before fracres, so that the
+% stage reads the kept reference itself and nothing is simulated twice.
+NEEDS = struct();
+NEEDS.eigenvalue_density = {'outlier_spectra'};
+NEEDS.frequency_response = {'outlier_spectra', 'eigenvalue_density'};
 
 entry = rust_import_stages(stage);
 if ~isfield(MAKERS, stage)
@@ -158,6 +170,7 @@ if do_matlab
     save_format = settings().matlab.general.matfile.SaveFormat;
     save_format.TemporaryValue = 'v7';
     restore_format = onCleanup(@() clearTemporaryValue(save_format));
+    if isfield(NEEDS, stage); needed_fixtures(NEEDS.(stage), opts.fixture_root, plan.name, 'matlab', run_dir); end
     t0 = tic;
     files = MAKERS.(stage)(cfg, run_dir, plan);
     seconds = toc(t0);
@@ -187,6 +200,7 @@ if do_rust
     mode_args = '';
     if ~isempty(plan.mode); mode_args = sprintf(' --mode %s', plan.mode); end
     cmd = sprintf('"%s" stage %s --plan "%s"%s --out "%s"', rust_bin, stage, fullfile(fixture, 'plan.json'), mode_args, run_dir);
+    if isfield(NEEDS, stage); needed_fixtures(NEEDS.(stage), opts.fixture_root, plan.name, 'rust', run_dir); end
     t0 = tic;
     [status, text] = system(cmd);
     seconds = toc(t0);
@@ -343,6 +357,71 @@ if results
         full = fullfile(d(k).folder, d(k).name);
         files{end + 1} = strrep(full(numel(root) + 2:end), '\', '/'); %#ok<AGROW>
     end
+end
+end
+
+%% ------------------------------------------------------------------------
+% The outlier group.
+
+function files = run_outlier_spectra(cfg, run_dir, plan)
+stage_plan = outlier_spectra_stage_plan(cfg);
+run_outlier_spectra_stage(cfg, run_dir, stage_plan);
+files = [{[stage_plan.folder '/ospec_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
+expect_stable_runs(run_dir, stage_plan.folder, plan);
+end
+
+function files = run_outlier_structures(cfg, run_dir, plan)
+stage_plan = outlier_structures_stage_plan(cfg);
+run_outlier_structures_stage(cfg, run_dir, stage_plan);
+S = ostruct_load(run_dir, 'measures', false);
+files = [{[stage_plan.folder '/ostruct_index.mat'], [stage_plan.folder '/ospec_index.mat']}, ...
+    strcat([stage_plan.folder '/'], S.runs.file(S.runs.ok)')];
+expect_stable_runs(run_dir, stage_plan.folder, plan);
+end
+
+function files = run_eigenvalue_density(cfg, run_dir, ~)
+% Reads outlier_spectra's files of the same plan name (NEEDS).
+cfg.stages = {'outlier_spectra', 'eigenvalue_density'};
+stage_plan = eigenvalue_density_stage_plan(cfg);
+run_eigenvalue_density_stage(cfg, run_dir, stage_plan);
+files = {[stage_plan.folder '/' stage_plan.data_file]};
+end
+
+function files = run_frequency_response(cfg, run_dir, ~)
+% Reads outlier_spectra's files of the same plan name (NEEDS).
+cfg.stages = {'outlier_spectra', 'frequency_response'};
+stage_plan = frequency_response_stage_plan(cfg);
+run_frequency_response_stage(cfg, run_dir, stage_plan);
+files = {[stage_plan.folder '/' stage_plan.file]};
+end
+
+function expect_stable_runs(run_dir, folder, plan)
+% expect.stable of an outlier plan names runs by their file name without
+% the extension; each must have lambda_1 < 0.
+if ~isfield(plan.expect, 'stable'); return; end
+names = cellstr(plan.expect.stable);
+for k = 1:numel(names)
+    file = fullfile(run_dir, folder, [names{k} '.mat']);
+    if ~isfile(file)
+        error('make_rust_import_reference:Expect', 'expect.stable names %s, which the plan does not run.', names{k});
+    end
+    L = load(file, 'R');
+    if ~(isfield(L.R.lya, 'LLE') && L.R.lya.LLE < 0)
+        error('make_rust_import_reference:NotStable', 'The plan expects ''%s'' to be stable and MATLAB did not find lambda_1 < 0.', names{k});
+    end
+end
+end
+
+function needed_fixtures(stages, fixture_root, plan_name, half, run_dir)
+% Copy one half ('matlab' or 'rust') of the fixtures of the stages a stage
+% reads into its run folder.
+for k = 1:numel(stages)
+    from = fullfile(fixture_root, stages{k}, plan_name, half);
+    if ~isfolder(from)
+        error('make_rust_import_reference:Needs', ['The stage reads the files of ''%s'': make that stage''s reference ' ...
+            'first (%s is not there).'], stages{k}, from);
+    end
+    copyfile(from, run_dir);
 end
 end
 

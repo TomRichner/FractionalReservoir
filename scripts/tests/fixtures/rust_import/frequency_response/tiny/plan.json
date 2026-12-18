@@ -1,0 +1,51 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "frequency_response",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of frequency_response, on the outlier_spectra file of the same run folder (plans/tiny/outlier_spectra.json): reference and EEx1p5, 12 runs, 8 matched runs.",
+    "EEx1p5 has a structural outlier (has_outlier, the root of the mean part alone); the reference has none. Without adaptation a run has no slow variables (no single-neuron responses, no exactness checks).",
+    "Coarser grids than the bundle's: 21 frequencies for the network curves, 41 for the single neurons, the plane 41 x 31."
+  ],
+  "floors": [
+    "S8: the network reference, at least one condition with slow variables, every condition of the bundle",
+    "the networks must be full networks of outlier_spectra (the dense spectra are read)",
+    "crate: the exactness check draws n_sample eigenvalues with MATLAB's randperm(m, k), reproduced for 4 k < m or k >= m only; with 40 neurons m is 139 or 299 with adaptation, so n_sample 30"
+  ],
+  "settings": {
+    "networks": [
+      "reference",
+      "EEx1p5"
+    ],
+    "f": {
+      "logspace": [
+        -3,
+        2,
+        21
+      ]
+    },
+    "f_single": {
+      "logspace": [
+        -3,
+        2,
+        41
+      ]
+    },
+    "sigma": {
+      "colon": [
+        -12,
+        0.5,
+        8
+      ]
+    },
+    "w": {
+      "colon": [
+        0,
+        1,
+        30
+      ]
+    },
+    "n_sample": 30
+  }
+}

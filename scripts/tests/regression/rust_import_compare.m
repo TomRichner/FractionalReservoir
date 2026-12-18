@@ -22,7 +22,7 @@ function [ok, leaves] = rust_import_compare(stage, ref, new, opts)
 %     misnamed field would pass as one missing leaf and one new one);
 %   - the excluded leaves are neither compared nor counted as missing;
 %   - a leaf of a class the crate measures against the larger of the value
-%     and 1 (the profile's unit_one) is held to that unit where the leaf is
+%     and 1 (the stage's unit_one) is held to that unit where the leaf is
 %     smaller than 1.
 %
 % Name-value options
@@ -110,13 +110,15 @@ for j = 1:size(rows.excluded, 1)
     kept = kept & ~at;
 end
 % The classes the crate measures against the larger of the value and 1
-% (P.unit_one): a leaf of one that the tier's rule failed passes when its
+% (the stage's unit_one): a leaf of one that the tier's rule failed passes when its
 % largest absolute difference is within the class's tolerance, which is
 % that rule at its tightest (the unit is at least 1). A sweep's job that
 % has a gap of 1.8e-15 per second between two equal exponents is the case:
 % rounding on both sides, a hundred percent of itself.
+unit_one = {};
+if isfield(rows, 'unit_one'); unit_one = rows.unit_one; end
 for k = 1:height(leaves)
-    if strcmp(leaves.status{k}, 'FAIL') && ismember(leaves.class{k}, P.unit_one) && ...
+    if strcmp(leaves.status{k}, 'FAIL') && ismember(leaves.class{k}, unit_one) && ...
             isfinite(leaves.max_abs(k)) && leaves.max_abs(k) <= P.class.(leaves.class{k})
         leaves.status{k} = 'pass';
         leaves.detail{k} = sprintf('within %.0e of a unit of 1: |difference| %.3e (the leaf is smaller than 1)', ...

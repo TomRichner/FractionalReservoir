@@ -45,7 +45,11 @@ FIGURES = { ...
     'fig_main4_grouped',        {'sweeps'}; ...                % Figure 3
     'fig_supp4_grouped',        {'sweeps'}; ...                % S4
     'fig_supp5_grouped',        {'sweeps'}; ...                % S5
-    'fig_supp_leading_grouped', {'sweeps', 'uncoupled_reference'}};   % S6
+    'fig_supp_leading_grouped', {'sweeps', 'uncoupled_reference'}; ...     % S6
+    ... % The outlier group. S8 reads two stages that read outlier_spectra's file, so the run needs that stage too.
+    'fig_main5_grouped',        {'outlier_spectra'}; ...                                               % Figure 4
+    'fig_supp7_grouped',        {'outlier_spectra', 'outlier_structures', 'concept_examples'}; ...     % S7
+    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}};      % S8
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;
