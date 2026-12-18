@@ -55,7 +55,11 @@ FIGURES = { ...
     'fig_main7_grouped',        {'memory_capacity', 'mc_example', 'mc_gain_sweep'}; ...   % Figure 6
     'fig_supp9_grouped',        {'mc_example', 'mc_gain_sweep'}; ...                         % S9
     ... % The transient group. Figure 5 draws its labeled layout only when local_lyapunov has input directions: checked below.
-    'fig_main_transients_grouped', {'eig_heatmap', 'transient_gain', 'local_lyapunov', 'switch_boundary'}};   % Figure 5
+    'fig_main_transients_grouped', {'eig_heatmap', 'transient_gain', 'local_lyapunov', 'switch_boundary'}; ...   % Figure 5
+    ... % The illustrations and numerics. S2's panel B reads no file (the preset's route models).
+    'fig_main2_grouped',        {'paper_illustrations'}; ...   % Figure 2
+    'fig_supp1_grouped',        {'paper_illustrations'}; ...   % S2
+    'fig_supp2_grouped',        {'numerics'}};                 % S3
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;
@@ -111,6 +115,15 @@ cfg.verbose = 'near-none';
 reg = cellfun(@(e) e.name, cfg.figures, 'UniformOutput', false);
 assert(all(ismember(names, reg)), 'the figures are entries of the bundle''s registry');
 cfg.figures = cfg.figures(ismember(reg, names));
+% Figure 2 falls back to an archived raster under source_fig_root when the
+% run has no representative_dynamics_data.mat (fig_main2_dynamics): pointed
+% at a folder that does not exist, a missing import fails it instead.
+for k = 1:numel(cfg.figures)
+    args = cfg.figures{k}.args;
+    at = find(strcmp(args(1:2:end), 'source_fig_root'));
+    args(2 * at) = {fullfile(work, 'no_source_figures')};
+    cfg.figures{k}.args = args;
+end
 results = make_all_paper_figures(cfg);
 assert(numel(results) == numel(names) && all([results.ok]), 'test_rust_import_figures:NotDrawn', ...
     'Not drawn from the imported run: %s', strjoin({results(~[results.ok]).name}, ', '));

@@ -1,0 +1,45 @@
+{
+  "stage": "paper_illustrations",
+  "plan": "tiny",
+  "plan_sha256": "df2c686ec355cd094485f60f22adc7e0e6631929119a98502c5704a2df61b4da",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 1.575099,
+    "release": "2026b",
+    "commit": "3e2008961c5959ac76f9db5ffd78377e45157cd0",
+    "dirty": false,
+    "made": "2026-12-18 05:42",
+    "files": [
+      {
+        "file": "representative_dynamics/representative_dynamics_data.mat",
+        "bytes": 279937,
+        "sha256": "451987fddff0435f75abb112a013437c108d3693160a5fe3ff3878add0624abb"
+      },
+      {
+        "file": "single_neuron/single_neuron_data.mat",
+        "bytes": 134200,
+        "sha256": "d2e535f13639203f0ed9f2c9a6c834641ca983d88a871124b277b07f9204232f"
+      }
+    ],
+    "rust_fixture": "export_stage_paper_illustrations"
+  },
+  "rust": {
+    "seconds": 0.29658783333333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_illus/release/fracres",
+    "commit": "3b3326ebb7ef1b2eab336be2e68a749640e09505",
+    "made": "2026-12-18 05:49",
+    "files": [
+      {
+        "file": "representative_dynamics/representative_dynamics.h5",
+        "bytes": 397368,
+        "sha256": "e48043389fc267f5257241884b1b8da6087b2cbb1afeefff4b2f20f1296f8682"
+      },
+      {
+        "file": "single_neuron/single_neuron.h5",
+        "bytes": 221764,
+        "sha256": "22be557f3c7a613f9d158bf1a4e2215b73f78f0f58bbd037411f38d66a20807a"
+      }
+    ]
+  }
+}

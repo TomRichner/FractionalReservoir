@@ -1,0 +1,30 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "numerics",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of numerics (docs/Rust_Analyses_Plan.md, section 5): the sizes of the regression case 'small' it replaces. A full network of 40 neurons and a reduced one of 20, the bundle's three conditions, two trials of every sub-experiment, four states for the Jacobian, runs of 3 s (the reduced network: -1 to 1 s).",
+    "The knobs are MATLAB's names: the stage's own arguments (conditions, n_trials_reshoot, n_trials_lle, n_jac_time_points) and the variables of its run-mode table (T_free, T_lle, T_noisy, n_small, T_small, max_restarts), which it takes no argument for; n_override is the full network's size ('n', n, 'indegree', max(2, round(0.2 n)), 'F_tracks_network', true), which it has no argument for either. MATLAB's reference runs a copy of run_numerics_verification.m with one-line edits that read them (make_rust_import_reference, run_numerics; the crate's matlab/export_stage_numerics.m lists them).",
+    "Branches: B with the preset's noise (0.025); no_adaptation (families a and b absent, NaN in block_rms) and both adapting conditions (start_col of the qr method other than 1 is taken there); runs of L that expand and that contract."
+  ],
+  "floors": [
+    "n_small >= K_small = 20 (the stage's top-K takes 20 directions, and without adaptation the reduced network has one state variable per neuron)",
+    "T_free and T_noisy leave a window [T/3 + 0.3, 2T/3 - 0.01] longer than one 0.02-s segment: about 1 s or more",
+    "S3: the three conditions of 3cond; one trial suffices for its panels, two give its spread",
+    "not taken: a kink row excluded by J (none at these states, as in the case it replaces); the noise-free branch of B (noisy = []), which needs a preset without noise"
+  ],
+  "settings": {
+    "conditions": ["no_adaptation", "sfa1_std1", "sfa3_stdc2"],
+    "n_override": 40,
+    "T_free": 3,
+    "T_lle": 3,
+    "T_noisy": 3,
+    "n_small": 20,
+    "T_small": [-1, 1],
+    "max_restarts": 20,
+    "n_trials_reshoot": 2,
+    "n_trials_lle": 2,
+    "n_jac_time_points": 4
+  }
+}

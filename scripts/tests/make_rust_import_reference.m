@@ -90,6 +90,9 @@ MAKERS.frequency_response = @run_frequency_response;
 % The stimulation bundle (ied_stim_config): the plan is laid over its cfg.sim and cfg.burst_mode_stage.
 MAKERS.ied_stim_blocks = @run_ied_stim_blocks;
 MAKERS.burst_mode = @run_burst_mode;
+% The illustrations and numerics group: stages that take no sizes, run as copies (rust_stage_copy).
+MAKERS.paper_illustrations = @run_paper_illustrations;
+MAKERS.numerics = @run_numerics;
 % A stage that reads another's files: the fixture of the SAME plan name of
 % each stage named here is copied into the run folder first, MATLAB's half
 % before MATLAB's stage and the crate's half before fracres, so that the
@@ -575,6 +578,123 @@ run_burst_mode_stage(cfg.burst_mode_stage, run_dir, stage_plan);
 files = [{[stage_plan.folder '/burst_mode_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
 end
 
+% The illustrations and numerics group. Neither stage takes its sizes as
+% arguments, so each runs as a COPY of its file with one-line edits
+% (rust_stage_copy, which requires each edited line to occur exactly once);
+% everything else that runs is MATLAB's stage, and the files it writes are
+% kept as written.
+
+function files = run_paper_illustrations(cfg, run_dir, plan)
+% run_paper_illustrations' network is the preset's and its run starts at
+% -15 s. The copy's two edits read the plan's n_override and T_start
+% (rust_plan_cfg_paper_illustrations keeps them on cfg):
+%   1. 'T_range',[-15 cfg.illustration_display_window(2)]
+%      -> the start cfg.illustration_T_start (-15 when the plan has none);
+%   2. after the line that sets the network's noise (j == 1 only),
+%      noise_args gains cfg.illustration_size_args: 'n', n, 'indegree',
+%      max(2, round(0.2 n)), 'F_tracks_network', true for n_override > 0
+%      (local_lyapunov_run_setup's rule), nothing otherwise.
+% Kept: both files the stage writes, whole.
+if ~isfield(cfg, 'illustration_T_start'); cfg.illustration_T_start = -15; end
+cfg.illustration_size_args = {};
+if isfield(cfg, 'illustration_n_override') && cfg.illustration_n_override > 0
+    n = cfg.illustration_n_override;
+    cfg.illustration_size_args = {'n', n, 'indegree', max(2, round(0.2 * n)), 'F_tracks_network', true};
+end
+noise_line = 'if ~isempty(sigma_u), noise_args={''sigma_u_noise'',sigma_u}; end';
+edits = { ...
+    '''T_range'',[-15 cfg.illustration_display_window(2)]', ...
+    '''T_range'',[cfg.illustration_T_start cfg.illustration_display_window(2)]'; ...
+    noise_line, [noise_line '; noise_args=[noise_args, cfg.illustration_size_args];']};
+[stage, cleanup] = rust_stage_copy('run_paper_illustrations', edits); %#ok<ASGLU>
+stage(cfg, run_dir);
+files = {'representative_dynamics/representative_dynamics_data.mat', 'single_neuron/single_neuron_data.mat'};
+D = load(fullfile(run_dir, files{1}), 'results');
+fprintf('make_rust_import_reference: paper_illustrations: lambda_1 %s\n', strjoin(arrayfun(@(r) sprintf('%s %+.4f', ...
+    r.name, r.LLE), D.results, 'UniformOutput', false), ', '));
+expect_stable_results(D.results, plan);
+end
+
+function files = run_numerics(cfg, run_dir, plan)
+% run_numerics_verification takes no run lengths and no network size. The
+% copy's edits are those of the crate's matlab/export_stage_numerics.m:
+%   1. after the line that ends the run-mode table, T_free, T_lle,
+%      T_noisy, n_small, T_small and max_restarts are the plan's where it
+%      names them (from appdata: the copy's arguments block is MATLAB's);
+%   2. in build_probe, the name-value pairs of the full network's size
+%      ('n', n, 'indegree', max(2, round(0.2 n)), 'F_tracks_network',
+%      true) go between the condition's and the call's, so the reduced
+%      network's own overrides still come after them;
+%   3. in jacobian_trial the state of each check is kept (Jc(k).state):
+%      the crate's regression test makes the check again at MATLAB's state
+%      (its errors are rounding noise of a central difference, a function
+%      of the last bits of the state). A field MATLAB's stage does not
+%      write: test_rust_import_numerics excludes it by name.
+% The stage's own arguments (conditions, trials, Jacobian states) are
+% passed as arguments. No pool: with the session's allocation 0 its parfor
+% loops run serially in the client.
+sizes = struct();
+for f = {'T_free', 'T_lle', 'T_noisy', 'n_small', 'T_small', 'max_restarts'}
+    if isfield(cfg, ['numerics_' f{1}]); sizes.(f{1}) = cfg.(['numerics_' f{1}]); end
+end
+model_args = {};
+if isfield(cfg, 'numerics_n_override') && cfg.numerics_n_override > 0
+    n = cfg.numerics_n_override;
+    model_args = {'n', n, 'indegree', max(2, round(0.2 * n)), 'F_tracks_network', true};
+end
+setappdata(0, 'rust_numerics_sizes', sizes);
+setappdata(0, 'rust_numerics_model_args', model_args);
+clear_appdata = onCleanup(@() cellfun(@(k) rmappdata(0, k), {'rust_numerics_sizes', 'rust_numerics_model_args'}));
+size_line = 'if cfg.n_jac_time_points > 0; n_jac_time_points = cfg.n_jac_time_points; end';
+take = ['ov = getappdata(0, ''rust_numerics_sizes'');' newline ...
+    'if isfield(ov, ''T_free''); T_free = ov.T_free; end; if isfield(ov, ''T_lle''); T_lle = ov.T_lle; end; ' ...
+    'if isfield(ov, ''T_noisy''); T_noisy = ov.T_noisy; end; if isfield(ov, ''n_small''); n_small = ov.n_small; end; ' ...
+    'if isfield(ov, ''T_small''); T_small = ov.T_small; end; ' ...
+    'if isfield(ov, ''max_restarts''); max_restarts = ov.max_restarts; end'];
+probe_line = 'args  = [struct2namevalue(preset), struct2namevalue(cond), varargin];';
+edits = { ...
+    size_line, [size_line newline take]; ...
+    probe_line, strrep(probe_line, 'varargin]', 'getappdata(0, ''rust_numerics_model_args''), varargin]'); ...
+    'Jc(k).seconds = toc(t0);', ['Jc(k).seconds = toc(t0);' newline '    Jc(k).state = S'';']};
+[stage, cleanup] = rust_stage_copy('run_numerics_verification', edits); %#ok<ASGLU>
+conditions = bundle_run_conditions(cfg);
+if isfield(cfg, 'numerics_conditions'); conditions = cfg.numerics_conditions; end
+args = {};
+for f = {'n_trials_reshoot', 'n_trials_lle', 'n_jac_time_points'}
+    if isfield(cfg, ['numerics_' f{1}]); args = [args, {f{1}, cfg.(['numerics_' f{1}])}]; end %#ok<AGROW>
+end
+stage('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
+    'out_dir', fullfile(run_dir, 'numerics_verification'), 'conditions', conditions, args{:});
+files = {'numerics_verification/numerics_verification_data.mat'};
+D = load(fullfile(run_dir, files{1}), 'results');
+for i = 1:numel(D.results)
+    S = D.results(i).summary;
+    fprintf('make_rust_import_reference: numerics: %s lambda_1 ode45 %s, reduced %s\n', D.results(i).name, ...
+        mat2str(S.lle_ode45, 4), mat2str(S.qr_benettin, 4));
+end
+if isfield(plan.expect, 'stable')
+    error('make_rust_import_reference:Expect', ['numerics classes each trial by what MATLAB found (lambda_1 < 0 or ' ...
+        'not), as the crate''s test does: its plan names no stable run.']);
+end
+end
+
+function expect_stable_results(results, plan)
+% expect.stable of paper_illustrations names conditions of the network.
+if ~isfield(plan.expect, 'stable'); return; end
+names = cellstr(plan.expect.stable);
+missing = setdiff(names, {results.name});
+if ~isempty(missing)
+    error('make_rust_import_reference:Expect', 'expect.stable names %s, which the plan does not run.', strjoin(missing, ', '));
+end
+for k = 1:numel(results)
+    if ismember(results(k).name, names) && ~(results(k).LLE < 0)
+        error('make_rust_import_reference:NotStable', 'The plan expects ''%s'' to be stable and MATLAB found lambda_1 = %+.3f.', ...
+            results(k).name, results(k).LLE);
+    end
+end
+end
+
+%% ------------------------------------------------------------------------
 % The memory stages. run_memory_capacity and run_memory_capacity_example
 % take no network size and no task length: their lines at the plan's sizes
 % are rust_import_ref_memory_capacity and rust_import_ref_mc_example
