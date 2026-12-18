@@ -97,6 +97,10 @@ if ~strcmp(plan.stage, stage)
     error('make_rust_import_reference:Stage', '%s is a plan of the stage ''%s'', not ''%s''.', opts.plan_file, plan.stage, stage);
 end
 if isempty(opts.fixture_root); opts.fixture_root = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import'); end
+% Whether the code that runs is the commit's: asked before anything is
+% written, and without the fixtures themselves (the plan and the files
+% this call and earlier ones put there are not code).
+tree_dirty = ~isempty(git_text(root, 'status --porcelain -- . ":(exclude)scripts/tests/fixtures/rust_import"'));
 fixture = fullfile(opts.fixture_root, stage, plan.name);
 remove_work = isempty(opts.work_root);
 if remove_work; opts.work_root = tempname; end
@@ -147,7 +151,7 @@ if do_matlab
     files = MAKERS.(stage)(cfg, run_dir, plan);
     seconds = toc(t0);
     info.matlab = struct('mode', mode, 'seconds', seconds, 'release', version('-release'), ...
-        'commit', git_text(root, 'rev-parse HEAD'), 'dirty', ~isempty(git_text(root, 'status --porcelain')), ...
+        'commit', git_text(root, 'rev-parse HEAD'), 'dirty', tree_dirty, ...
         'made', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')), 'files', {keep(run_dir, files, fullfile(fixture, 'matlab'))});
     fprintf('make_rust_import_reference: %s on plan ''%s'': MATLAB''s stage in %.1f s, %d file(s), %.0f kB\n', stage, ...
         plan.name, seconds, numel(files), sum([info.matlab.files.bytes]) / 1e3);
