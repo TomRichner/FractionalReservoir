@@ -1,0 +1,34 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "paper_illustrations",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of paper_illustrations (docs/Rust_Analyses_Plan.md, section 5): the network at 40 neurons under the bundle's three conditions, the isolated neuron under its four, from -1 s to 1.5 s at 200 Hz.",
+    "The knobs are MATLAB's cfg.illustration_<name> (display_window, step_window, neurons_per_type, step_amp, sigma_u, lya_start_s, lya_warmup_s) and cfg.fs. Two are not knobs of MATLAB's stage, whose network is the preset's and whose run starts at -15 s: n_override (the network's size; 'n', n, 'indegree', max(2, round(0.2 n)), 'F_tracks_network', true, as local_lyapunov's) and T_start (the start of the run). MATLAB's reference runs a copy of run_paper_illustrations.m with two one-line edits that read them (make_rust_import_reference, run_paper_illustrations).",
+    "Step amplitude 0.5 and the network's noise 0.0125 are the bundle's (cfg.illustration_step_amp, cfg.illustration_sigma_u); the isolated neuron keeps its preset's noise (0).",
+    "At 40 neurons MATLAB finds lambda_1 -1.068 (no_adaptation), -0.037 (sfa1_std1) and +0.251 (sfa3_stdc2): the third is compared as a short chaotic run. Branches: std_model none, product and chain in both variants; SFA present and absent; top-K on the network and no estimate on the neuron; the sigma override present and absent; neurons_per_type larger than a type (the neuron's single E) truncates the saved set."
+  ],
+  "floors": [
+    "MATLAB's stage: lya_start_s - lya_warmup_s >= T_start (its assert), so the alignment starts no earlier than the run",
+    "the network: top-K's K = 15 (fixed in the stage) needs at least 15 state variables, which 40 neurons give under every condition",
+    "Figure 2: the three conditions of 3cond in the file; at least 12 finite running averages for its low-pass (30 intervals of 0.05 s over [0, 1.5] s)",
+    "S2: the isolated neuron's no_adaptation, sfa1_std0, sfa0_std1 (MATLAB's stage runs all four of its preset's conditions)",
+    "the fixture: 3 neurons per type at 100 saved samples per second keep MATLAB's two files at a few hundred kB"
+  ],
+  "settings": {
+    "n_override": 40,
+    "T_start": -1,
+    "display_window": [0, 1.5],
+    "step_window": [0.5, 1],
+    "step_amp": 0.5,
+    "sigma_u": 0.0125,
+    "neurons_per_type": 3,
+    "lya_start_s": 0,
+    "lya_warmup_s": 0.5,
+    "fs": 200
+  },
+  "expect": {
+    "stable": ["no_adaptation", "sfa1_std1"]
+  }
+}

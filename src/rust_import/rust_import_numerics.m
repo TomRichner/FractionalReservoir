@@ -34,7 +34,8 @@ function files = rust_import_numerics(run_dir, h5_files)
 %   - indices count from 1 (qr's start_col, the excluded neurons:
 %     h5_tree_read 'index'); D_KY_resolved, L_within_scatter and all_pass
 %     are logical; seeds, the ladder, the windows, block_names and the
-%     summaries' series are rows, the series of a run columns;
+%     summaries' series are rows, the series of a run columns (L's t too:
+%     pd.t is a column, which the field map had as a row);
 %   - noisy is [] where the crate wrote no group (a preset without noise).
 %
 % Not written, as the crate does not state them: settings.n_workers and
@@ -64,7 +65,7 @@ for i = 1:numel(cond_names)
     C = h5_group_attrs(file, ['/' c]);
     r = struct('name', c, 'title', C.title);
     r.reshoot = reshoot_trials(file, c, A, ladder);
-    L = h5_tree_read(file, ['/' c '/lle'], 'row', {'(^|/)t$', '(^|/)seeds$'});
+    L = h5_tree_read(file, ['/' c '/lle'], 'row', {'(^|/)seeds$'});
     r.lle = trials(L, A.n_trials_lle, @(T) struct('seeds', T.seeds, 'ode45', lle_run(T.ode45), 'sra1', lle_run(T.sra1)));
     Q = h5_tree_read(file, ['/' c '/qr'], 'row', {'(^|/)seeds$'}, 'index', {'/qr/start_col$'}, 'logical', {'/D_KY_resolved$'});
     r.qr = trials(Q, A.n_trials_lle, @(T) qr_trial(T, A));

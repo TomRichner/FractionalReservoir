@@ -1,0 +1,31 @@
+{
+  "stage": "numerics",
+  "plan": "tiny",
+  "plan_sha256": "981aa6d8560931b0327e675e96be1cb987ad2e5f993d1ea216ff73064fa70959",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 116.73717645833334,
+    "release": "2026b",
+    "commit": "3e2008961c5959ac76f9db5ffd78377e45157cd0",
+    "dirty": false,
+    "made": "2026-12-18 05:44",
+    "files": {
+      "file": "numerics_verification/numerics_verification_data.mat",
+      "bytes": 960633,
+      "sha256": "05e7feb30422137223e5039a1ea82c58994e79c24c609901f6ae870b0d54d803"
+    },
+    "rust_fixture": "export_stage_numerics"
+  },
+  "rust": {
+    "seconds": 1.8743370416666667,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_illus/release/fracres",
+    "commit": "bb1bb71abf004c3c8442c084dff367bd059524bd",
+    "made": "2026-12-18 05:45",
+    "files": {
+      "file": "numerics/numerics.h5",
+      "bytes": 769083,
+      "sha256": "01374abda09401f178fdaf3121c8b922f0be87b8573af8fc2ab97685e7f0addc"
+    }
+  }
+}

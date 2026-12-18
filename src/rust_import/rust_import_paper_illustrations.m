@@ -24,7 +24,8 @@ function files = rust_import_paper_illustrations(run_dir, h5_files)
 %     neuron x time, type x time in MATLAB's: transposed;
 %   - selected is the crate's selected/<type> (indices from 0, h5_tree_read
 %     'index') as a 1 x C cell of rows, in the order of cell_type_names;
-%   - t, display_window, T_range, seeds, lya_T_interval are rows; t_lya,
+%   - display_window, T_range, seeds, lya_T_interval are rows; t (pd.t, a
+%     column: the field map said a row, the stage's file says otherwise), t_lya,
 %     local_lambda and finite_lambda columns, and MATLAB's [] (0 x 0) where
 %     the crate's are empty (the isolated neuron has no estimate);
 %   - LLE is the crate's lle, which it writes as the text 'NaN' where there
@@ -48,7 +49,7 @@ arguments
     h5_files (1,:) cell
 end
 VARIANTS = {'representative_dynamics', 'single_neuron'};
-ROW = {'(^|/)t$', '^(display_window|seeds|t_range|lya_T_interval)$', '/selected/\w+$'};
+ROW = {'^(display_window|seeds|t_range|lya_T_interval)$', '/selected/\w+$'};
 INDEX = {'/selected/\w+$'};
 TRACES = {'u', 'x', 'r', 'syn', 'sfa', 'std', 'b1'};
 if numel(h5_files) ~= numel(VARIANTS)
