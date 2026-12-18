@@ -40,7 +40,11 @@
 
 FIGURES = { ...
     'fig_main_roadmap_grouped', {'concept_examples'}; ...      % Figure 1
-    'fig_supp3_grouped',        {'concept_examples'}};         % S1
+    'fig_supp3_grouped',        {'concept_examples'}; ...      % S1
+    ... % The memory figures; registered by mu7chain_AC_config at fastmedium whatever the run holds (the tau
+    ... % sweep is a condition of the registration, not a file either figure reads).
+    'fig_main7_grouped',        {'memory_capacity', 'mc_example', 'mc_gain_sweep'}; ...   % Figure 6
+    'fig_supp9_grouped',        {'mc_example', 'mc_gain_sweep'}};                         % S9
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;

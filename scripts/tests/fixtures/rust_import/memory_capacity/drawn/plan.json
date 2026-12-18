@@ -1,0 +1,17 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "memory_capacity",
+  "name": "drawn",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan with the sign patterns of the paired tests drawn from the stream (perm_exact_max_N 3 below five trials, 500 patterns): the branch the tiny plan cannot take with the exact one."
+  ],
+  "floors": ["as plans/tiny/memory_capacity.json"],
+  "settings": {
+    "n_trials": 5,
+    "perm_exact_max_N": 3,
+    "n_perm_max": 500,
+    "model_args": ["n", 40, "indegree", 20, "F_tracks_network", false, "F_ref_n", 40, "F_ref_indegree", 20, "level_of_chaos", 0.3],
+    "protocol": {"T_wash_sec": 6, "T_train_sec": 60, "T_test_sec": 30, "d_max_sec": 4.5, "fs": 100}
+  }
+}
