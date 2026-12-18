@@ -1,0 +1,52 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "concept_examples",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of concept_examples (docs/Rust_Analyses_Plan.md, section 5): 60 neurons, 4 s.",
+    "Examples: the three regimes Figure 1 A draws (decay, irregular, runaway) and a rotating low-rank addition inside the stability boundary.",
+    "Gallery: the reference and the E-to-E mean raised by half (S1 pairs them with the examples 'irregular' and 'runaway'; S7 looks for them in outlier_structures as 'reference' and 'EEx1p5'), a block-mean change of three routes, a network on a weight seed of its own ('reference_w27' for S7), a rotating and a real low-rank mode.",
+    "The kicked run is of 'decay' with half of each type kicked, so the private stream's randperm is drawn for E and then for I and trace_kicked is mixed."
+  ],
+  "floors": [
+    "crate: n_image < n / 4 (randperm(n, k) is reproduced for 4 k < n only), so 12 of 60",
+    "Figure 1 A: examples with the keys decay, irregular and runaway, and a kicked run of one of them; any size",
+    "S1: a gallery of at least one structure. Every example that is not a gallery network gets a tile of its own, and the tiles with traces fill rows of four: with more than four example tiles the figure is taller than the canvas standard allows (five gave 14.1 in against 11.8), so at most four examples",
+    "S7: one gallery structure must be a network of outlier_structures in the same run folder (key = name, or name_w<seed> off the stage seed)"
+  ],
+  "settings": {
+    "n_override": 60,
+    "T": 4,
+    "lya_from": 2,
+    "dt_sample": 0.02,
+    "n_trace": 3,
+    "n_image": 12,
+    "examples": [
+      {"key": "decay", "name": "reference", "level_of_chaos": 0.15, "seed": null},
+      {"key": "irregular", "name": "reference", "level_of_chaos": 1, "seed": null},
+      {"key": "runaway", "name": "EEx1p5", "level_of_chaos": 1, "seed": null},
+      {"key": "rotation", "name": "lrA1p2W1p0", "level_of_chaos": 0.15, "seed": null}
+    ],
+    "gallery": [
+      {"key": "balanced", "name": "reference", "level_of_chaos": 1, "seed": null},
+      {"key": "EE_up", "name": "EEx1p5", "level_of_chaos": 1, "seed": null},
+      {"key": "EI_loop", "name": "EEx1p6-EIx1p33-IEx1p33", "level_of_chaos": 1, "seed": null},
+      {"key": "local_outlier", "name": "reference", "level_of_chaos": 1, "seed": [27, 28]},
+      {"key": "lowrank_rot", "name": "lrA1p4W1p0", "level_of_chaos": 1, "seed": null},
+      {"key": "lowrank_real", "name": "lrA1p5W0p0", "level_of_chaos": 1, "seed": null}
+    ],
+    "kick_example": "decay",
+    "kick_t": 1,
+    "kick_duration": 0.1,
+    "kick_amplitude": 12,
+    "kick_fraction": 0.5,
+    "kick_seed": 3
+  },
+  "expect": {
+    "stable": [
+      "decay",
+      "rotation"
+    ]
+  }
+}

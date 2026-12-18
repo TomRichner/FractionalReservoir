@@ -1,0 +1,22 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "concept_examples",
+  "name": "bare",
+  "about": [
+    "The branches the tiny plan leaves out: no gallery, no Lyapunov estimate (LLE and its window NaN), no kicked run.",
+    "40 neurons, 2 s, one example with a real rank-one addition."
+  ],
+  "settings": {
+    "n_override": 40,
+    "T": 2,
+    "lya": false,
+    "dt_sample": 0.05,
+    "n_trace": 2,
+    "n_image": 8,
+    "examples": [
+      {"key": "rank_one", "name": "lrA1p2W0p0", "level_of_chaos": 0.15, "seed": null}
+    ],
+    "gallery": [],
+    "kick_example": "none"
+  }
+}
