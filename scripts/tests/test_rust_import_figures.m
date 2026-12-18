@@ -1,241 +1,162 @@
 %% test_rust_import_figures.m
-% T5 of the Rust crate's docs/Rust_Analyses_Plan.md, as far as the
-% importer reaches: the paper's figures drawn from an IMPORTED tiny Rust
-% run, through make_all_paper_figures, each on the common canvas.
+% T5 of the Rust crate's docs/Rust_Analyses_Plan.md: the paper's 17
+% figures drawn from IMPORTED tiny Rust runs, the main run and the
+% stimulation run, each figure on the common canvas.
 %
 % THE CHAIN, as a full run goes through it:
-%   1. a tiny Rust run folder. Where the fracres binary is found
-%      (rust_repo_dir): fracres bundle --plan <the fixtures' plan files>,
-%      so the folder has the crate's bundle.json. Elsewhere: the stored
-%      copies of the crate's files (fixtures/rust_import/<stage>/tiny/rust)
-%      put into one folder. The test says which.
-%   2. import_rust_run on it.
-%   3. make_all_paper_figures on the paper's config with run_dir and
-%      fig_root set and cfg.figures FILTERED to the entries below (a
-%      filtered registry is a full pass of a smaller set; cfg.only would
-%      need the manifest of an earlier full pass). Every entry must end ok
-%      with its files on disk.
-%   4. each figure against the canvas standard of test_canvas_standard,
-%      from what the pass saved: the PNG canvas_w wide (within canvas_tol)
-%      and at most canvas_max_h tall; every piece of type at its role's
-%      size and the panel letters bare capitals (canvas_audit on the saved
-%      .fig, reopened invisibly); the axis lines axis_lw.
-%      (test_canvas_standard itself reads data/mu7chain_AC_fast and takes
-%      no run folder; its two checks on the live figure, the width as
-%      drawn and nothing past the canvas, are local to it and are not
-%      repeated here. When it takes a run_dir this step becomes a call.)
+%   1. two tiny Rust run folders, main and stimulation. Where the fracres
+%      binary is found (rust_repo_dir): fracres bundle --plan <the
+%      fixtures' plan files> --stages <the bundle's stages>, the
+%      stimulation run at its plans' mode, so each folder has the crate's
+%      bundle.json. Elsewhere: the stored copies of the crate's files
+%      (fixtures/rust_import/<stage>/tiny/rust) put into each folder. The
+%      test says which.
+%   2. rust_draw_paper_figures(run, fig_root, 'import', true) on each: the
+%      one call a run is drawn with (import_rust_run, then the bundle's
+%      figure pass on the rows of rust_paper_figures). Every figure whose
+%      stages have fixtures must be drawn, except Figure 7, which must be
+%      left out for its clinical panels and for nothing else, with the
+%      entries it is composed from (fig_ied_stim_blocks, fig_burst_mode)
+%      drawn in its place.
+%   3. test_canvas_standard on the same run folders ('run_dir',
+%      'ied_run_dir'): each figure drawn again and held, AS DRAWN, to the
+%      canvas standard (width, height, type by role, letters, axis lines,
+%      nothing past the canvas, the PNG). Figure 5's labeled layout is
+%      checked on the .fig step 2 saved (a tag survives the file).
+%   Failures are collected and reported together at the end: a failure in
+%   the main run does not keep the stimulation run from being checked.
 %
-% THE FIGURES (FIGURES below): a row per registry entry with the stages it
-% reads. A figure is ADDED by adding its row once every stage it reads has
-% an importer and a tiny fixture; rows whose stages are not all in the
-% registry yet are listed as waiting, not failed.
+% WHY THE CANVAS IS NOT CHECKED ON THE SAVED .fig (2026-12-18). This test
+% used to reopen each saved .fig (openfig, invisible) and audit that. In
+% R2026b a .fig round trip does not keep a title's or an axis label's own
+% FontSize when its axes' FontSizeMode is 'auto': reopened, the text is
+% ax.FontSize x the multiplier again (TitleFontSizeMultiplier 1.1), and an
+% auto axes' FontSize may itself come back smaller for a small axes (10 pt
+% drawn, 8 pt reopened, for a 2 x 1 in axes). S1's tile titles (an
+% invisible axes in auto mode, title set to title_fs) came back at
+% 8 x 1.1 = 8.8 pt, Figure 4's and S7's titles and row labels at 9.9 and
+% 9.35 pt; the figures as drawn, and their PNGs, have them at their role's
+% size. Measured in a no-desktop worker session; whether a desktop
+% session's round trip keeps them was not measured, which would explain a
+% pass in one session and a failure in another. The figures that set every
+% axes' FontSize (canvas_type) were not affected. test_canvas_standard
+% audits the live figure, which is what is printed.
+%
+% THE FIGURES are rust_paper_figures' rows (the one list). A figure whose
+% stages have no tiny fixture yet is listed as waiting, not failed.
 %
 % Asserts; prints a line per figure and one PASS line. Drawing only, no
-% simulation, no pool (pool_set(0) is the allocation the driver asks for);
-% about 30 s for the two figures of concept_examples and 35 s for the four
-% of the sweeps (Figure 3 and S5 rebuild every network of the joint sample
-% for its weight balance). Assumes setup_paths has run.
+% simulation, no pool (pool_set(0) is the allocation the figure pass asks
+% for). About 4 minutes. Assumes setup_paths has run.
 %
-% See also: import_rust_run, make_all_paper_figures, test_canvas_standard,
-%           canvas_audit, test_rust_import_concept_examples
+% See also: rust_draw_paper_figures, rust_paper_figures, import_rust_run,
+%           test_canvas_standard, canvas_audit
 
-FIGURES = { ...
-    'fig_main_roadmap_grouped', {'concept_examples'}; ...      % Figure 1
-    'fig_supp3_grouped',        {'concept_examples'}; ...      % S1
-    'fig_main4_grouped',        {'sweeps'}; ...                % Figure 3
-    'fig_supp4_grouped',        {'sweeps'}; ...                % S4
-    'fig_supp5_grouped',        {'sweeps'}; ...                % S5
-    'fig_supp_leading_grouped', {'sweeps', 'uncoupled_reference'}; ...     % S6
-    ... % The outlier group. S8 reads two stages that read outlier_spectra's file, so the run needs that stage too.
-    'fig_main5_grouped',        {'outlier_spectra'}; ...                                               % Figure 4
-    'fig_supp7_grouped',        {'outlier_spectra', 'outlier_structures', 'concept_examples'}; ...     % S7
-    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}; ...   % S8
-    ... % The memory figures; registered by mu7chain_AC_config at fastmedium whatever the run holds (the tau
-    ... % sweep is a condition of the registration, not a file either figure reads).
-    'fig_main7_grouped',        {'memory_capacity', 'mc_example', 'mc_gain_sweep'}; ...   % Figure 6
-    'fig_supp9_grouped',        {'mc_example', 'mc_gain_sweep'}; ...                         % S9
-    ... % The transient group. Figure 5 draws its labeled layout only when local_lyapunov has input directions: checked below.
-    'fig_main_transients_grouped', {'eig_heatmap', 'transient_gain', 'local_lyapunov', 'switch_boundary'}; ...   % Figure 5
-    ... % The illustrations and numerics. S2's panel B reads no file (the preset's route models).
-    'fig_main2_grouped',        {'paper_illustrations'}; ...   % Figure 2
-    'fig_supp1_grouped',        {'paper_illustrations'}; ...   % S2
-    'fig_supp2_grouped',        {'numerics'}};                 % S3
 PLAN = 'tiny';
-MODE = 'fastmedium';
 t_start = tic;
 root = fileparts(which('setup_paths'));
 fixtures = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import');
-registry = rust_import_stages();
-have = {registry.name};
-have = have(cellfun(@(s) isfolder(fullfile(fixtures, s, PLAN, 'rust')), have));
-ready = cellfun(@(need) all(ismember(need, have)), FIGURES(:, 2));
-names = FIGURES(ready, 1)';
-assert(~isempty(names), 'No figure has all its stages among the fixtures of %s.', fixtures);
-stages = unique([FIGURES{ready, 2}], 'stable');
+F = rust_paper_figures();
+have_fixture = @(s) isfolder(fullfile(fixtures, s, PLAN, 'rust'));
+ready = arrayfun(@(f) all(cellfun(have_fixture, f.stages)), F);
+assert(any(ready), 'No figure has all its stages among the fixtures of %s.', fixtures);
 
 work = tempname; mkdir(work);
 cleanup = onCleanup(@() rmdir(work, 's'));
-run_dir = fullfile(work, 'run');
-fig_root = fullfile(work, 'figs');
 figs_before = findall(groot, 'Type', 'figure');
-
-%% 1. The tiny Rust run
 [~, bin] = rust_repo_dir();
-source = 'the stored copies of the crate''s files';
-if ~isempty(bin)
-    plans = fullfile(work, 'plans'); mkdir(plans);
-    for k = 1:numel(stages)
-        copyfile(fullfile(fixtures, stages{k}, PLAN, 'plan.json'), fullfile(plans, [stages{k} '.json']));
-    end
-    cmd = sprintf('"%s" bundle --plan "%s" --mode %s --stages %s --out "%s"', bin, plans, MODE, strjoin(stages, ','), run_dir);
-    [status, text] = system(cmd);
-    if status ~= 0 && contains(text, '--plan') && contains(text, 'unexpected argument')
-        fprintf('  note: %s does not know --plan (built before the option): the stored copies are used\n', bin);
-    else
-        assert(status == 0, 'fracres failed (%d):\n  %s\n%s', status, cmd, text);
-        source = ['fracres bundle run now (' bin ')'];
-    end
-end
-if ~isfolder(run_dir)
-    mkdir(run_dir);
-    for k = 1:numel(stages)
-        copyfile(fullfile(fixtures, stages{k}, PLAN, 'rust'), run_dir);
-    end
-end
+failures = {};
+drawn = {};
 
-%% 2. The import
-report = import_rust_run(run_dir, 'verbose', 'near-none');
-assert(all(ismember(stages, report.stages.name)), 'every stage of the figures is imported');
+for bundle = {'main', 'stim'}
+    b = bundle{1};
+    in_b = ready & strcmp({F.bundle}', b);
+    if ~any(in_b); continue; end
+    stages = unique([F(in_b).stages], 'stable');
+    run_dir = fullfile(work, [b '_run']);
+    fig_root = fullfile(work, [b '_figs']);
 
-%% 3. The figure pass, on the registry filtered to these figures
-cfg = mu7chain_AC_config(MODE, '3cond');
-cfg.run_dir = run_dir;
-cfg.fig_root = fig_root;
-cfg.verbose = 'near-none';
-reg = cellfun(@(e) e.name, cfg.figures, 'UniformOutput', false);
-assert(all(ismember(names, reg)), 'the figures are entries of the bundle''s registry');
-cfg.figures = cfg.figures(ismember(reg, names));
-% Figure 2 falls back to an archived raster under source_fig_root when the
-% run has no representative_dynamics_data.mat (fig_main2_dynamics): pointed
-% at a folder that does not exist, a missing import fails it instead.
-for k = 1:numel(cfg.figures)
-    args = cfg.figures{k}.args;
-    at = find(strcmp(args(1:2:end), 'source_fig_root'));
-    args(2 * at) = {fullfile(work, 'no_source_figures')};
-    cfg.figures{k}.args = args;
-end
-results = make_all_paper_figures(cfg);
-assert(numel(results) == numel(names) && all([results.ok]), 'test_rust_import_figures:NotDrawn', ...
-    'Not drawn from the imported run: %s', strjoin({results(~[results.ok]).name}, ', '));
-
-%% 4. The canvas standard, from what the pass saved
-st = manuscript_style();
-for k = 1:numel(names)
-    out_dir = fullfile(fig_root, names{k});
-    png = dir(fullfile(out_dir, '*.png'));
-    png = png(~contains({png.name}, '_panel'));
-    figf = dir(fullfile(out_dir, '*.fig'));
-    assert(isscalar(png) && isscalar(figf), '%s: one PNG and one .fig expected in %s', names{k}, out_dir);
-    fig = openfig(fullfile(figf.folder, figf.name), 'invisible');
-    info = imfinfo(fullfile(png.folder, png.name));
-    px = getpixelposition(fig);
-    dpi = min(600, floor(4000 * get(groot, 'ScreenPixelsPerInch') / max(px(3:4))));   % save_some_figs_to_folder_2's rule
-    if isfield(info, 'XResolution') && ~isempty(info.XResolution) && info.XResolution >= 10
-        dpi = info.XResolution;
-        if strcmpi(info.ResolutionUnit, 'meter'); dpi = dpi * 0.0254; end
-    end
-    w = info.Width / dpi; h = info.Height / dpi;
-    assert(w >= st.canvas_w - st.canvas_tol - 0.01 && w <= st.canvas_w + 0.01, '%s: the PNG is %.2f in wide (canvas_w %g)', ...
-        names{k}, w, st.canvas_w);
-    assert(h <= st.canvas_max_h + 0.01, '%s: the PNG is %.2f in tall (canvas_max_h %g)', names{k}, h, st.canvas_max_h);
-    A = canvas_audit(fig);
-    bad = A(~A.ok, :);
-    if ~isempty(bad)
-        error('test_rust_import_figures:Type', '%s: %d piece(s) of type off their role''s size, the first: %s "%s" %g pt (%s %g)', ...
-            names{k}, height(bad), first(bad.kind), first(bad.name), first(bad.size), first(bad.role), first(bad.want));
-    end
-    letters = regexprep(A.name(strcmp(A.role, 'letter')), ' \| .*$', '');
-    assert(all(~cellfun(@isempty, regexp(letters, '^[A-Z]+$', 'once'))), '%s: panel letters not bare capitals', names{k});
-    ax = findall(fig, '-isa', 'matlab.graphics.axis.Axes', 'Visible', 'on');
-    ax = ax(~strcmp(get(ax, {'Tag'}), 'print_whole_check'));
-    lw = arrayfun(@(a) a.LineWidth, ax);
-    assert(all(abs(lw - st.axis_lw) < 1e-9), '%s: axis lines of %s pt (axis_lw %g)', names{k}, num2str(unique(lw(:))'), st.axis_lw);
-    if strcmp(names{k}, 'fig_main_transients_grouped')
-        % Without settings.input_directions the figure silently draws the unlabeled layout.
-        assert(~isempty(findall(fig, 'Tag', 'switch_label')), '%s: the labeled layout (P, S, W) was not drawn', names{k});
-    end
-    fprintf('  %-26s PNG %5.2f x %5.2f in, %d pieces of type at their role''s size\n', names{k}, w, h, height(A));
-    close(fig);
-end
-close(setdiff(findall(groot, 'Type', 'figure'), figs_before));
-
-%% 5. The stimulation bundle: its own tiny run folder, drawn by its own driver
-% MATLAB's ied_stim bundle is a second run folder (the crate: fracres bundle --stages ied_stim_blocks,burst_mode),
-% drawn by ied_stim_figures on the config rust_ied_stim_cfg builds (the crate's mode and plans laid over
-% ied_stim_config, fig_root passed as its override, so that Figure 7 would read the .fig drawn here). Figure 7
-% (Fig_Main8_Stim) is composed from that .fig and the clinical panels of another machine, which this one has
-% not: it must fail on their absence and on nothing else. S10 is held to the canvas standard; fig_ied_stim_blocks
-% (Figure 7's model panels) and fig_burst_mode (its bursting panels, on their own) are appendix entries and are
-% only required to draw. fig_ied_network_mode (the stage network_mode, not ported) is never named.
-STIM = {'fig_ied_stim_blocks', 'Fig_Main8_Stim', 'fig_supp10_grouped', 'fig_burst_mode'};
-stim_stages = {'ied_stim_blocks', 'burst_mode'};
-if all(cellfun(@(s) isfolder(fullfile(fixtures, s, PLAN, 'rust')), stim_stages))
-    stim_dir = fullfile(work, 'stim_run');
+    %% 1. The tiny Rust run of this bundle
+    source = 'the stored copies of the crate''s files';
     if ~isempty(bin)
-        plans = fullfile(work, 'stim_plans'); mkdir(plans);
-        for k = 1:numel(stim_stages)
-            copyfile(fullfile(fixtures, stim_stages{k}, PLAN, 'plan.json'), fullfile(plans, [stim_stages{k} '.json']));
+        plans = fullfile(work, [b '_plans']); mkdir(plans);
+        for k = 1:numel(stages)
+            copyfile(fullfile(fixtures, stages{k}, PLAN, 'plan.json'), fullfile(plans, [stages{k} '.json']));
         end
-        stim_plan = rust_plan_read(fullfile(plans, 'ied_stim_blocks.json'));
-        cmd = sprintf('"%s" bundle --plan "%s" --mode %s --stages %s --out "%s"', bin, plans, stim_plan.mode, ...
-            strjoin(stim_stages, ','), stim_dir);
+        plan = rust_plan_read(fullfile(plans, [stages{1} '.json']));
+        cmd = sprintf('"%s" bundle --plan "%s" --mode %s --stages %s --out "%s"', bin, plans, plan.mode, ...
+            strjoin(stages, ','), run_dir);
         [status, text] = system(cmd);
         assert(status == 0, 'fracres failed (%d):\n  %s\n%s', status, cmd, text);
+        source = ['fracres bundle run now (' bin ')'];
     else
-        mkdir(stim_dir);
-        for k = 1:numel(stim_stages)
-            copyfile(fullfile(fixtures, stim_stages{k}, PLAN, 'rust'), stim_dir);
+        mkdir(run_dir);
+        for k = 1:numel(stages)
+            copyfile(fullfile(fixtures, stages{k}, PLAN, 'rust'), run_dir);
         end
     end
-    import_rust_run(stim_dir, 'verbose', 'near-none');
-    stim_cfg = rust_ied_stim_cfg(stim_dir, fullfile(work, 'stim_figs'));
-    res = ied_stim_figures(stim_cfg, STIM);
-    for k = 1:numel(res)
-        if strcmp(res(k).name, 'Fig_Main8_Stim')
-            assert(~res(k).ok && contains(res(k).message, 'No clinical panels folder'), ['Fig_Main8_Stim: expected to ' ...
-                'fail on the clinical panels this machine has not, and it %s'], ternary(res(k).ok, 'was drawn', ...
-                ['failed with: ' res(k).message]));
+
+    %% 2. Import and draw, in the one call
+    R = rust_draw_paper_figures(run_dir, fig_root, 'import', true);
+    for k = 1:numel(R)
+        r = R(k);
+        if strcmp(r.name, 'Fig_Main8_Stim')
+            if r.drawn || ~contains(r.message, 'clinical panels')
+                failures{end + 1} = sprintf('Fig_Main8_Stim: expected to be left out for the clinical panels this machine has not; %s', ...
+                    ternary(r.drawn, 'it was drawn', r.message)); %#ok<AGROW>
+            end
             continue
         end
-        assert(res(k).ok, 'test_rust_import_figures:NotDrawn', '%s not drawn from the imported stimulation run: %s', ...
-            res(k).name, res(k).message);
+        if ~r.drawn
+            failures{end + 1} = sprintf('%s (%s): %s', r.name, b, r.message); %#ok<AGROW>
+        elseif isempty(r.png)
+            failures{end + 1} = sprintf('%s (%s): drawn, but no PNG in %s', r.name, b, r.out_dir); %#ok<AGROW>
+        else
+            drawn{end + 1} = r.name; %#ok<AGROW>
+        end
     end
-    assert(isfile(fullfile(stim_cfg.fig_root, 'fig_ied_stim_blocks', 'fig_ied_stim_blocks.fig')), ...
-        'the .fig Figure 7 reads is where its entry looks for it');
-    png = dir(fullfile(stim_cfg.fig_root, 'fig_supp10_grouped', '*.png'));
-    info = imfinfo(fullfile(png(1).folder, png(1).name));
-    dpi = info.XResolution;
-    if strcmpi(info.ResolutionUnit, 'meter'); dpi = dpi * 0.0254; end
-    assert(abs(info.Width / dpi - st.canvas_w) <= st.canvas_tol + 0.01 && info.Height / dpi <= st.canvas_max_h + 0.01, ...
-        'fig_supp10_grouped: the PNG is %.2f x %.2f in', info.Width / dpi, info.Height / dpi);
-    fprintf('  stimulation bundle: %s drawn; Fig_Main8_Stim needs the clinical panels (not on this machine)\n', ...
-        strjoin(setdiff(STIM, {'Fig_Main8_Stim'}, 'stable'), ', '));
-    names = [names, setdiff(STIM, {'Fig_Main8_Stim'}, 'stable')];
+    if strcmp(b, 'stim')
+        fig7 = fullfile(fig_root, 'fig_ied_stim_blocks', 'fig_ied_stim_blocks.fig');
+        if ~isfile(fig7)
+            failures{end + 1} = sprintf('the .fig Figure 7 reads is not where its entry looks for it: %s', fig7); %#ok<AGROW>
+        end
+    end
+    at5 = find(strcmp({R.name}, 'fig_main_transients_grouped') & [R.drawn], 1);
+    if ~isempty(at5)
+        % Without settings.input_directions the figure silently draws the unlabeled layout.
+        ff = dir(fullfile(R(at5).out_dir, '*.fig'));
+        fig = openfig(fullfile(ff(1).folder, ff(1).name), 'invisible');
+        if isempty(findall(fig, 'Tag', 'switch_label'))
+            failures{end + 1} = 'fig_main_transients_grouped: the labeled layout (P, S, W) was not drawn'; %#ok<AGROW>
+        end
+        close(fig);
+    end
+
+    %% 3. The canvas standard, on the figures as drawn from the same run folder
+    names = intersect({F(in_b).name}, {R([R.drawn]).name}, 'stable');
+    if ~isempty(names)
+        if strcmp(b, 'main')
+            T = test_canvas_standard(names, 'run_dir', run_dir);
+        else
+            T = test_canvas_standard(names, 'ied_run_dir', run_dir);
+        end
+        for j = find(T.status ~= "PASS")'
+            failures{end + 1} = sprintf('%s canvas %s: %s', T.name{j}, T.status(j), T.why(j)); %#ok<AGROW>
+        end
+    end
+    fprintf('  %s run: %s; drawn: %s\n', b, source, strjoin(intersect({R.name}, drawn, 'stable'), ', '));
     close(setdiff(findall(groot, 'Type', 'figure'), figs_before));
 end
 
-waiting = FIGURES(~ready, 1)';
+waiting = {F(~ready).name};
 if ~isempty(waiting)
     fprintf('  waiting for an importer or a tiny fixture: %s\n', strjoin(waiting, ', '));
 end
-fprintf('PASS test_rust_import_figures: %d figure(s) (%s) drawn from an imported Rust run, %s (%.0f s)\n', numel(names), ...
-    strjoin(names, ', '), source, toc(t_start));
-
-function v = first(c)
-% The first element of a table column, whatever it holds.
-if iscell(c); v = c{1}; else; v = c(1); end
-if isstring(v); v = char(v); end
+if ~isempty(failures)
+    error('test_rust_import_figures:Failed', '%d failure(s):\n  %s', numel(failures), strjoin(failures, '\n  '));
 end
+fprintf('PASS test_rust_import_figures: %d figure(s) drawn from imported Rust runs and on the canvas (%s); Figure 7 left out for its clinical panels (%.0f s)\n', ...
+    numel(drawn), strjoin(drawn, ', '), toc(t_start));
 
 function v = ternary(c, a, b)
 if c; v = a; else; v = b; end
