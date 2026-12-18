@@ -39,8 +39,10 @@ function info = make_rust_import_reference(stage, opts)
 % there is one already), and the test that reads it runs the binary
 % instead wherever it finds one.
 %
-% A STAGE ADDS ITSELF with one local function below, run_<stage>(cfg,
-% run_dir, plan), listed in MAKERS: it runs MATLAB's stage functions into
+% A STAGE ADDS ITSELF with one local function below, ref_<stage>(cfg,
+% run_dir, plan), listed in MAKERS (the prefix ref_ and never run_ or
+% make_: a local function named like a stage function, run_memory_capacity
+% for one, shadows it in this file): it runs MATLAB's stage functions into
 % run_dir, checks what the plan expects (plan.expect) and returns the
 % files written, relative to run_dir. Everything else here is shared.
 %
@@ -80,19 +82,19 @@ arguments
     opts.mode (1,:) char = 'fastmedium'
 end
 
-MAKERS = struct('concept_examples', @run_concept_examples, 'sweeps', @run_sweeps, ...
-    'uncoupled_reference', @run_uncoupled_reference);
+MAKERS = struct('concept_examples', @ref_concept_examples, 'sweeps', @ref_sweeps, ...
+    'uncoupled_reference', @ref_uncoupled_reference);
 % The outlier group (outlier_spectra, outlier_structures, and the two stages that read outlier_spectra's files).
-MAKERS.outlier_spectra = @run_outlier_spectra;
-MAKERS.outlier_structures = @run_outlier_structures;
-MAKERS.eigenvalue_density = @run_eigenvalue_density;
-MAKERS.frequency_response = @run_frequency_response;
+MAKERS.outlier_spectra = @ref_outlier_spectra;
+MAKERS.outlier_structures = @ref_outlier_structures;
+MAKERS.eigenvalue_density = @ref_eigenvalue_density;
+MAKERS.frequency_response = @ref_frequency_response;
 % The stimulation bundle (ied_stim_config): the plan is laid over its cfg.sim and cfg.burst_mode_stage.
-MAKERS.ied_stim_blocks = @run_ied_stim_blocks;
-MAKERS.burst_mode = @run_burst_mode;
+MAKERS.ied_stim_blocks = @ref_ied_stim_blocks;
+MAKERS.burst_mode = @ref_burst_mode;
 % The illustrations and numerics group: stages that take no sizes, run as copies (rust_stage_copy).
-MAKERS.paper_illustrations = @run_paper_illustrations;
-MAKERS.numerics = @run_numerics;
+MAKERS.paper_illustrations = @ref_paper_illustrations;
+MAKERS.numerics = @ref_numerics;
 % A stage that reads another's files: the fixture of the SAME plan name of
 % each stage named here is copied into the run folder first, MATLAB's half
 % before MATLAB's stage and the crate's half before fracres, so that the
@@ -101,14 +103,14 @@ NEEDS = struct();
 NEEDS.eigenvalue_density = {'outlier_spectra'};
 NEEDS.frequency_response = {'outlier_spectra', 'eigenvalue_density'};
 % The memory stages (Figure 6, S9).
-MAKERS.memory_capacity = @run_memory_capacity;
-MAKERS.mc_example = @run_mc_example;
-MAKERS.mc_gain_sweep = @run_mc_gain_sweep;
+MAKERS.memory_capacity = @ref_memory_capacity;
+MAKERS.mc_example = @ref_mc_example;
+MAKERS.mc_gain_sweep = @ref_mc_gain_sweep;
 % The transient group (Figure 5).
-MAKERS.eig_heatmap = @make_eig_heatmap;
-MAKERS.transient_gain = @make_transient_gain;
-MAKERS.local_lyapunov = @make_local_lyapunov;
-MAKERS.switch_boundary = @make_switch_boundary;
+MAKERS.eig_heatmap = @ref_eig_heatmap;
+MAKERS.transient_gain = @ref_transient_gain;
+MAKERS.local_lyapunov = @ref_local_lyapunov;
+MAKERS.switch_boundary = @ref_switch_boundary;
 NEEDS.local_lyapunov = {'transient_gain'};
 NEEDS.switch_boundary = {'transient_gain', 'local_lyapunov'};
 
@@ -244,7 +246,7 @@ end
 % One function per stage: run MATLAB's own stage on cfg into run_dir, check
 % what the plan expects, return the files written (relative to run_dir).
 
-function files = run_concept_examples(cfg, run_dir, plan)
+function files = ref_concept_examples(cfg, run_dir, plan)
 stage_plan = concept_examples_stage_plan(cfg);
 run_concept_examples_stage(cfg, run_dir, stage_plan);
 files = {fullfile(stage_plan.folder, stage_plan.file)};
@@ -266,7 +268,7 @@ if ~isempty(missing)
 end
 end
 
-function files = run_sweeps(cfg, run_dir, plan)
+function files = ref_sweeps(cfg, run_dir, plan)
 % MATLAB's sweeps take no sizes (run_all_analyses reads them from the
 % run-mode table and fixes the range of n), so a plan cannot go through
 % run_all_analyses itself. What runs here:
@@ -337,7 +339,7 @@ for f = {'contracting_jobs_min', 'expanding_jobs_min'}
 end
 end
 
-function files = run_uncoupled_reference(cfg, run_dir, plan)
+function files = ref_uncoupled_reference(cfg, run_dir, plan)
 % MATLAB's own plan and stage (they take sizes: cfg.uncoupled_reference).
 stage_plan = uncoupled_reference_stage_plan(cfg);
 run_uncoupled_reference_stage(cfg, run_dir, stage_plan);
@@ -380,14 +382,14 @@ end
 %% ------------------------------------------------------------------------
 % The outlier group.
 
-function files = run_outlier_spectra(cfg, run_dir, plan)
+function files = ref_outlier_spectra(cfg, run_dir, plan)
 stage_plan = outlier_spectra_stage_plan(cfg);
 run_outlier_spectra_stage(cfg, run_dir, stage_plan);
 files = [{[stage_plan.folder '/ospec_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
 expect_stable_runs(run_dir, stage_plan.folder, plan);
 end
 
-function files = run_outlier_structures(cfg, run_dir, plan)
+function files = ref_outlier_structures(cfg, run_dir, plan)
 stage_plan = outlier_structures_stage_plan(cfg);
 run_outlier_structures_stage(cfg, run_dir, stage_plan);
 S = ostruct_load(run_dir, 'measures', false);
@@ -396,7 +398,7 @@ files = [{[stage_plan.folder '/ostruct_index.mat'], [stage_plan.folder '/ospec_i
 expect_stable_runs(run_dir, stage_plan.folder, plan);
 end
 
-function files = run_eigenvalue_density(cfg, run_dir, ~)
+function files = ref_eigenvalue_density(cfg, run_dir, ~)
 % Reads outlier_spectra's files of the same plan name (NEEDS).
 cfg.stages = {'outlier_spectra', 'eigenvalue_density'};
 stage_plan = eigenvalue_density_stage_plan(cfg);
@@ -404,7 +406,7 @@ run_eigenvalue_density_stage(cfg, run_dir, stage_plan);
 files = {[stage_plan.folder '/' stage_plan.data_file]};
 end
 
-function files = run_frequency_response(cfg, run_dir, ~)
+function files = ref_frequency_response(cfg, run_dir, ~)
 % Reads outlier_spectra's files of the same plan name (NEEDS).
 cfg.stages = {'outlier_spectra', 'frequency_response'};
 stage_plan = frequency_response_stage_plan(cfg);
@@ -413,11 +415,11 @@ files = {[stage_plan.folder '/' stage_plan.file]};
 end
 
 %% ------------------------------------------------------------------------
-% The transient group (named make_<stage>: run_<stage> is the stage's own function): each stage called as
+% The transient group: each stage called as
 % run_all_paper_analyses calls it, with the size arguments of the plan
 % (cfg.<stage>_<name>, rust_plan_cfg_<stage>) that the bundle does not pass.
 
-function files = make_eig_heatmap(cfg, run_dir, plan)
+function files = ref_eig_heatmap(cfg, run_dir, plan)
 args = [stage_args(cfg, 'eig_heatmap_', {'n_override', 'n_samples', 'n_samples_examples'}), ...
     condition_args(cfg, 'eig_heatmap_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
 if isfield(cfg, 'eig_heatmap_examples') && ~isempty(cfg.eig_heatmap_examples)
@@ -433,7 +435,7 @@ for e = 1:numel(D.examples)                     % expect.stable names conditions
 end
 end
 
-function files = make_transient_gain(cfg, run_dir, ~)
+function files = ref_transient_gain(cfg, run_dir, ~)
 args = [stage_args(cfg, 'transient_gain_', {'duration_s', 'horizon_s', 'n_override', 'n_seeds', 'n_regular', ...
     'n_excursion', 'report_dt'}), condition_args(cfg, 'transient_gain_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
 run_transient_gain('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
@@ -441,7 +443,7 @@ run_transient_gain('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 've
 files = {'transient_gain/transient_gain_data.mat', 'transient_gain/transient_gain_trials.mat'};
 end
 
-function files = make_local_lyapunov(cfg, run_dir, plan)
+function files = ref_local_lyapunov(cfg, run_dir, plan)
 % run_all_paper_analyses' ll_args: an empty worst-case source with a worst_case step is this run folder's
 % transient_gain file (NEEDS copies MATLAB's reference of it here first).
 fields = {'K', 'T', 'step_duration_s', 'accumulation_start_s', 'warmup_s', 'simulation_start_s', 'spectra_n_samples', ...
@@ -466,7 +468,7 @@ for k = 1:numel(D.results); lle.(D.results(k).name) = D.results(k).topk.LLE; end
 expect_stable_lle(plan, lle, 'local_lyapunov');
 end
 
-function files = make_switch_boundary(cfg, run_dir, ~)
+function files = ref_switch_boundary(cfg, run_dir, ~)
 % Reads local_lyapunov's spectra file and transient_gain's file of the same plan name (NEEDS).
 if isfield(cfg, 'local_lyapunov_conditions'); cfg.run_conditions = cfg.local_lyapunov_conditions; end
 stage_plan = switch_boundary_stage_plan(cfg);
@@ -551,7 +553,7 @@ end
 % the plan over cfg.sim and cfg.burst_mode_stage, which a main-bundle cfg
 % is given first (rust_plan_cfg_ied_stim_blocks, rust_plan_cfg_burst_mode).
 
-function files = run_ied_stim_blocks(cfg, run_dir, ~)
+function files = ref_ied_stim_blocks(cfg, run_dir, ~)
 % ied_stim_blocks ITSELF, called as ied_stim_run calls it (every field of
 % cfg.sim as a name-value argument), into run_dir: summary.mat,
 % summary.csv, run_settings.mat and one -v7.3 file per block, the signals
@@ -570,7 +572,7 @@ files = [{'summary.mat', 'summary.csv', 'run_settings.mat'}, ...
     arrayfun(@(b) sprintf('seed%03d_block%d.mat', example, b), blocks(:)', 'UniformOutput', false)];
 end
 
-function files = run_burst_mode(cfg, run_dir, ~)
+function files = ref_burst_mode(cfg, run_dir, ~)
 % The stage ITSELF on the bundle's config of it: burst_mode_stage_plan,
 % run_burst_mode_stage (no pool: its networks run in the client).
 stage_plan = burst_mode_stage_plan(cfg.burst_mode_stage);
@@ -584,7 +586,7 @@ end
 % everything else that runs is MATLAB's stage, and the files it writes are
 % kept as written.
 
-function files = run_paper_illustrations(cfg, run_dir, plan)
+function files = ref_paper_illustrations(cfg, run_dir, plan)
 % run_paper_illustrations' network is the preset's and its run starts at
 % -15 s. The copy's two edits read the plan's n_override and T_start
 % (rust_plan_cfg_paper_illustrations keeps them on cfg):
@@ -615,7 +617,7 @@ fprintf('make_rust_import_reference: paper_illustrations: lambda_1 %s\n', strjoi
 expect_stable_results(D.results, plan);
 end
 
-function files = run_numerics(cfg, run_dir, plan)
+function files = ref_numerics(cfg, run_dir, plan)
 % run_numerics_verification takes no run lengths and no network size. The
 % copy's edits are those of the crate's matlab/export_stage_numerics.m:
 %   1. after the line that ends the run-mode table, T_free, T_lle,
@@ -703,7 +705,7 @@ end
 % bundle's conditions, integrator and rate, cfg.mc_lean). mc_gain_sweep is
 % MATLAB's own stage on the plan's cfg.mc_gain_sweep.
 
-function files = run_memory_capacity(cfg, run_dir, plan) %#ok<INUSD>
+function files = ref_memory_capacity(cfg, run_dir, plan) %#ok<INUSD>
 [solver, conditions] = memory_stage_args(cfg);
 mat = rust_import_ref_memory_capacity(run_dir, 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
     'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
@@ -712,7 +714,7 @@ mat = rust_import_ref_memory_capacity(run_dir, 'preset_name', cfg.mc_preset, 'ru
 files = {['memory_capacity/' name ext]};
 end
 
-function files = run_mc_example(cfg, run_dir, plan) %#ok<INUSD>
+function files = ref_mc_example(cfg, run_dir, plan) %#ok<INUSD>
 [solver, conditions] = memory_stage_args(cfg);
 rust_import_ref_mc_example(fullfile(run_dir, 'mc_example'), 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
     'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
@@ -720,7 +722,7 @@ rust_import_ref_mc_example(fullfile(run_dir, 'mc_example'), 'preset_name', cfg.m
 files = {'mc_example/mc_example_data.mat'};
 end
 
-function files = run_mc_gain_sweep(cfg, run_dir, plan)
+function files = ref_mc_gain_sweep(cfg, run_dir, plan)
 stage_plan = mc_gain_sweep_stage_plan(cfg);
 run_mc_gain_sweep_stage(cfg, run_dir, stage_plan);
 files = cellfun(@(f) [f '/mc_gain_sweep/mc_gain_sweep_results.mat'], {stage_plan.runs.folder}, 'UniformOutput', false);
