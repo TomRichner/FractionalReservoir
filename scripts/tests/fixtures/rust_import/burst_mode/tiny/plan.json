@@ -1,0 +1,26 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "burst_mode",
+  "name": "tiny",
+  "mode": "production",
+  "about": [
+    "The tiny plan of burst_mode (docs/Rust_Analyses_Plan.md, section 5), laid over the stimulation bundle's production run (ied_stim_config('production').burst_mode_stage: bursting_pairs under sfa3_std1, 50 neurons, sra1, 500 Hz): two networks, 3 s per level (the step at 3 s), samples every 0.02 s, the full Jacobian every 0.2 s.",
+    "The first network keeps every eigenvalue of M and the full Jacobian around its bursts (keep_ev 1), the second does not."
+  ],
+  "floors": [
+    "the network (the preset's 50 neurons) cannot be shrunk through the plan",
+    "Figure 8 G (bm_fig8_panels): the first network needs a burst with its onset after 1 s and before the step, and keep_ev at least 1",
+    "S10 D: a positive synchrony before or during the step",
+    "transient_s and frozen_pre_s shorter than hold_dur; dt_sample a whole number of steps, dt_full a whole multiple of it (burst_mode_stage_plan)"
+  ],
+  "settings": {
+    "seeds": [[42, 42], [3, 3]],
+    "n_seeds": 2,
+    "hold_dur": 3,
+    "transient_s": 0.5,
+    "frozen_pre_s": 0.5,
+    "dt_sample": 0.02,
+    "dt_full": 0.2,
+    "keep_ev": 1
+  }
+}

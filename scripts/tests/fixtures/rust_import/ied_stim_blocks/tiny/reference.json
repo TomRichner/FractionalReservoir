@@ -1,0 +1,58 @@
+{
+  "stage": "ied_stim_blocks",
+  "plan": "tiny",
+  "plan_sha256": "605baa7bb300bef7d268813cc2dc1736ac18a4ebb226de684eb8b5c234a203cb",
+  "matlab": {
+    "mode": "production",
+    "seconds": 21.254370708333333,
+    "release": "2026b",
+    "commit": "6663dc70c7416030419cef6c7e37b844c3f9371f",
+    "dirty": false,
+    "made": "2026-12-18 05:36",
+    "files": [
+      {
+        "file": "summary.mat",
+        "bytes": 128969,
+        "sha256": "4d172b92bb8acb8c550e0f9ede84b454a59bb19e455a8abe79ac65c4da824aa5"
+      },
+      {
+        "file": "summary.csv",
+        "bytes": 682,
+        "sha256": "a987cc2a43a1258cf280fd6186dbed47f46cef3ce101bbe324d4fa8841337ec1"
+      },
+      {
+        "file": "run_settings.mat",
+        "bytes": 299,
+        "sha256": "f8594b660c33700d0f788cdf612cf66f682be815673cb17245afa2687e046b0a"
+      },
+      {
+        "file": "seed042_block1.mat",
+        "bytes": 203054,
+        "sha256": "90b76e1f8b6e6f0ddf185044b65031025aec974771c3e9e1b3fd602f168ba1d3"
+      },
+      {
+        "file": "seed042_block2.mat",
+        "bytes": 202818,
+        "sha256": "3d60756b8cd101cb587e127bbcd9a509afa0e61e2e92cb4df9f2f6bf9863960d"
+      },
+      {
+        "file": "seed042_block3.mat",
+        "bytes": 199253,
+        "sha256": "01eb6d238da5254611f5056ae2b1691866bfc91ad168c71e4b09fe8f595c21d4"
+      }
+    ],
+    "rust_fixture": "export_stage_ied_stim_blocks"
+  },
+  "rust": {
+    "seconds": 0.85977370833333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_stim/release/fracres",
+    "commit": "356919ee16dff48868753e7080436e5915d7b5ff",
+    "made": "2026-12-18 05:36",
+    "files": {
+      "file": "ied_stim_blocks/ied_stim_blocks.h5",
+      "bytes": 918179,
+      "sha256": "d7c663c72e20c5999196d1ff1003dc779e6f6a6b59a8219ace82c2373f3d3d58"
+    }
+  }
+}
