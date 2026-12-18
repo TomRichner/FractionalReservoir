@@ -32,15 +32,20 @@
 %
 % Asserts; prints a line per figure and one PASS line. Drawing only, no
 % simulation, no pool (pool_set(0) is the allocation the driver asks for);
-% about 30 s for the two figures of concept_examples. Assumes setup_paths
-% has run.
+% about 30 s for the two figures of concept_examples and 35 s for the four
+% of the sweeps (Figure 3 and S5 rebuild every network of the joint sample
+% for its weight balance). Assumes setup_paths has run.
 %
 % See also: import_rust_run, make_all_paper_figures, test_canvas_standard,
 %           canvas_audit, test_rust_import_concept_examples
 
 FIGURES = { ...
     'fig_main_roadmap_grouped', {'concept_examples'}; ...      % Figure 1
-    'fig_supp3_grouped',        {'concept_examples'}};         % S1
+    'fig_supp3_grouped',        {'concept_examples'}; ...      % S1
+    'fig_main4_grouped',        {'sweeps'}; ...                % Figure 3
+    'fig_supp4_grouped',        {'sweeps'}; ...                % S4
+    'fig_supp5_grouped',        {'sweeps'}; ...                % S5
+    'fig_supp_leading_grouped', {'sweeps', 'uncoupled_reference'}};   % S6
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;

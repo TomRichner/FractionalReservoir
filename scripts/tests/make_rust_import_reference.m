@@ -60,7 +60,10 @@ function info = make_rust_import_reference(stage, opts)
 %   mode          the bundle's run mode when the plan names none
 %                 (default 'fastmedium')
 %
-% No pool: the stages' tiny plans run in the client. Assumes setup_paths
+% No pool is needed: the stages' tiny plans run in the client (the sweeps'
+% parfor is then serial, about a minute and a half; with a pool held by the
+% session, pool_set, it uses it, and the values differ from a serial run's
+% at rounding, far inside the profile's tolerances). Assumes setup_paths
 % has run, with the crate's matlab/ folder on the path for rust_fixture.
 %
 % See also: rust_plan_read, rust_plan_cfg, import_rust_run,
@@ -77,7 +80,8 @@ arguments
     opts.mode (1,:) char = 'fastmedium'
 end
 
-MAKERS = struct('concept_examples', @run_concept_examples);
+MAKERS = struct('concept_examples', @run_concept_examples, 'sweeps', @run_sweeps, ...
+    'uncoupled_reference', @run_uncoupled_reference);
 
 entry = rust_import_stages(stage);
 if ~isfield(MAKERS, stage)
@@ -147,9 +151,17 @@ if do_matlab
     run_dir = fullfile(work, 'matlab');
     mkdir(run_dir);
     cfg.run_dir = run_dir;                      % never the bundle's data/ folder
+    % MATLAB's factory format for a plain save (-v7), whatever this
+    % machine's preference is (the Mac mini's is -v7.3, which makes
+    % psa_object.mat five times the size): a reference does not depend on
+    % a preference, and the stage's own '-v7.3' calls are untouched.
+    save_format = settings().matlab.general.matfile.SaveFormat;
+    save_format.TemporaryValue = 'v7';
+    restore_format = onCleanup(@() clearTemporaryValue(save_format));
     t0 = tic;
     files = MAKERS.(stage)(cfg, run_dir, plan);
     seconds = toc(t0);
+    clear restore_format
     info.matlab = struct('mode', mode, 'seconds', seconds, 'release', version('-release'), ...
         'commit', git_text(root, 'rev-parse HEAD'), 'dirty', tree_dirty, ...
         'made', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')), 'files', {keep(run_dir, files, fullfile(fixture, 'matlab'))});
@@ -220,6 +232,117 @@ end
 missing = setdiff(stable, {C.examples.key});
 if ~isempty(missing)
     error('make_rust_import_reference:Expect', 'expect.stable names %s, which the plan does not run.', strjoin(missing, ', '));
+end
+end
+
+function files = run_sweeps(cfg, run_dir, plan)
+% MATLAB's sweeps take no sizes (run_all_analyses reads them from the
+% run-mode table and fixes the range of n), so a plan cannot go through
+% run_all_analyses itself. What runs here:
+%   run_manifest.mat   run_all_analyses ITSELF, called with no sweep
+%                      ('sweeps', {}): its own save_manifest, with the
+%                      bundle's conditions, rate and integrator. It records
+%                      sweeps_run and sweeps_skipped for that reason, which
+%                      a full run does not.
+%   sensitivity,       the drivers set up by rust_sweeps_setup (the set-up
+%   param_space        lines of run_sensitivity_analysis and
+%                      run_param_space_analysis, copied there, on the run
+%                      context with the plan's sizes) and run by
+%                      ParamSpaceAnalysis2.run
+%   tau                run_tau_sensitivity_analysis ITSELF on the same
+%                      context with the plan's sizes (it reads every size
+%                      from the context), so also its tau_levels.mat
+% KEPT, to hold the fixture to a few hundred kB (the -v7.3 files are mostly
+% headers: 100 kB for six jobs): of every sweep folder psa_object.mat, the
+% object with its results inline, which is what every figure loads; of the
+% FIRST 1-D folder in dir order and of the tau folder also
+% param_space_summary.mat (the two summaries a figure reads:
+% preset_default_values and fig_supp_leading_grouped); of the tau folder
+% also its per-condition result file, tau_levels.mat and tau_levels.md; and
+% run_manifest.mat. The summaries and per-condition files left out repeat
+% the object (save_summary, consolidate): test_rust_import_sweeps holds the
+% imported ones to the imported object instead. Not kept either: the copied
+% .m file of the tau function, figures, git_provenance.txt and parameters.md
+% (no figure reads them; properties of the run).
+guard = with_graphics_defaults('DefaultFigureVisible', 'off'); %#ok<NASGU>
+args = {'output_dir', run_dir, 'save_figs', false, 'assemble', false, 'verbose', cfg.verbose, 'sweeps', {}, ...
+    'conditions', bundle_run_conditions(cfg), 'fs', cfg.fs, 'ode_solver', cfg.ode_solver};
+if isfield(cfg, 'param_space_seed'); args = [args, {'param_space_seed', cfg.param_space_seed}]; end
+run_all_analyses(cfg.preset_name, cfg.run_mode, args{:});
+S = rust_sweeps_setup(cfg, run_dir, 'sensitivity');
+for k = 1:numel(S); S(k).psa.run(); end
+T = rust_sweeps_setup(cfg, run_dir, 'tau');
+run_tau_sensitivity_analysis(T.ctx);
+P = rust_sweeps_setup(cfg, run_dir, 'param_space');
+P.psa.run();
+close all hidden
+entries = [S, T, P];
+files = {'run_manifest.mat'};
+lle = [];
+for k = 1:numel(entries)
+    found = dir(fullfile(run_dir, entries(k).pattern));
+    assert(isscalar(found), 'make_rust_import_reference:Folder', 'One folder %s expected, %d found.', entries(k).pattern, numel(found));
+    first_1d = dir(fullfile(run_dir, '1D_sensitivity_*'));
+    is_tau = strcmp(entries(k).name, 'tau');
+    files = [files, psa_files(run_dir, found.name, is_tau || strcmp(found.name, first_1d(1).name), is_tau)]; %#ok<AGROW>
+    psa = ParamSpaceAnalysis2.from_dir(fullfile(run_dir, found.name));
+    names = fieldnames(psa.results);
+    for c = 1:numel(names)
+        R = psa.results.(names{c});
+        R = R(~cellfun(@isempty, R));
+        assert(all(cellfun(@(r) r.success, R)), 'make_rust_import_reference:Failed', ...
+            'A job of %s (%s) failed in MATLAB: a tiny plan has no failed job.', found.name, names{c});
+        lle = [lle; cellfun(@(r) r.LLE, R(:))]; %#ok<AGROW>
+    end
+end
+fprintf('make_rust_import_reference: sweeps: %d jobs, %d contracting, %d not\n', numel(lle), nnz(lle < 0), nnz(~(lle < 0)));
+for f = {'contracting_jobs_min', 'expanding_jobs_min'}
+    if ~isfield(plan.expect, f{1}); continue; end
+    have = nnz(lle < 0);
+    if strcmp(f{1}, 'expanding_jobs_min'); have = nnz(~(lle < 0)); end
+    if have < plan.expect.(f{1})
+        error('make_rust_import_reference:Expect', 'The plan expects %s = %d and MATLAB found %d.', f{1}, plan.expect.(f{1}), have);
+    end
+end
+end
+
+function files = run_uncoupled_reference(cfg, run_dir, plan)
+% MATLAB's own plan and stage (they take sizes: cfg.uncoupled_reference).
+stage_plan = uncoupled_reference_stage_plan(cfg);
+run_uncoupled_reference_stage(cfg, run_dir, stage_plan);
+U = load(fullfile(run_dir, stage_plan.folder, 'uncoupled_reference_data.mat'));
+[~, name] = fileparts(U.settings.psa_dir);
+% Kept: the stage's data file, and of its sweep folder the object and the
+% summary (the per-condition files repeat the object: see run_sweeps).
+files = [{[stage_plan.folder '/uncoupled_reference_data.mat']}, psa_files(run_dir, [stage_plan.folder '/' name], true, false)];
+stable = {};
+if isfield(plan.expect, 'stable'); stable = cellstr(plan.expect.stable); end
+missing = setdiff(stable, {U.ref.name});
+if ~isempty(missing)
+    error('make_rust_import_reference:Expect', 'expect.stable names %s, which the plan does not run.', strjoin(missing, ', '));
+end
+for c = 1:numel(U.ref)
+    r = U.ref(c);
+    if ismember(r.name, stable) && ~all(r.lambda_1(:) < 0)
+        error('make_rust_import_reference:NotStable', ['The plan expects every run of ''%s'' to be stable and MATLAB ' ...
+            'found lambda_1 up to %+.3f per second.'], r.name, max(r.lambda_1(:)));
+    end
+end
+end
+
+function files = psa_files(run_dir, folder, summary, results)
+% What is kept of one ParamSpaceAnalysis2 folder, relative to run_dir:
+% psa_object.mat; with SUMMARY param_space_summary.mat; with RESULTS the
+% per-condition result files and tau_levels.mat and .md where they are.
+files = {[folder '/psa_object.mat']};
+if summary; files{end + 1} = [folder '/param_space_summary.mat']; end
+if results
+    d = [dir(fullfile(run_dir, folder, '*', 'param_space_results_*.mat')); dir(fullfile(run_dir, folder, 'tau_levels.*'))];
+    root = dir(run_dir); root = root(1).folder;
+    for k = 1:numel(d)
+        full = fullfile(d(k).folder, d(k).name);
+        files{end + 1} = strrep(full(numel(root) + 2:end), '\', '/'); %#ok<AGROW>
+    end
 end
 end
 
