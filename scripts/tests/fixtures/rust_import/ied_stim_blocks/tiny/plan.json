@@ -1,0 +1,24 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "ied_stim_blocks",
+  "name": "tiny",
+  "mode": "production",
+  "about": [
+    "The tiny plan of ied_stim_blocks (docs/Rust_Analyses_Plan.md, section 5), laid over the stimulation bundle's production run (ied_stim_config('production').sim): two networks, 2 + 1 blocks of 16 s after 10 s of settling (and the model's 10 s of warm-up), 500 Hz.",
+    "Two seeds, so that the table's order (block after block, the networks within a block) and the example network (the first seed) are exercised; more no-stimulation blocks than stimulation ones, so that the stimulation window's block is n_no + min(rank, n_stim)."
+  ],
+  "floors": [
+    "the network (ied_base_config: 350 neurons, five subnetworks) cannot be shrunk through the stage",
+    "block_len: at least 10 s for the 10 s Welch window (module_psd), and more than 15 s so that fig_ied_stim_blocks' choose_example has a window (starts 5 s into the block, every 5 s, to win_len + 5 s before its end)",
+    "n_no and n_stim at least 1, one seed at least"
+  ],
+  "settings": {
+    "seeds": [42, 73],
+    "amplitude": 0.2,
+    "n_no": 2,
+    "n_stim": 1,
+    "block_len": 16,
+    "settle": 10,
+    "fs": 500
+  }
+}

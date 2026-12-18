@@ -1,0 +1,43 @@
+{
+  "stage": "burst_mode",
+  "plan": "tiny",
+  "plan_sha256": "dfc74e080af8a77809f193039aeb5996b3f8e212418bbaaee65d86079eb3b420",
+  "matlab": {
+    "mode": "production",
+    "seconds": 5.1713252916666663,
+    "release": "2026b",
+    "commit": "6663dc70c7416030419cef6c7e37b844c3f9371f",
+    "dirty": false,
+    "made": "2026-12-18 05:36",
+    "files": [
+      {
+        "file": "burst_mode/burst_mode_index.mat",
+        "bytes": 2198,
+        "sha256": "663fe2e835c060a07a9967385e6e0b2ae3958e2fbac14b79a24f1e7e45e1c06c"
+      },
+      {
+        "file": "burst_mode/burst_mode_s42-42.mat",
+        "bytes": 307822,
+        "sha256": "082fe971c7480160fde52cea878827b20b1ecf3a6dd221c8e7847265460572e7"
+      },
+      {
+        "file": "burst_mode/burst_mode_s3-3.mat",
+        "bytes": 219720,
+        "sha256": "f7ec2190a7ebfd5a2e3d386e842e0cfda6f24b6576e40b2179d035cb8cbe7a24"
+      }
+    ],
+    "rust_fixture": "export_stage_burst_mode"
+  },
+  "rust": {
+    "seconds": 1.8074973333333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_stim/release/fracres",
+    "commit": "356919ee16dff48868753e7080436e5915d7b5ff",
+    "made": "2026-12-18 05:36",
+    "files": {
+      "file": "burst_mode/burst_mode.h5",
+      "bytes": 731623,
+      "sha256": "df7e2ac534e9edf5532fa2f916e4cdf985730cf01a288db784d2bfdbff1ad600"
+    }
+  }
+}

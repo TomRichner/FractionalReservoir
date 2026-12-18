@@ -1,0 +1,36 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "local_lyapunov",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of local_lyapunov: 40 neurons, K = 12, the input from 0 to 8 s in eight steps of 1 s with the bundle's own input directions (random, random, push_pull, random, shared, random, worst_case, random: every kind), the run from -2 s with 1 s of alignment, the bundle's three conditions (one without slow variables, a product route, a chained pool).",
+    "The worst case is read from the transient_gain file of the same run folder (plans/tiny/transient_gain.json, the same 40 neurons), as the bundle does; the norm of the named steps is the default (the root mean square of the random patterns' norms).",
+    "Five states at 4, 5, ..., 8 s: the first sampled state differs from the accumulation start (the lead-in row of the projected pass), the last is the end of the run (no QR interval after it).",
+    "switch_boundary rebuilds this run (plans/tiny/switch_boundary.json names the same run knobs) and checks its frozen gains against this stage's spectra."
+  ],
+  "floors": [
+    "Figure 5 D: spectra_n_samples at least 5, or the histogram's y range can hold no odd decade and the figure fails on YTick(end)",
+    "Figure 5: the cell types E and I; the labeled layout needs input_directions, one name per step, so T / step_duration_s = 8 for the bundle's list",
+    "every condition stable: with steps of 0.5 s over 4 s the run without adaptation does not contract (lambda_1 +0.57 per second on both sides), with steps of 1 s over 8 s it does (-1.44)",
+    "the worst case: transient_gain's n_override equal to this one",
+    "not taken here (regression cases of the crate): a worst case given as a vector with a given norm (direction_vector), no cadence (inside), a run that does not contract (chaotic)"
+  ],
+  "settings": {
+    "K": 12,
+    "T": 8,
+    "step_duration_s": 1,
+    "warmup_s": 1,
+    "simulation_start_s": -2,
+    "n_override": 40,
+    "spectra_n_samples": 5,
+    "spectra_start_s": 4
+  },
+  "expect": {
+    "stable": [
+      "no_adaptation",
+      "sfa1_std1",
+      "sfa3_stdc2"
+    ]
+  }
+}

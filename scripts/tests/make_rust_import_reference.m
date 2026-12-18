@@ -87,6 +87,9 @@ MAKERS.outlier_spectra = @run_outlier_spectra;
 MAKERS.outlier_structures = @run_outlier_structures;
 MAKERS.eigenvalue_density = @run_eigenvalue_density;
 MAKERS.frequency_response = @run_frequency_response;
+% The stimulation bundle (ied_stim_config): the plan is laid over its cfg.sim and cfg.burst_mode_stage.
+MAKERS.ied_stim_blocks = @run_ied_stim_blocks;
+MAKERS.burst_mode = @run_burst_mode;
 % The illustrations and numerics group: stages that take no sizes, run as copies (rust_stage_copy).
 MAKERS.paper_illustrations = @run_paper_illustrations;
 MAKERS.numerics = @run_numerics;
@@ -101,6 +104,13 @@ NEEDS.frequency_response = {'outlier_spectra', 'eigenvalue_density'};
 MAKERS.memory_capacity = @run_memory_capacity;
 MAKERS.mc_example = @run_mc_example;
 MAKERS.mc_gain_sweep = @run_mc_gain_sweep;
+% The transient group (Figure 5).
+MAKERS.eig_heatmap = @make_eig_heatmap;
+MAKERS.transient_gain = @make_transient_gain;
+MAKERS.local_lyapunov = @make_local_lyapunov;
+MAKERS.switch_boundary = @make_switch_boundary;
+NEEDS.local_lyapunov = {'transient_gain'};
+NEEDS.switch_boundary = {'transient_gain', 'local_lyapunov'};
 
 entry = rust_import_stages(stage);
 if ~isfield(MAKERS, stage)
@@ -402,6 +412,109 @@ run_frequency_response_stage(cfg, run_dir, stage_plan);
 files = {[stage_plan.folder '/' stage_plan.file]};
 end
 
+%% ------------------------------------------------------------------------
+% The transient group (named make_<stage>: run_<stage> is the stage's own function): each stage called as
+% run_all_paper_analyses calls it, with the size arguments of the plan
+% (cfg.<stage>_<name>, rust_plan_cfg_<stage>) that the bundle does not pass.
+
+function files = make_eig_heatmap(cfg, run_dir, plan)
+args = [stage_args(cfg, 'eig_heatmap_', {'n_override', 'n_samples', 'n_samples_examples'}), ...
+    condition_args(cfg, 'eig_heatmap_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+if isfield(cfg, 'eig_heatmap_examples') && ~isempty(cfg.eig_heatmap_examples)
+    args = [args, {'examples', cfg.eig_heatmap_examples}];
+end
+run_eig_heatmap('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
+    'out_dir', fullfile(run_dir, 'eig_heatmap'), args{:});
+files = {'eig_heatmap/eig_heatmap_data.mat'};
+D = load(fullfile(run_dir, files{1}), 'examples', 'cond_names');
+for e = 1:numel(D.examples)                     % expect.stable names conditions, in every example
+    expect_stable_lle(plan, cell2struct(num2cell(D.examples(e).lle_by_cond(:)), D.cond_names(:), 1), ...
+        ['eig_heatmap (' D.examples(e).label ')']);
+end
+end
+
+function files = make_transient_gain(cfg, run_dir, ~)
+args = [stage_args(cfg, 'transient_gain_', {'duration_s', 'horizon_s', 'n_override', 'n_seeds', 'n_regular', ...
+    'n_excursion', 'report_dt'}), condition_args(cfg, 'transient_gain_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+run_transient_gain('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
+    'out_dir', fullfile(run_dir, 'transient_gain'), args{:});
+files = {'transient_gain/transient_gain_data.mat', 'transient_gain/transient_gain_trials.mat'};
+end
+
+function files = make_local_lyapunov(cfg, run_dir, plan)
+% run_all_paper_analyses' ll_args: an empty worst-case source with a worst_case step is this run folder's
+% transient_gain file (NEEDS copies MATLAB's reference of it here first).
+fields = {'K', 'T', 'step_duration_s', 'accumulation_start_s', 'warmup_s', 'simulation_start_s', 'spectra_n_samples', ...
+    'spectra_start_s', 'n_override', 'input_directions', 'input_worst_case', 'input_direction_norm'};
+args = {};
+for j = 1:numel(fields)
+    key = ['local_lyapunov_' fields{j}];
+    if ~isfield(cfg, key); continue; end
+    value = cfg.(key);
+    if strcmp(fields{j}, 'input_worst_case') && isempty(value) && any(strcmp(cfg.local_lyapunov_input_directions, 'worst_case'))
+        value = fullfile(run_dir, 'transient_gain', 'transient_gain_data.mat');
+    end
+    args = [args, {fields{j}, value}]; %#ok<AGROW>
+end
+args = [args, condition_args(cfg, 'local_lyapunov_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+run_local_lyapunov('preset_name', cfg.local_lyapunov_preset, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
+    'out_dir', fullfile(run_dir, 'local_lyapunov'), args{:});
+files = {'local_lyapunov/local_lyapunov_data.mat', 'local_lyapunov/local_lyapunov_spectra.mat'};
+D = load(fullfile(run_dir, files{1}), 'results');
+lle = struct();
+for k = 1:numel(D.results); lle.(D.results(k).name) = D.results(k).topk.LLE; end
+expect_stable_lle(plan, lle, 'local_lyapunov');
+end
+
+function files = make_switch_boundary(cfg, run_dir, ~)
+% Reads local_lyapunov's spectra file and transient_gain's file of the same plan name (NEEDS).
+if isfield(cfg, 'local_lyapunov_conditions'); cfg.run_conditions = cfg.local_lyapunov_conditions; end
+stage_plan = switch_boundary_stage_plan(cfg);
+run_switch_boundary_stage(cfg, run_dir, stage_plan);
+files = {[stage_plan.folder '/switch_boundary_data.mat']};
+D = load(fullfile(run_dir, files{1}), 'results');
+for k = 1:numel(D.results)
+    if ~D.results(k).match.checked
+        error('make_rust_import_reference:NotChecked', ['switch_boundary did not check its run against ' ...
+            'local_lyapunov''s spectra (%s): the reference would not be of the chain.'], D.results(k).name);
+    end
+end
+end
+
+function args = stage_args(cfg, prefix, names)
+% The fields cfg.<prefix><name> that are set, as name-value arguments.
+args = {};
+for j = 1:numel(names)
+    key = [prefix names{j}];
+    if isfield(cfg, key); args = [args, {names{j}, cfg.(key)}]; end %#ok<AGROW>
+end
+end
+
+function args = condition_args(cfg, prefix)
+% The stage's conditions: the plan's, else the bundle's run_conditions (run_all_paper_analyses' cond_args).
+args = {};
+if isfield(cfg, [prefix 'conditions'])
+    args = {'conditions', cfg.([prefix 'conditions'])};
+elseif isfield(cfg, 'run_conditions') && ~isempty(cfg.run_conditions)
+    args = {'conditions', cfg.run_conditions};
+end
+end
+
+function expect_stable_lle(plan, lle, stage)
+% expect.stable of a plan of this group names conditions; each must have lambda_1 < 0 (lle: a struct by name).
+if ~isfield(plan.expect, 'stable'); return; end
+names = cellstr(plan.expect.stable);
+for k = 1:numel(names)
+    if ~isfield(lle, names{k})
+        error('make_rust_import_reference:Expect', 'expect.stable names %s, which %s did not run.', names{k}, stage);
+    end
+    if ~(lle.(names{k}) < 0)
+        error('make_rust_import_reference:NotStable', ['The plan expects ''%s'' of %s to be stable and MATLAB found ' ...
+            'lambda_1 = %+.3f per second.'], names{k}, stage, lle.(names{k}));
+    end
+end
+end
+
 function expect_stable_runs(run_dir, folder, plan)
 % expect.stable of an outlier plan names runs by their file name without
 % the extension; each must have lambda_1 < 0.
@@ -433,6 +546,38 @@ end
 end
 
 %% ------------------------------------------------------------------------
+% The stimulation bundle. Its stages take the plan through the stimulation
+% bundle's config (ied_stim_config of the plan's mode): rust_plan_cfg lays
+% the plan over cfg.sim and cfg.burst_mode_stage, which a main-bundle cfg
+% is given first (rust_plan_cfg_ied_stim_blocks, rust_plan_cfg_burst_mode).
+
+function files = run_ied_stim_blocks(cfg, run_dir, ~)
+% ied_stim_blocks ITSELF, called as ied_stim_run calls it (every field of
+% cfg.sim as a name-value argument), into run_dir: summary.mat,
+% summary.csv, run_settings.mat and one -v7.3 file per block, the signals
+% of the whole block in each. KEPT, to hold the fixture to a few hundred
+% kB: the three summaries and the block files of the example network (the
+% first seed), which are the ones fig_ied_stim_blocks reads; the other
+% networks' block files differ from them only in their numbers, which
+% summary.mat holds too (the signals apart, which the crate writes for the
+% example network only: test_rust_import_ied_stim_blocks says so).
+args = namedargs2cell(cfg.sim);
+ied_stim_blocks('data_dir', run_dir, args{:});
+L = load(fullfile(run_dir, 'summary.mat'), 'rows');
+example = L.rows.seed(1);
+blocks = L.rows.block(L.rows.seed == example);
+files = [{'summary.mat', 'summary.csv', 'run_settings.mat'}, ...
+    arrayfun(@(b) sprintf('seed%03d_block%d.mat', example, b), blocks(:)', 'UniformOutput', false)];
+end
+
+function files = run_burst_mode(cfg, run_dir, ~)
+% The stage ITSELF on the bundle's config of it: burst_mode_stage_plan,
+% run_burst_mode_stage (no pool: its networks run in the client).
+stage_plan = burst_mode_stage_plan(cfg.burst_mode_stage);
+run_burst_mode_stage(cfg.burst_mode_stage, run_dir, stage_plan);
+files = [{[stage_plan.folder '/burst_mode_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
+end
+
 % The illustrations and numerics group. Neither stage takes its sizes as
 % arguments, so each runs as a COPY of its file with one-line edits
 % (rust_stage_copy, which requires each edited line to occur exactly once);

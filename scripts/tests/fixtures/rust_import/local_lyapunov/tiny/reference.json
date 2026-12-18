@@ -1,0 +1,38 @@
+{
+  "stage": "local_lyapunov",
+  "plan": "tiny",
+  "plan_sha256": "de15a6c19d51b54f3a0570128db8eaad3f458b3bf885bb5da09da5b44c7ba0b4",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 14.312062291666667,
+    "release": "2026b",
+    "commit": "3a326493b6ef7c5c0ef5624787b97cecbe692b5b",
+    "dirty": false,
+    "made": "2026-12-18 05:53",
+    "files": [
+      {
+        "file": "local_lyapunov/local_lyapunov_data.mat",
+        "bytes": 408781,
+        "sha256": "39bf78d9b720c7dab04dd4593264f20168387d47e67d05188660e1245bb0c64f"
+      },
+      {
+        "file": "local_lyapunov/local_lyapunov_spectra.mat",
+        "bytes": 157398,
+        "sha256": "48a878cedb22880d31537668edd539bc9336c0d37218fed403bbc08624dafb48"
+      }
+    ],
+    "rust_fixture": "export_stage_local_lyapunov"
+  },
+  "rust": {
+    "seconds": 0.20749625,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_transient/release/fracres",
+    "commit": "0651e57bd69a9632bf050fa9546fe3863078b365",
+    "made": "2026-12-18 05:57",
+    "files": {
+      "file": "local_lyapunov/local_lyapunov.h5",
+      "bytes": 589903,
+      "sha256": "572f2e92ddea2d8ad632de5d7565ef8b60f077f5cfd42d469534d36a2a12527a"
+    }
+  }
+}
