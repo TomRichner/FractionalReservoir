@@ -1,0 +1,33 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "mc_gain_sweep",
+  "name": "tiny",
+  "mode": "fastmedium",
+  "about": [
+    "The tiny plan of mc_gain_sweep: the two grids the manuscript draws, on the network and task of plans/tiny/memory_capacity.json (40 neurons at in-degree 20, 100 Hz, 6 s washout, 60 s training, 30 s test, delays to 4.5 s), two networks (3001, 3002), lambda_1 from 8 s runs over their last 4 s.",
+    "selfcoupling: gains 0.15 and 0.3 against the self-coupling -1, 0 and 0.5, the synaptic readout (36 runs). noise1d_wiener: at gain 0.3, the Wiener amplitude 0, 0.005 and 0.02 through the dendritic filter, the release noise off (18 runs).",
+    "Every run contracts (lambda_1 < 0 with the input on and off), so every measure is compared point by point.",
+    "The knobs are those of cfg.mc_gain_sweep (mc_gain_sweep_stage_plan); a grid of the list replaces the levels of the bundle's grid of that tag."
+  ],
+  "floors": [
+    "Figure 6 D: one first-axis level on the noise grid and at least one positive noise level; three levels with a zero for the zero_log axis",
+    "Figure 6 E, F and S9 B: positive gains (a log axis); two suffice",
+    "S9 C: at least three runs per condition for the correlations (twelve here)",
+    "MATLAB's bundle defines grids the crate does not port (the release noise): run_grids names the two"
+  ],
+  "settings": {
+    "run_grids": ["selfcoupling", "noise1d_wiener"],
+    "grids": [
+      {"tag": "selfcoupling", "first_levels": [0.15, 0.3], "second_levels": [-1, 0, 0.5]},
+      {"tag": "noise1d_wiener", "first_levels": [0.3], "second_levels": [0, 0.005, 0.02]}
+    ],
+    "seeds": [3001, 3002],
+    "model_args": ["n", 40, "indegree", 20, "F_tracks_network", false, "F_ref_n", 40, "F_ref_indegree", 20, "level_of_chaos", 0.3],
+    "protocol": {"T_wash_sec": 6, "T_train_sec": 60, "T_test_sec": 30, "d_max_sec": 4.5, "fs": 100},
+    "lya_T_sec": 8,
+    "lya_acc_sec": 4
+  },
+  "expect": {
+    "stable": ["selfcoupling", "noise1d_wiener"]
+  }
+}

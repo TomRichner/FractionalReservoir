@@ -97,6 +97,10 @@ MAKERS.burst_mode = @run_burst_mode;
 NEEDS = struct();
 NEEDS.eigenvalue_density = {'outlier_spectra'};
 NEEDS.frequency_response = {'outlier_spectra', 'eigenvalue_density'};
+% The memory stages (Figure 6, S9).
+MAKERS.memory_capacity = @run_memory_capacity;
+MAKERS.mc_example = @run_mc_example;
+MAKERS.mc_gain_sweep = @run_mc_gain_sweep;
 
 entry = rust_import_stages(stage);
 if ~isfield(MAKERS, stage)
@@ -459,6 +463,65 @@ function files = run_burst_mode(cfg, run_dir, ~)
 stage_plan = burst_mode_stage_plan(cfg.burst_mode_stage);
 run_burst_mode_stage(cfg.burst_mode_stage, run_dir, stage_plan);
 files = [{[stage_plan.folder '/burst_mode_index.mat']}, strcat([stage_plan.folder '/'], {stage_plan.runs.file})];
+end
+
+% The memory stages. run_memory_capacity and run_memory_capacity_example
+% take no network size and no task length: their lines at the plan's sizes
+% are rust_import_ref_memory_capacity and rust_import_ref_mc_example
+% (scripts/tests/regression, which say what is copied), called with what
+% run_all_paper_analyses passes the stages (cfg.mc_preset, the run mode, the
+% bundle's conditions, integrator and rate, cfg.mc_lean). mc_gain_sweep is
+% MATLAB's own stage on the plan's cfg.mc_gain_sweep.
+
+function files = run_memory_capacity(cfg, run_dir, plan) %#ok<INUSD>
+[solver, conditions] = memory_stage_args(cfg);
+mat = rust_import_ref_memory_capacity(run_dir, 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
+    'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
+    'plan', cfg.rust_plan.memory_capacity);
+[~, name, ext] = fileparts(mat);
+files = {['memory_capacity/' name ext]};
+end
+
+function files = run_mc_example(cfg, run_dir, plan) %#ok<INUSD>
+[solver, conditions] = memory_stage_args(cfg);
+rust_import_ref_mc_example(fullfile(run_dir, 'mc_example'), 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
+    'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
+    'plan', cfg.rust_plan.mc_example);
+files = {'mc_example/mc_example_data.mat'};
+end
+
+function files = run_mc_gain_sweep(cfg, run_dir, plan)
+stage_plan = mc_gain_sweep_stage_plan(cfg);
+run_mc_gain_sweep_stage(cfg, run_dir, stage_plan);
+files = cellfun(@(f) [f '/mc_gain_sweep/mc_gain_sweep_results.mat'], {stage_plan.runs.folder}, 'UniformOutput', false);
+stable = {};
+if isfield(plan.expect, 'stable'); stable = cellstr(plan.expect.stable); end
+missing = setdiff(stable, {stage_plan.runs.grid});
+if ~isempty(missing)
+    error('make_rust_import_reference:Expect', 'expect.stable names %s, which the plan does not run.', strjoin(missing, ', '));
+end
+for k = 1:numel(stage_plan.runs)
+    if ~ismember(stage_plan.runs(k).grid, stable); continue; end
+    L = load(fullfile(run_dir, files{k}), 'T');
+    worst = max([L.T.lle_input; L.T.lle_noinput]);
+    if any(L.T.failed) || ~(worst < 0)
+        error('make_rust_import_reference:NotStable', ['The plan expects every run of the grid ''%s'' to be stable ' ...
+            'and MATLAB found lambda_1 up to %+.3f per second (%d failed): a point-by-point comparison would pass ' ...
+            'or fail by luck.'], stage_plan.runs(k).grid, worst, nnz(L.T.failed));
+    end
+end
+end
+
+function [solver, conditions] = memory_stage_args(cfg)
+% The integrator and conditions run_all_paper_analyses gives the memory stages.
+solver = '';
+if isfield(cfg, 'ode_solver'); solver = stage_solver(cfg.ode_solver, '', 'make_rust_import_reference'); end
+if isfield(cfg, 'mc_ode_solver') && ~isempty(cfg.mc_ode_solver); solver = cfg.mc_ode_solver; end
+conditions = bundle_run_conditions(cfg);
+end
+
+function tf = memory_lean(cfg)
+tf = isfield(cfg, 'mc_lean') && ~isempty(cfg.mc_lean) && logical(cfg.mc_lean);
 end
 
 %% ------------------------------------------------------------------------
