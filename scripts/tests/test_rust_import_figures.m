@@ -44,7 +44,9 @@ FIGURES = { ...
     ... % The outlier group. S8 reads two stages that read outlier_spectra's file, so the run needs that stage too.
     'fig_main5_grouped',        {'outlier_spectra'}; ...                                               % Figure 4
     'fig_supp7_grouped',        {'outlier_spectra', 'outlier_structures', 'concept_examples'}; ...     % S7
-    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}};      % S8
+    'fig_supp6_grouped',        {'outlier_spectra', 'eigenvalue_density', 'frequency_response'}; ...   % S8
+    ... % The transient group. Figure 5 draws its labeled layout only when local_lyapunov has input directions: checked below.
+    'fig_main_transients_grouped', {'eig_heatmap', 'transient_gain', 'local_lyapunov', 'switch_boundary'}};   % Figure 5
 PLAN = 'tiny';
 MODE = 'fastmedium';
 t_start = tic;
@@ -136,6 +138,10 @@ for k = 1:numel(names)
     ax = ax(~strcmp(get(ax, {'Tag'}), 'print_whole_check'));
     lw = arrayfun(@(a) a.LineWidth, ax);
     assert(all(abs(lw - st.axis_lw) < 1e-9), '%s: axis lines of %s pt (axis_lw %g)', names{k}, num2str(unique(lw(:))'), st.axis_lw);
+    if strcmp(names{k}, 'fig_main_transients_grouped')
+        % Without settings.input_directions the figure silently draws the unlabeled layout.
+        assert(~isempty(findall(fig, 'Tag', 'switch_label')), '%s: the labeled layout (P, S, W) was not drawn', names{k});
+    end
     fprintf('  %-26s PNG %5.2f x %5.2f in, %d pieces of type at their role''s size\n', names{k}, w, h, height(A));
     close(fig);
 end
