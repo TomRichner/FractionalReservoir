@@ -223,8 +223,15 @@ end
 %% ------------------------------------------------------------------------
 function p = panel_data(R, condition, out_factor)
 % What one panel draws, in rates.
-tau = R.tau_d;
-z = (R.cal.ev_M - 1) ./ tau;                       % n x n_cal
+tau = R.tau_d;                                     % the nominal value with a time constant per neuron
+ev = R.cal.ev_M; lam_mode = [R.dense.mode_lam_M].';
+if isfield(R, 'tau_d_vector') && ~isempty(R.tau_d_vector)
+    % The rates are the eigenvalues of T^(-1) (M - I) itself (items 2 and 8
+    % of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust); the
+    % circle and the uniform-gain diamond stay at the nominal tau_d.
+    ev = R.cal.ev_M_tau; lam_mode = [R.dense.mode_lam_M_tau].';
+end
+z = (ev - 1) ./ tau;                               % n x n_cal
 rad_k = R.cal.R_eff ./ tau;
 center = -1 / tau;
 is_out = abs(z - center) > out_factor .* rad_k;
@@ -232,7 +239,7 @@ if isempty(R.dense)
     error('fig_ostruct_plane:NoDense', 'Run %s | %s has no dense pass: the intended mode at the calibration states is not saved.', ...
         R.network, condition);
 end
-m = ([R.dense.mode_lam_M].' - 1) ./ tau;          % Im >= 0, one per state
+m = (lam_mode - 1) ./ tau;                         % Im >= 0, one per state
 m_all = [m; conj(m(abs(imag(m)) > 1e-9))];
 u = (R.ref.lam0 * median(R.mode.d_rms) - 1) / tau;
 u_all = u;

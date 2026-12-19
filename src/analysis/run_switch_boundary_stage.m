@@ -76,7 +76,7 @@ function detail = run_switch_boundary_stage(cfg, run_dir, plan)
 %            real axis (taud_real_edge per state; the root of the median)
 %   (added) tau_d_vector        the n values; settings.tau_d_spread
 % The check against the local_lyapunov stage reads the rms frozen gain,
-% which holds no time constant (frozen_gain_disk_at_states 'nan').
+% which holds no time constant.
 %
 % See also: switch_boundary_stage_plan, switch_boundary_load,
 %           local_lyapunov_run_setup, fresp_gain, fresp_radius, fresp_plane_edge
@@ -126,13 +126,7 @@ for i = 1:numel(plan.conditions)
     assert(numel(unique(idx)) == n_states, 'run_switch_boundary_stage:States', ...
         'The run stores fewer than %d distinct states over [%g, %g] s.', n_states, plan.state_times([1 end]));
     per_neuron = ~isempty(m.tau_d_vector);
-    if per_neuron
-        % The disk's tau_d is not defined with one per neuron (item 12, not
-        % this stage's); its rms gain, which the check reads, is.
-        disk = frozen_gain_disk_at_states(m, idx, 'nan');
-    else
-        disk = frozen_gain_disk_at_states(m, idx);
-    end
+    disk = frozen_gain_disk_at_states(m, idx);           % its rms gain, which the check reads, holds no tau_d
     match = check_same_run(saved, name, disk, plan.match_rtol);
 
     params = m.get_params();

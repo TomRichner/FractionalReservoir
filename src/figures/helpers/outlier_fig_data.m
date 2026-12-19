@@ -252,7 +252,8 @@ d.mode_frozen = (lam_mode - 1) ./ R.tau_d;              % 1 x n_cal complex: the
 d.mode_cont = [D.mode_cont]; d.mode_cont_ov = [D.mode_cont_ov];
 d.mode_ov_M = [D.mode_ov_M];                            % overlap of that frozen mode with the structural eigenvector
 d.mode_is_rightmost = logical([D.mode_is_rightmost]);
-d.lam0_rate = (lam0 - 1) / R.tau_d;                     % the structural eigenvalue itself (of W), as a rate
+d.lam0_rate = (lam0 - 1) / R.tau_d;
+d.per_neuron_tau = isfield(D, 'mode_lam_M_tau');           % a dendritic time constant per neuron                     % the structural eigenvalue itself (of W), as a rate
 d.has_slow = R.N > R.n;                                 % adaptation or depression variables beside the dendritic ones
 d.frozen = (lam_1 - 1) ./ R.tau_d;                      % 1 x n_cal complex
 d.cont = [D.cont]; d.cont_ov = [D.cont_ov]; d.cont_xfrac = [D.cont_xfrac];
