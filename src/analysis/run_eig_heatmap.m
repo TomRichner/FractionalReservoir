@@ -93,9 +93,10 @@ function mat_file = run_eig_heatmap(cfg)
 % with it (the conditions of an example share the values: one network
 % seed), and saved in addition: tau_d_by_cond (the realized n x 1 values
 % per condition of the reference example) and examples(e).tau_d_by_cond,
-% and settings.tau_d_spread. ONE saved quantity waits for a definition,
-% the uniform-disk reference: with a spread disk_by_cond{i}.tau_d is NaN
-% and .tau_d_undefined says why (frozen_gain_disk_at_states).
+% and settings.tau_d_spread. The uniform-disk reference is at the NOMINAL
+% tau_d (item 12 of docs/TAU_D_SPREAD_DEFINITIONS.md, Tom's decision of
+% 2026-12-18): disk_by_cond{i}.tau_d is the nominal value and
+% .tau_d_nominal says so (frozen_gain_disk_at_states).
 %
 % Eigenvalues are computed through the CLASS's own static compute_Jacobian_fast,
 % resolved by name, so this works for either model class.
@@ -373,9 +374,9 @@ r = struct('evals', evals, 'lle', model.lya_results.LLE, 'lya', model.lya_summar
 if cfg.disk_gains || cfg.ritz_K > 0
     % The frozen gains at the sampled states, for the uniform-disk reference
     % (shared with run_local_lyapunov's spectra, which saves the same struct).
-    % With a per-neuron tau_d the disk's tau_d is NaN with the reason: the
-    % one quantity of this stage that waits for a definition.
-    r.disk = frozen_gain_disk_at_states(model, idx, 'nan');
+    % With a per-neuron tau_d the disk is at the nominal tau_d, said in its
+    % field tau_d_nominal (item 12).
+    r.disk = frozen_gain_disk_at_states(model, idx);
 end
 end
 

@@ -37,6 +37,9 @@ function files = rust_import_memory_capacity(run_dir, h5_files)
 % S_a, activation, std_zero_floor, cell_type_names, c, tau_a,
 % synapse_config). They describe the preset the crate's preset_name names
 % and no figure reads them; rust_import_tol_settings excludes them by name.
+% With a per-neuron tau_d (root attribute tau_d_spread): settings.tau_d_spread
+% and results_all.tau_d_vector, the realized values of each trial (n x
+% n_trials), as MATLAB's stage saves them since 2026-12-18 (item 14).
 % What the crate's file has and MATLAB's has not (seconds, the medians, the
 % cumulative curves, stats/pair, the root attributes of the format) is not
 % imported.
@@ -82,6 +85,12 @@ s.n_boot = R.n_boot;
 s.n_perm_max = R.n_perm_max;  s.perm_exact_max_N = R.perm_exact_max_N;
 s.seed_net_base = R.seed_net_base;  s.seed_stim_base = R.seed_stim_base;
 if R.lean; s.lean = true; end
+% A run with a dendritic time constant per neuron (the crate's root
+% attribute tau_d_spread, the bundle's cfg.tau_d_spread): MATLAB's stage
+% then saves the setting and each trial's realized values, n x n_trials
+% (the crate writes them [trial][neuron]: transposed here, no arithmetic).
+with_tau_d = isfield(R, 'tau_d_spread');
+if with_tau_d; s.tau_d_spread = reshape(R.tau_d_spread, 1, []); end
 
 S = R.summary;
 R2_mean = S.R2_mean;
@@ -100,6 +109,7 @@ results_all.seeds = table(R.seed_net(:), R.seed_stim(:), 'VariableNames', {'seed
 results_all.MC_trials = R.MC_trials;
 results_all.H_trials = R.H_trials;
 results_all.R2_trials = R.R2_trials;
+if with_tau_d; results_all.tau_d_vector = R.tau_d.'; end
 results_all.summary = struct( ...
     'MC_mean', S.MC_mean, 'MC_sem', S.MC_sem, 'MC_ci95', struct('lo', S.MC_ci_lo, 'hi', S.MC_ci_hi), ...
     'H_mean',  S.H_mean,  'H_sem',  S.H_sem,  'H_ci95',  struct('lo', S.H_ci_lo, 'hi', S.H_ci_hi), ...

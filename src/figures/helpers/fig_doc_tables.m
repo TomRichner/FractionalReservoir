@@ -33,6 +33,9 @@ arguments
     % Condition names the tables cover; empty = all the preset's. Passed on to
     % write_manuscript_tables, whose header says what a selection changes.
     cfg.conditions                = {}
+    % The bundle's per-neuron spread of tau_d ([] = off), passed on to
+    % write_manuscript_tables, whose tables then say what is nominal.
+    cfg.tau_d_spread              = []
 end
 
 setup_paths();
@@ -41,7 +44,8 @@ paths = write_manuscript_tables( ...
     'preset_name', cfg.preset_name, ...
     'out_dir',     cfg.out_dir, ...
     'verbose',     cfg.verbose, ...
-    'conditions',  cfg.conditions);
+    'conditions',  cfg.conditions, ...
+    'tau_d_spread', cfg.tau_d_spread);
 
 % File NAMES, matching what the figures return via existing_outputs, so the
 % master's "did anything land on disk" check and the manifest read alike.

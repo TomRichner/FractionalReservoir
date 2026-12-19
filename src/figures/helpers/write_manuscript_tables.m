@@ -59,7 +59,19 @@ arguments
     % Condition names the tables cover, in order; empty = every condition of
     % the preset (select_conditions). See "WHICH CONDITIONS" below.
     cfg.conditions                = {}
+    % Per-neuron spread of the dendritic time constant (the bundle's
+    % cfg.tau_d_spread); [] or 0 = off, and the tables are what they were.
+    % See "A DENDRITIC TIME CONSTANT PER NEURON" below.
+    cfg.tau_d_spread              = []
 end
+% A DENDRITIC TIME CONSTANT PER NEURON (items 13 and 16 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust; Tom's decision
+% of 2026-12-18). With cfg.tau_d_spread on, the model is built with it and
+% the parameter table says what is nominal: the row of tau_d is "Dendritic
+% time constant (nominal)", a row gives the spread of log tau_i, and the
+% row of sigma_x reports sigma_u / sqrt(2 tau_d) at the nominal tau_d, with
+% the range of the per-neuron values sigma_u / sqrt(2 tau_i) over the
+% built network's neurons. Off, nothing changes.
 % WHICH CONDITIONS (FD-006). The equations and the conditions table cover the
 % covered conditions: every one by default, the selection when cfg.conditions
 % names one. The parameter table describes ONE built model, under the most
@@ -97,7 +109,8 @@ try
 catch
     full_name = full_adaptation_condition(all_conditions);
 end
-model = build_from_preset(cfg.preset_name, full_name);
+tau_d_args = stage_tau_d_args(cfg.tau_d_spread, 'write_manuscript_tables');   % {} when off
+model = build_from_preset(cfg.preset_name, full_name, tau_d_args{:});
 M = model_facts(model, model_class, preset);
 % The regime the model above was built under, for the provenance banner. This
 % was the literal 'sfa_and_std' for a week after that name stopped existing.
@@ -123,7 +136,12 @@ M = struct();
 M.model_class = model_class;
 M.n           = model.n;
 M.indegree    = model.indegree;
-M.tau_d       = model.tau_d;
+M.tau_d       = model.tau_d;   % the nominal value, also with a per-neuron spread
+% The per-neuron values when the model has them (empty otherwise): the
+% parameter table then says "nominal" and gives the range of sigma_x.
+M.tau_d_vector = [];
+if isprop(model, 'tau_d_vector'); M.tau_d_vector = model.tau_d_vector; end
+if ~isempty(M.tau_d_vector); M.tau_d_spread = model.tau_d_spread; end
 M.activation  = model.activation;
 M.S_a         = model.S_a;
 M.S_c         = model.S_c;
@@ -640,7 +658,12 @@ row(fid, '$n$',          'Network size',              M.n,        'neurons');
 row(fid, '$\alpha$',    'Connection probability',    M.indegree / M.n, '--');
 row(fid, 'indegree',     'Expected in-degree',        M.indegree, 'synapses');
 row(fid, '$f$',          'Fraction per cell type',    M.f,        '--');
-row(fid, '$\tau_d$',    'Dendritic time constant',   M.tau_d,    's');
+if isempty(M.tau_d_vector)
+    row(fid, '$\tau_d$',    'Dendritic time constant',   M.tau_d,    's');
+else
+    row(fid, '$\tau_d$',    'Dendritic time constant (nominal)', M.tau_d, 's');
+    row(fid, '$s_{\tau_d}$', 'Spread of $\log \tau_{d,i}$ across neurons (per cell type)', M.tau_d_spread, '--');
+end
 row(fid, '$g$',          'Synaptic gain',             M.level_of_chaos, '--');
 row(fid, '$\tilde{\mu}$',    'Weight means (post, pre)',  M.mu,    'multiples of $F$');
 row(fid, '$\tilde{\sigma}$', 'Weight std devs (post, pre)', M.sigma, 'multiples of $F$');
@@ -699,7 +722,13 @@ for k = 1:numel(M.routes)
 end
 if M.has_noise
     row(fid, '$\sigma_u$', 'Input-referred noise',    M.sigma_u_noise, 'input units');
-    row(fid, '$\sigma_x$', 'Stationary std of $x$',   M.sigma_u_noise/sqrt(2*M.tau_d), '--');
+    if isempty(M.tau_d_vector)
+        row(fid, '$\sigma_x$', 'Stationary std of $x$',   M.sigma_u_noise/sqrt(2*M.tau_d), '--');
+    else
+        sx = M.sigma_u_noise ./ sqrt(2 .* M.tau_d_vector);
+        row(fid, '$\sigma_x$', sprintf(['Stationary std of $x$ at the nominal $\\tau_d$ (%.3g to %.3g across ' ...
+            'neurons, $\\sigma_u/\\sqrt{2\\tau_{d,i}}$)'], min(sx), max(sx)), M.sigma_u_noise/sqrt(2*M.tau_d), '--');
+    end
 end
 row(fid, '$f_s$',        'Sample rate',               M.fs,       'Hz');
 fprintf(fid, '\n');

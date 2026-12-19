@@ -1,0 +1,45 @@
+{
+  "stage": "mc_gain_sweep",
+  "plan": "taud",
+  "plan_sha256": "db42033907b6ec0c9c2911ff7e00ae53e71622a60a79aaf608628beb2e75b5dd",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 50.0475315,
+    "release": "2026b",
+    "commit": "69df9ef7aaaf09df7768cc8f334a760985748377",
+    "dirty": true,
+    "made": "2026-12-18 21:03",
+    "files": [
+      {
+        "file": "mc_gain_sweep_selfcoupling/mc_gain_sweep/mc_gain_sweep_results.mat",
+        "bytes": 8292,
+        "sha256": "7237c378d2736b48fed9360756b19f9471c002862d20f93c507c881810e1a0c9"
+      },
+      {
+        "file": "mc_gain_sweep_noise1d_wiener/mc_gain_sweep/mc_gain_sweep_results.mat",
+        "bytes": 5583,
+        "sha256": "bfb53e366bc9c50614282ddca0856f6cb6fcd33e2ce46ee92aeb1684e814c436"
+      }
+    ],
+    "rust_fixture": "export_stage_mc_gain_sweep"
+  },
+  "rust": {
+    "seconds": 0.28400770833333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-rest/release/fracres",
+    "commit": "8144ca76ab36560c510e55068b4d3a050f4c1623",
+    "made": "2026-12-18 21:03",
+    "files": [
+      {
+        "file": "mc_gain_sweep/selfcoupling.h5",
+        "bytes": 148171,
+        "sha256": "90eb8f9e8811e00fbd293e8c6203a950a0a53a59645b04238e99443168ef2c83"
+      },
+      {
+        "file": "mc_gain_sweep/noise1d_wiener.h5",
+        "bytes": 142403,
+        "sha256": "9b5ea4f48d1ce1a64929eb1af59249c39457f5e36368ae3770b4ba6d3b397d60"
+      }
+    ]
+  }
+}

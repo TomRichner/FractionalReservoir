@@ -76,10 +76,19 @@ settings = struct('preset_name', R.mc_preset_name, 'run_mode', R.run_mode, ...
     'readout_signal', R.readout_signal, 'T_train_sec', R.T_train_sec, ...
     'T_test_sec', R.T_test_sec, 'T_wash_sec', R.T_wash_sec, 'd_max_sec', R.d_max_sec);
 if R.lean; settings.lean = true; end
+% A run with a dendritic time constant per neuron (the crate's root
+% attribute tau_d_spread): MATLAB's stage then saves the setting and the
+% variable tau_d_vector, the network's realized values (n x 1).
+save_extra = {};
+if isfield(R, 'tau_d_spread')
+    settings.tau_d_spread = reshape(R.tau_d_spread, 1, []);
+    tau_d_vector = R.tau_d(:); %#ok<NASGU>
+    save_extra = {'tau_d_vector'};
+end
 
 out_dir = fullfile(run_dir, FOLDER);
 if ~isfolder(out_dir); mkdir(out_dir); end
-save(fullfile(out_dir, FILE), 'results', 'MC', 'R2', 'delay_s', 'condition_names', 'settings');
+save(fullfile(out_dir, FILE), 'results', 'MC', 'R2', 'delay_s', 'condition_names', 'settings', save_extra{:});
 files = {[FOLDER '/' FILE]};
 end
 

@@ -4,35 +4,35 @@
   "plan_sha256": "cb855ef13e9e74f7498ca8c1109f033d728a396fda58b1942375955e61945baf",
   "matlab": {
     "mode": "fastmedium",
-    "seconds": 5.61294175,
+    "seconds": 5.893434375,
     "release": "2026b",
-    "commit": "b7d946d93ed187591522ef7c04790c48c6d1ef31",
+    "commit": "69df9ef7aaaf09df7768cc8f334a760985748377",
     "dirty": false,
-    "made": "2026-12-18 19:57",
+    "made": "2026-12-18 20:59",
     "files": [
       {
         "file": "local_lyapunov/local_lyapunov_data.mat",
         "bytes": 410855,
-        "sha256": "e0f9783eb822ab1f62a05e9df1df1f501dd1ca520d5b7c19cb975645b65d8ef1"
+        "sha256": "5688f0fa07f5e68b4c86d13dd95ff06274e91e8d7b54785294fba76777e929c5"
       },
       {
         "file": "local_lyapunov/local_lyapunov_spectra.mat",
-        "bytes": 160739,
-        "sha256": "219e8dec0f3274faa66556c6167b176e5aed9b67d4a3e61165a5a56d467e37d7"
+        "bytes": 161051,
+        "sha256": "a4321671ac3244d2a86da3e646181d8ee340902cc1a0cf1ec45cf426ac5229bc"
       }
     ],
     "rust_fixture": "export_stage_local_lyapunov"
   },
   "rust": {
-    "seconds": 0.08486991666666667,
+    "seconds": 0.31583170833333335,
     "version": "fractional_reservoir 0.1.0",
-    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud/release/fracres",
-    "commit": "a6299c864658123013b263371fbcba1f216fd4b7",
-    "made": "2026-12-18 20:07",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-rest/release/fracres",
+    "commit": "8144ca76ab36560c510e55068b4d3a050f4c1623",
+    "made": "2026-12-18 21:00",
     "files": {
       "file": "local_lyapunov/local_lyapunov.h5",
-      "bytes": 615880,
-      "sha256": "c989fd0b4271b517508e53ef76423f57ee3d55eab03018e56e333ca88ab71baa"
+      "bytes": 615874,
+      "sha256": "15e33a4e8be430ab7baaef65ec02d750adbd695ae40aaf96e3e4f006ec81f241"
     }
   }
 }

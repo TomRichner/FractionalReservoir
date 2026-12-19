@@ -37,7 +37,7 @@
 %           test_rust_import_memory_capacity, test_rust_import_mc_gain_sweep
 
 STAGE = 'mc_example';
-CASES = {'tiny'};
+CASES = {'tiny', 'taud'};   % taud: tiny with tau_d_spread 0.1 (item 14): settings.tau_d_spread and the variable tau_d_vector
 PATTERN = 'mc_example_data.mat';
 t_start = tic;
 root = fileparts(which('setup_paths'));
@@ -89,8 +89,12 @@ for c = 1:numel(CASES)
         assert(ok, 'test_rust_import_mc_example:Differs', ['Plan ''%s'', %s: the imported stage differs from ' ...
             'MATLAB''s (%d leaves; the list is above).'], CASES{c}, runs(r).source, ...
             nnz(ismember(leaves.status, {'FAIL', 'missing'})));
-        assert(isequal(fieldnames(new), setdiff(fieldnames(ref), {'base_args', 'condition_args'}, 'stable')), ...
-            'MATLAB''s variables but the two the profile excludes, in MATLAB''s order');
+        % As sets: load lists a file's variables in an order of the file's own,
+        % which is not the order save was given (MATLAB's taud file lists
+        % base_args first and tau_d_vector last; the import, saved with the
+        % same list, lists them otherwise).
+        assert(isequal(sort(fieldnames(new)), sort(setdiff(fieldnames(ref), {'base_args', 'condition_args'}))), ...
+            'MATLAB''s variables but the two the profile excludes');
         n_compared = n_compared + nnz(~strcmp(leaves.status, 'excluded'));
 
         % 3. What S9 A draws (fig_memory_capacity_example's recon_delays)

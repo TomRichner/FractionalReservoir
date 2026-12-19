@@ -17,6 +17,11 @@
 %           neurons, every sign pattern of the paired tests enumerated
 %   drawn   the same trials, the sign patterns drawn from the stream the
 %           bootstrap left (the Monte Carlo branch)
+%   taud    tiny with tau_d_spread 0.1 (the crate's plans/cases/
+%           memory_capacity/taud.json): a dendritic time constant per neuron,
+%           item 14 (Tom, 2026-12-18); MATLAB's file then holds
+%           settings.tau_d_spread and results_all.tau_d_vector, and so must
+%           the import
 %
 % WHERE THE CRATE'S FILE COMES FROM: the stored copy always, and the fracres
 % binary run now on plan.json where it is found (rust_repo_dir), as
@@ -40,7 +45,7 @@
 %           test_rust_import_mc_example, test_rust_import_mc_gain_sweep
 
 STAGE = 'memory_capacity';
-CASES = {'tiny', 'drawn'};
+CASES = {'tiny', 'drawn', 'taud'};
 PATTERN = 'MC_*_results.mat';
 t_start = tic;
 root = fileparts(which('setup_paths'));
@@ -97,7 +102,7 @@ for c = 1:numel(CASES)
         assert(isequal(fieldnames(new), fieldnames(ref)), 'the same variables as MATLAB''s file');
         n_compared = n_compared + nnz(~strcmp(leaves.status, 'excluded'));
         exact = [new.results_all.summary.stats.exact];
-        assert(all(exact == strcmp(CASES{c}, 'tiny')), 'tiny enumerates the patterns, drawn draws them');
+        assert(all(exact == ~strcmp(CASES{c}, 'drawn')), 'tiny and taud enumerate the patterns, drawn draws them');
 
         % 3. What the figure calls
         got = resolve_data_file('', runs(r).dir, {fullfile(runs(r).dir, STAGE)}, '*_results.mat', ...

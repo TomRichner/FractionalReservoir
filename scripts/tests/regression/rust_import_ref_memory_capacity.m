@@ -21,6 +21,9 @@ function mat_file = rust_import_ref_memory_capacity(out_root, opts)
 % "Paired statistical tests" and "Assemble and save" up to the save; the
 % four local functions bootstrap_mean_ci, bootstrap_mean_ci_3d,
 % paired_signflip_permutation_pvalue and paired_cohens_dz, at the end.
+% With the option tau_d_spread (run_memory_capacity's, 2026-12-18) its
+% lines for it are copied too: the argument appended to the base args, the
+% shared draw checked, settings.tau_d_spread and tau_d_vector saved.
 % NOT COPIED: the CSV, the summary text, the provenance files and the
 % plots (no figure of the paper reads them), max_workers.
 %
@@ -54,6 +57,7 @@ arguments
     opts.lean (1,1) logical = true
     opts.fs = 0
     opts.plan (1,1) struct = struct()
+    opts.tau_d_spread = []          % run_memory_capacity's option of that name (the bundle's cfg.tau_d_spread)
 end
 if ~opts.lean
     error('rust_import_ref_memory_capacity:Lean', 'Only the lean path is copied (the bundle''s, cfg.mc_lean).');
@@ -126,6 +130,8 @@ base_args_template = [ ...
     'T_train',        T_train, ...
     'T_test',         T_test, ...
     'd_max',          d_max}];
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'run_memory_capacity');
+base_args_template = [base_args_template, tau_d_args];
 
 %% Delay grid + preallocation
 [delay_s, hold_len] = mc_delay_axis(cfg);
@@ -134,6 +140,7 @@ n_trials  = cfg.n_trials;
 MC_trials = nan(n_trials, n_cond);
 H_trials  = nan(n_trials, n_cond);
 R2_trials = nan(n_trials, n_cond, d_max_eff);
+tau_d_trials = cell(1, n_trials);
 seed_net  = cfg.seed_net_base  + (1:n_trials);
 seed_stim = cfg.seed_stim_base + (1:n_trials);
 readout_signal   = cfg.readout_signal;
@@ -146,8 +153,9 @@ for i = 1:n_cond
     esn_chk{i} = SRNN_ESN_reservoir(chk_args{:}, condition_args{i}{:});
     esn_chk{i}.build();
 end
-verify_shared_build(esn_chk, {'tau_a','synapse_config'}, ...
-    {'W','W_in','u_scalar','u_ex','t_ex'});
+shared_protected = {'W','W_in','u_scalar','u_ex','t_ex'};
+if ~isempty(tau_d_args); shared_protected{end + 1} = 'tau_d_vector'; end   % one draw per network
+verify_shared_build(esn_chk, {'tau_a','synapse_config'}, shared_protected);
 clear esn_chk chk_args;
 stream_after_check = rng;                    % where a pool leaves the client's stream (see the header)
 
@@ -169,6 +177,7 @@ for k = 1:n_trials
         r2_row(i,:) = r2_i;
         idx = find(r2_i > R2_thresh, 1, 'last');
         if isempty(idx); h_row(i) = 0; else; h_row(i) = delay_s(idx); end
+        if i == 1; tau_d_trials{k} = esn_i.tau_d_vector; end
         esn_i = []; %#ok<NASGU>
     end
     MC_trials(k,:)        = mc_row;
@@ -243,6 +252,7 @@ s.n_boot = cfg.n_boot;
 s.n_perm_max = cfg.n_perm_max;  s.perm_exact_max_N = cfg.perm_exact_max_N;
 s.seed_net_base = cfg.seed_net_base;  s.seed_stim_base = cfg.seed_stim_base;
 if opts.lean; s.lean = true; end
+if ~isempty(tau_d_args); s.tau_d_spread = tau_d_args{2}; end
 results_all.settings = s;
 results_all.conditions = condition_names;
 results_all.seeds = table(seed_net(:), seed_stim(:), ...
@@ -250,6 +260,7 @@ results_all.seeds = table(seed_net(:), seed_stim(:), ...
 results_all.MC_trials = MC_trials;
 results_all.H_trials  = H_trials;
 results_all.R2_trials = R2_trials;
+if ~isempty(tau_d_args); results_all.tau_d_vector = [tau_d_trials{:}]; end
 results_all.summary = struct( ...
     'MC_mean', MC_mean, 'MC_sem', MC_sem, 'MC_ci95', MC_ci, ...
     'H_mean',  H_mean,  'H_sem',  H_sem,  'H_ci95',  H_ci, ...

@@ -75,7 +75,8 @@ with_spectra = G.spectra_n_samples > 0;
 % A run with a dendritic time constant per neuron (the plan's tau_d_spread,
 % the bundle's cfg.tau_d_spread): MATLAB's stage then saves each
 % condition's realized values and the setting, and its uniform-disk
-% reference has no tau_d (NaN, and why: frozen_gain_disk_at_states).
+% reference is at the nominal tau_d, with the text that says so
+% (tau_d_nominal: frozen_gain_disk_at_states, item 12).
 with_tau_d = isfield(G, 'tau_d_spread');
 
 results = struct('name', cond_names, 'title', rust_import_condition_titles(cond_names, 'srnn_condition_titles'), ...
@@ -122,7 +123,7 @@ for i = 1:n_cond
     spec_abscissa_by_cond{i} = Sp.spec_abscissa;
     J_times_by_cond{i} = Sp.t;
     disk_by_cond{i} = struct('n', P.n, 'tau_d', P.tau_d, 'R', P.bulk_radius, 'rms_gain', Sp.rms_gain, 't', Sp.t);
-    if isfield(P, 'tau_d_undefined'); disk_by_cond{i}.tau_d_undefined = P.tau_d_undefined; end
+    if isfield(P, 'tau_d_nominal'); disk_by_cond{i}.tau_d_nominal = P.tau_d_nominal; end
     if i == 1; state_step = Sp.state_step; end
     constant = rust_import_text_list(Ra.scale_constant);
     if isempty(constant); constant = {}; end

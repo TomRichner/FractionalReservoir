@@ -96,10 +96,11 @@ function mat_file = run_local_lyapunov(cfg)
 % conditions share the values: one network seed; a 'worst_case' step must
 % then be read from a transient_gain run made with the same spread, which
 % is the same network). Saved in addition: results(i).tau_d_vector (the
-% realized n x 1 values) and settings.tau_d_spread, in both files. ONE
-% saved quantity waits for a definition, the uniform-disk reference of the
-% spectra file: with a spread disk_by_cond{i}.tau_d is NaN and
-% .tau_d_undefined says why (frozen_gain_disk_at_states).
+% realized n x 1 values) and settings.tau_d_spread, in both files. The
+% uniform-disk reference of the spectra file is at the NOMINAL tau_d (item
+% 12 of docs/TAU_D_SPREAD_DEFINITIONS.md, Tom's decision of 2026-12-18):
+% disk_by_cond{i}.tau_d is the nominal value and .tau_d_nominal says so
+% (frozen_gain_disk_at_states).
 %
 % See also: fig_local_lyapunov, lyapunov_topk, SRNNCellTypePairs.lya_summary,
 %           fig_eig_heatmap, fig_main3_stability, with_switch_spectra
@@ -255,9 +256,9 @@ idx_acc = find(m.t_out >= acc_start - half_step, 1, 'first');               % wh
 t0 = tic;
 [evals, omega, alpha, t_used] = jacobian_spectra_at_states(m, idx, cfg.use_parallel);
 seconds = [toc(t0); NaN];
-% With a per-neuron tau_d the disk's tau_d is NaN with the reason: the one
-% quantity of this stage that waits for a definition.
-disk = frozen_gain_disk_at_states(m, idx, 'nan');
+% With a per-neuron tau_d the disk is at the nominal tau_d, said in its
+% field tau_d_nominal (item 12).
+disk = frozen_gain_disk_at_states(m, idx);
 t0 = tic;
 tk = m.lya_results;
 R = ritz_pass_at_states(m, idx, tk.K, {'raw'}, evals, ...

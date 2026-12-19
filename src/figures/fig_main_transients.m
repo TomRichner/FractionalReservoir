@@ -459,6 +459,16 @@ caption = sprintf(['Main figure (merged transients). Columns of rows (A) to (D):
     'time. Read from `%s`.'], ...
     strjoin(names, ', '), s.step_duration_s, in_a, s.K, s.lya_T_interval, in_b, s.spectra_n_samples, s.spectra_n_samples, ...
     in_f, cfg.gain_window_s, cfg.run_dir);
+% A run with a dendritic time constant per neuron (settings.tau_d_spread of
+% the local_lyapunov stage): what row (D) shows at -1/tau_d is a band, the
+% neurons' own passive rates (item 12 of docs/TAU_D_SPREAD_DEFINITIONS.md).
+% Added after the sentence of (D); nothing for a run with one time constant.
+if isfield(s, 'tau_d_spread')
+    caption = strrep(caption, 'logarithmic counts. ', sprintf(['logarithmic counts; each neuron has its own ' ...
+        'dendritic time constant (log-normal spread %s about the nominal tau_d), so the silenced or saturated ' ...
+        'neurons, whose eigenvalues are their passive leak rates -1/tau_d,i, form a narrow band around -1/tau_d ' ...
+        'rather than a spike. '], strjoin(arrayfun(@(v) sprintf('%g', v), s.tau_d_spread, 'UniformOutput', false), ', ')));
+end
 end
 
 function s = flat_sources(sources)
