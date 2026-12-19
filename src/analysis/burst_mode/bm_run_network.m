@@ -65,7 +65,7 @@ params = m.get_params();
 ws = ospec_weight_stats(params);
 t = m.t_out(:);
 Sx = m.S_out;
-tau = params.tau_d;
+tau = require_one_tau_d(params.tau_d, 'burst_mode', 'bm_run_network');   % z1 = (lambda - 1)/tau_d needs one
 step = round(plan.dt_sample * plan.fs);
 step_f = round(plan.dt_full / plan.dt_sample);
 sel = (1:step:numel(t))';

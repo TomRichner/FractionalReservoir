@@ -111,6 +111,10 @@ end
 %% ------------------------------------------------------------------------
 function r = structure_record(plan, e, model, params, ws, net)
 % What both lists keep: the weights' statistics and the equal-gain spectrum.
+% model.tau_d is the NOMINAL value whatever the network's time constants
+% are, so a network with one per neuron is refused by its realized values
+% and not drawn with the nominal one (tau_d_spread_stage_table).
+require_one_tau_d(params.tau_d, 'concept_examples', 'run_concept_examples_stage');
 tau = model.tau_d;
 lam = eig(ws.Wf);
 ev = (lam - 1) / tau;

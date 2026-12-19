@@ -80,7 +80,8 @@ function A = fresp_run_one(st, opts)
 t_all = tic;
 params = st.params;
 ws = fresp_weight_stats(params);
-n = params.n; C = params.n_cellTypes; tau_d = params.tau_d;
+n = params.n; C = params.n_cellTypes;
+tau_d = require_one_tau_d(params.tau_d, 'frequency_response', 'fresp_run_one');   % the scalar factor 1 + tau_d z
 N = params.state_layout.N;
 has_slow = N > n;
 n_states = size(st.S, 2);

@@ -32,6 +32,9 @@ function detail = run_uncoupled_reference_stage(cfg, run_dir, plan)
 %                                 value fig_leading_direction draws
 %     settings  preset_name, run_mode, gains, n_reps, conditions, n,
 %               T_range, lya_T_interval, fs, ode_solver, psa_dir, minutes
+%               and, only when the bundle asks for a per-neuron spread
+%               of the dendritic time constant, tau_d_spread (the plan's
+%               header says what the reference then is)
 %
 % A condition in which no run at the first gain succeeded is an error: a
 % reference of NaN would be a missing line that nobody notices.
@@ -108,6 +111,9 @@ settings = struct('preset_name', plan.preset_name, 'run_mode', ctx.run_mode, 'ga
     'T_range', field_or(md, 'T_range', []), 'lya_T_interval', field_or(md, 'lya_T_interval', []), ...
     'fs', field_or(md, 'fs', NaN), 'ode_solver', field_or(md, 'ode_solver', ''), ...
     'psa_dir', psa.output_dir, 'minutes', toc(t_stage) / 60);
+if isfield(md, 'tau_d_spread')
+    settings.tau_d_spread = md.tau_d_spread;   % only when the bundle asks for one (bundle_tau_d_spread)
+end
 save(data_file, 'ref', 'settings');
 detail = sprintf('%s (%d conditions x %d gains x %d repetitions)', data_file, ...
     numel(plan.conditions), n_gains, plan.n_reps);

@@ -83,6 +83,20 @@ function mat_file = run_eig_heatmap(cfg)
 % times the route's output factor), so that the random-matrix radius of the
 % dendritic block (-I + W G) / tau_d is R * rms(d) / tau_d about -1/tau_d.
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (cfg.tau_d_spread, the bundle's
+% cfg.tau_d_spread; off by default, and then the networks and the saved file
+% are what they were, to the bit). The stage is one of those whose results
+% are defined whatever the time constants are (tau_d_spread_stage_table):
+% the eigenvalues are the full Jacobian's, and the numerical and spectral
+% abscissae are read off its dendritic block, which is already
+% diag(1 ./ tau_i) (-I + W diag(d)). With the option every network is built
+% with it (the conditions of an example share the values: one network
+% seed), and saved in addition: tau_d_by_cond (the realized n x 1 values
+% per condition of the reference example) and examples(e).tau_d_by_cond,
+% and settings.tau_d_spread. ONE saved quantity waits for a definition,
+% the uniform-disk reference: with a spread disk_by_cond{i}.tau_d is NaN
+% and .tau_d_undefined says why (frozen_gain_disk_at_states).
+%
 % Eigenvalues are computed through the CLASS's own static compute_Jacobian_fast,
 % resolved by name, so this works for either model class.
 % SRNNModel2.eigenvalue_time_series is not used: SRNNCellTypePairs has no such
@@ -107,6 +121,7 @@ arguments
     cfg.disk_gains  (1,1) logical = false    % save the frozen gains for the uniform-disk reference (always with the Ritz pass)
     cfg.fs                         = 0        % integration rate; 0 or [] -> per run_mode (FD-031 item 14: the bundle's cfg.fs)
     cfg.ode_solver                 = ''       % integrator; '' -> build_from_preset's choice (stage_solver: the bundle's cfg.ode_solver)
+    cfg.tau_d_spread               = []       % per-neuron spread of the dendritic time constant; [] or 0 = off (stage_tau_d_args: the bundle's cfg.tau_d_spread)
 end
 
 setup_paths();
@@ -153,6 +168,8 @@ end
 if cfg.n_samples > 0; n_samples = cfg.n_samples; end
 fs = stage_fs(cfg.fs, fs, 'run_eig_heatmap');   % the bundle's rate replaces the table's
 cfg.ode_solver = stage_solver(cfg.ode_solver, '', 'run_eig_heatmap');   % checked now; '' = build_from_preset's
+tau_d_args = stage_tau_d_args(cfg.tau_d_spread, 'run_eig_heatmap');    % checked now; {} = off, the network as it always was
+cfg.tau_d_args = tau_d_args;
 
 ritz_scalings = cellstr(cfg.ritz_scalings);
 if cfg.ritz_K > 0 && (isempty(ritz_scalings) || ~all(ismember(ritz_scalings, {'raw', 'type_sd'})))
@@ -222,6 +239,12 @@ save_gains = cfg.disk_gains || cfg.ritz_K > 0;
 if save_gains
     [ex_out.disk_by_cond] = deal(cell(1, n_cond));
 end
+if ~isempty(tau_d_args)
+    % The realized time constants (n x 1 per condition, network order): the
+    % field exists only with the option, so a run without it saves what it
+    % always did. The conditions of an example share them (one network seed).
+    [ex_out.tau_d_by_cond] = deal(cell(1, n_cond));
+end
 model = [];
 for e = 1:n_ex
     is_ref = strcmp(examples(e).label, 'reference');
@@ -243,6 +266,7 @@ for e = 1:n_ex
                 strjoin(r.ritz.scalings, ', '), nnz(r.ritz.valid));
         end
         if save_gains; ex_out(e).disk_by_cond{i} = r.disk; end
+        if ~isempty(tau_d_args); ex_out(e).tau_d_by_cond{i} = r.tau_d_vector; end
         ex_out(e).evals_by_cond{i}         = r.evals;
         ex_out(e).lle_by_cond(i)           = r.lle;
         ex_out(e).mean_rate_by_cond(i)     = r.mean_rate;
@@ -291,6 +315,13 @@ if save_gains
     disk_by_cond = ex_out(i_ref).disk_by_cond;  %#ok<NASGU>  saved name
     saved{end + 1} = 'disk_by_cond';
 end
+if ~isempty(tau_d_args)
+    % Only with the option. The values the reference network ran with are
+    % tau_d_by_cond.
+    settings.tau_d_spread = tau_d_args{2};
+    tau_d_by_cond = ex_out(i_ref).tau_d_by_cond;  %#ok<NASGU>  saved name
+    saved{end + 1} = 'tau_d_by_cond';
+end
 condition_titles = titles;                      %#ok<NASGU>  saved name
 examples = ex_out;                              %#ok<NASGU>  saved name
 mat_file = fullfile(out_dir, 'eig_heatmap_data.mat');
@@ -311,7 +342,7 @@ if n_override > 0
     args = [args, {'n', n_override, 'indegree', max(2, round(0.2 * n_override)), 'F_tracks_network', true}];
 end
 if ~isempty(cfg.ode_solver); args = [args, {'ode_solver', cfg.ode_solver}]; end
-args = [args, struct2namevalue(overrides)];
+args = [args, struct2namevalue(overrides), cfg.tau_d_args];
 model = build_from_preset(cfg.preset_name, cond_name, args{:});
 model.run();
 
@@ -337,11 +368,14 @@ mean_rate = mean(acc(~isnan(acc)));
 r = struct('evals', evals, 'lle', model.lya_results.LLE, 'lya', model.lya_summary(), ...
     'num_abscissa', omega, 'spec_abscissa', alpha, 'J_times', t_used, ...
     'mean_rate', mean_rate, 'B_E', ei_weight_balance(model), ...
-    'mu_tilde_relative', model.mu_tilde_relative, 'n', model.n, 'model', model, 'ritz', ritz, 'disk', []);
+    'mu_tilde_relative', model.mu_tilde_relative, 'n', model.n, 'model', model, 'ritz', ritz, 'disk', [], ...
+    'tau_d_vector', model.tau_d_vector);
 if cfg.disk_gains || cfg.ritz_K > 0
     % The frozen gains at the sampled states, for the uniform-disk reference
     % (shared with run_local_lyapunov's spectra, which saves the same struct).
-    r.disk = frozen_gain_disk_at_states(model, idx);
+    % With a per-neuron tau_d the disk's tau_d is NaN with the reason: the
+    % one quantity of this stage that waits for a definition.
+    r.disk = frozen_gain_disk_at_states(model, idx, 'nan');
 end
 end
 

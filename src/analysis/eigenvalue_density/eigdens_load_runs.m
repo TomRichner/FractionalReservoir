@@ -168,6 +168,7 @@ if abs(ws.R_struct - R.structural.R_realized) > 1e-6 * ws.R_struct
     error('eigdens_load_runs:WrongNetwork', 'Run %s: the rebuilt W has realized radius %.6g, the run had %.6g.', ...
         X.file, ws.R_struct, R.structural.R_realized);
 end
+require_one_tau_d(p.tau_d, 'eigenvalue_density', 'eigdens_load_runs');
 if abs(R.tau_d - p.tau_d) > 1e-12
     error('eigdens_load_runs:WrongNetwork', 'Run %s: tau_d %g saved, %g rebuilt.', X.file, R.tau_d, p.tau_d);
 end

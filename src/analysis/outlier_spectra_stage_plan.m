@@ -134,6 +134,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'outlier_spectra');
+
 %            mode          n_seeds  window_s  full_window_s  full_dt_sample
 SIZES = {   'essential',     2,       20,        20,            0.01; ...
             'fast',          2,       20,        20,            0.01; ...

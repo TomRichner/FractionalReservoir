@@ -46,6 +46,19 @@ function mat_file = run_transient_gain(cfg)
 % Builds happen INSIDE the parfor, so the generator is pinned to 'twister'
 % first (workers default to 'threefry').
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (cfg.tau_d_spread, the bundle's
+% cfg.tau_d_spread; off by default, and then the networks and both saved
+% files are what they were, to the bit). The stage's results are defined
+% whatever the time constants are (tau_d_spread_stage_table): the
+% propagators are built from the Jacobian and its product with vectors,
+% whose x rows are each divided by their neuron's tau_i, and alpha_xx,
+% omega_xx and alpha_full are read off the same Jacobian. With the option
+% every trial's network is built with it (the conditions of a seed share
+% the values), and saved in addition: results(i).trials(s).tau_d_vector
+% (the realized n x 1 values), settings.tau_d_spread and P.tau_d_spread in
+% the trials file. v_opt_active then belongs to that network, which is the
+% one run_local_lyapunov's worst-case step must be given.
+%
 % See also: fig_transient_gain, fig_transient_gain_excursions,
 %           SRNNCellTypePairs.transient_gain, run_lyapunov_spectrum (template)
 
@@ -65,6 +78,7 @@ arguments
     cfg.conditions               = {}    % the preset's conditions to run, by name; {} = all (FD-030)
     cfg.fs                       = 0     % integration rate; 0 or [] -> 400 Hz (FD-031 item 14: the bundle's cfg.fs)
     cfg.ode_solver               = ''    % integrator; '' -> build_from_preset's choice (stage_solver: the bundle's cfg.ode_solver)
+    cfg.tau_d_spread             = []    % per-neuron spread of the dendritic time constant; [] or 0 = off (stage_tau_d_args: the bundle's cfg.tau_d_spread)
 end
 
 setup_paths();
@@ -100,6 +114,12 @@ P.K_max       = 30;
 P.fs          = stage_fs(cfg.fs, 400, 'run_transient_gain');
 P.ode_solver  = stage_solver(cfg.ode_solver, '', 'run_transient_gain');   % '' = build_from_preset's
 P.n_override  = cfg.n_override;
+tau_d_args = stage_tau_d_args(cfg.tau_d_spread, 'run_transient_gain');
+if ~isempty(tau_d_args)
+    % Only with the option: P is saved with the trials, and a run without it
+    % saves what it always did.
+    P.tau_d_spread = tau_d_args{2};
+end
 P.horizon     = horizon;
 P.report_dt   = cfg.report_dt;
 P.n_regular   = n_regular;
@@ -179,6 +199,11 @@ settings = struct('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, ...
     'sample_window', [P.t_lo, P.t_hi], 'variants', {P.variants}, ...
     'directions', {{'ei_diff', 'ei_sum', 'lyap'}}, ...
     'n_workers', n_pool,'minutes', toc(t_stage) / 60);
+if ~isempty(tau_d_args)
+    % Only with the option. The values each network ran with are
+    % results(i).trials(s).tau_d_vector.
+    settings.tau_d_spread = tau_d_args{2};
+end
 condition_titles = titles;   % saved name
 results = res;               % saved name
 mat_file = fullfile(out_dir, 'transient_gain_data.mat');
@@ -199,6 +224,8 @@ if P.n_override > 0
     args = [args, {'n', P.n_override, 'indegree', max(2, round(0.2 * P.n_override)), ...
         'F_tracks_network', true}];
 end
+with_tau_d = isfield(P, 'tau_d_spread');
+if with_tau_d; args = [args, {'tau_d_spread', P.tau_d_spread}]; end
 t0 = tic;
 m = build_from_preset(P.preset_name, cname, 'verbose', P.verbose, args{:});
 m.run();
@@ -290,6 +317,7 @@ r = struct('seeds', seeds, 'N', m.N_sys_eqs, 'n', n, 'LLE', S.LLE, 'K_used', S.K
     'n_onset_used', numel(t_on), 'n_quiet_used', numel(t_qu), ...
     'sigma_u_noise', m.sigma_u_noise, 'ode_solver', m.ode_solver, ...
     'run_seconds', run_seconds, 'seconds', toc(t0), 'samples', samples);
+if with_tau_d; r.tau_d_vector = m.tau_d_vector; end   % the realized time constants, n x 1 (only with the option)
 vprintf(P.verbose, 'verbose', '  %-14s seed %d: N %d, lambda_1 %+.3f, %d samples (%d onsets, %d quiets found) in %.0f s\n', ...
     cname, seeds(1), r.N, r.LLE, numel(samples), n_onset_found, n_quiet_found, r.seconds);
 end

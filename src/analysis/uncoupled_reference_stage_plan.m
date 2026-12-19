@@ -37,6 +37,16 @@ function plan = uncoupled_reference_stage_plan(cfg)
 %                        empty = every condition the preset states
 %   cfg.fs, cfg.ode_solver   the bundle's rate and integrator, as the joint
 %                        sample takes them
+%   cfg.tau_d_spread     the bundle's per-neuron spread of the dendritic
+%                        time constant (bundle_tau_d_spread; absent, empty
+%                        or 0 = off, and the plan is what it always was).
+%                        With it the reference changes meaning for the
+%                        condition without adaptation: an uncoupled
+%                        passive network decays at its SLOWEST neuron's
+%                        rate, so lambda_1 is -1/max(tau_i), not -1/tau_d
+%                        (about -7.3 1/s for 500 neurons at a spread of
+%                        0.1). The adapting conditions are set by their
+%                        slow variables and do not move.
 %   cfg.uncoupled_reference   optional struct of overrides:
 %     gains    the values of level_of_chaos, default [0.01 0.05]. The FIRST
 %              is the reference the figure draws; the others are there so
@@ -129,6 +139,10 @@ fs = field_or_empty(cfg, 'fs');
 if ~isempty(fs) && fs > 0; ctx_args = [ctx_args, {'fs', fs}]; end
 solver = field_or_empty(cfg, 'ode_solver');
 if ~isempty(solver); ctx_args = [ctx_args, {'ode_solver', solver}]; end
+% The bundle's per-neuron spread of the dendritic time constant
+% (cfg.tau_d_spread; off = nothing is passed and the context is what it
+% always was). The stage is one that runs with it (tau_d_spread_stage_table).
+ctx_args = [ctx_args, stage_tau_d_args(bundle_tau_d_spread(cfg, 'uncoupled_reference'), 'uncoupled_reference_stage_plan')];
 ctx = resolve_run_context('param_space', ctx_args{:});
 if ~strcmp(ctx.model_class, 'SRNNCellTypePairs')
     bad_config('The uncoupled_reference stage runs SRNNCellTypePairs presets; ''%s'' is written for %s.', ...

@@ -87,6 +87,20 @@ function mat_file = run_local_lyapunov(cfg)
 % the switches from them. The arguments of the run are assembled in
 % local_lyapunov_run_setup, which a stage that rebuilds this run also calls.
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (cfg.tau_d_spread, the bundle's
+% cfg.tau_d_spread; off by default, and then the run and both saved files
+% are what they were, to the bit). The run, both estimators, the spectra
+% of the full Jacobian, the abscissae of its dendritic block and H = Q'JQ
+% are defined whatever the time constants are (tau_d_spread_stage_table).
+% With the option both passes of every condition are built with it (the
+% conditions share the values: one network seed; a 'worst_case' step must
+% then be read from a transient_gain run made with the same spread, which
+% is the same network). Saved in addition: results(i).tau_d_vector (the
+% realized n x 1 values) and settings.tau_d_spread, in both files. ONE
+% saved quantity waits for a definition, the uniform-disk reference of the
+% spectra file: with a spread disk_by_cond{i}.tau_d is NaN and
+% .tau_d_undefined says why (frozen_gain_disk_at_states).
+%
 % See also: fig_local_lyapunov, lyapunov_topk, SRNNCellTypePairs.lya_summary,
 %           fig_eig_heatmap, fig_main3_stability, with_switch_spectra
 
@@ -111,6 +125,7 @@ arguments
     cfg.input_directions cell    = {}    % {} = the random step input; else one of 'random' | 'push_pull' | 'shared' | 'worst_case' per step
     cfg.input_worst_case         = []    % for 'worst_case' steps: a transient_gain_data.mat (same network), or an n x 1 direction
     cfg.input_direction_norm     = []    % L2 norm of a directional step; [] = the random patterns' rms norm
+    cfg.tau_d_spread             = []    % per-neuron spread of the dendritic time constant; [] or 0 = off (stage_tau_d_args: the bundle's cfg.tau_d_spread)
 end
 
 setup_paths();
@@ -138,6 +153,7 @@ setup = local_lyapunov_run_setup(cfg);
 fs = setup.fs; T = setup.T; acc_start = setup.acc_start; warmup = setup.warmup;
 cond_names = setup.cond_names; titles = setup.titles; seeds = setup.seeds;
 with_directions = ~isempty(setup.input_directions);
+with_tau_d = ~isempty(setup.tau_d_args);
 if ~isfolder(out_dir); mkdir(out_dir); end
 vprintf(cfg.verbose, 'minimal', '[local_lyapunov] preset=%s run_mode=%s: %d conditions, T = %g s, K = %d\n', ...
     cfg.preset_name, cfg.run_mode, numel(cond_names), T, K);
@@ -164,6 +180,9 @@ if with_directions
     % Only with the option, so a run without it saves what it always did.
     [results.input_directions] = deal({}); [results.input_step_norm] = deal([]); [results.input_random_norm] = deal([]);
 end
+if with_tau_d
+    [results.tau_d_vector] = deal([]);     % the realized time constants, n x 1 (only with the option)
+end
 for i = 1:numel(cond_names)
     t0 = tic;
     rng(0, 'twister');
@@ -177,6 +196,7 @@ for i = 1:numel(cond_names)
         results(i).input_step_norm = info.step_norm;
         results(i).input_random_norm = info.random_norm;
     end
+    if with_tau_d; results(i).tau_d_vector = m.tau_d_vector; end
     results(i).topk = m.lya_results;
     results(i).u_ex = m.u_ex; results(i).t_ex = m.t_ex;
     results(i).type_indices = m.type_indices; results(i).cell_type_names = m.cell_type_names;
@@ -208,6 +228,9 @@ if with_directions
     settings.input_worst_case = cfg.input_worst_case;
     settings.input_direction_norm = results(1).input_step_norm(find(~strcmp(setup.input_directions, 'random'), 1));
 end
+if with_tau_d
+    settings.tau_d_spread = setup.tau_d_args{2};   % only with the option
+end
 if with_spectra
     % Only when asked for, so a run without it saves what it always did.
     settings.spectra_n_samples = cfg.spectra_n_samples;
@@ -232,7 +255,9 @@ idx_acc = find(m.t_out >= acc_start - half_step, 1, 'first');               % wh
 t0 = tic;
 [evals, omega, alpha, t_used] = jacobian_spectra_at_states(m, idx, cfg.use_parallel);
 seconds = [toc(t0); NaN];
-disk = frozen_gain_disk_at_states(m, idx);
+% With a per-neuron tau_d the disk's tau_d is NaN with the reason: the one
+% quantity of this stage that waits for a definition.
+disk = frozen_gain_disk_at_states(m, idx, 'nan');
 t0 = tic;
 tk = m.lya_results;
 R = ritz_pass_at_states(m, idx, tk.K, {'raw'}, evals, ...

@@ -98,6 +98,10 @@ for i = 1:numel(plan.conditions)
     idx = arrayfun(@(tt) find(m.t_out >= tt - half_step, 1, 'first'), plan.state_times);
     assert(numel(unique(idx)) == n_states, 'run_switch_boundary_stage:States', ...
         'The run stores fewer than %d distinct states over [%g, %g] s.', n_states, plan.state_times([1 end]));
+    % The threshold |1 + tau_d z| and the frozen edge need ONE time constant
+    % (tau_d_spread_stage_table); asked before the disk, whose own refusal
+    % does not name the definition this stage waits for.
+    require_one_tau_d(m.tau_d_vector, 'switch_boundary', 'run_switch_boundary_stage');
     disk = frozen_gain_disk_at_states(m, idx);
     match = check_same_run(saved, name, disk, plan.match_rtol);
 

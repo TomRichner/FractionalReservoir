@@ -62,6 +62,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'switch_boundary');
+
 ALLOWED = {'sigma', 'w', 'use_parallel', 'match_rtol'};
 SIGMA_DEFAULT = [-30:0.5:-8.5, -8:0.1:10];
 W_DEFAULT = [0:0.05:1, 1.1:0.1:4, 4.25:0.25:18];

@@ -200,6 +200,16 @@ cfg.fs = 500;
 % Handed beside cfg.fs to the same stages (stage_solver); numerics excepted.
 cfg.ode_solver = 'sra1';
 
+% A dendritic time constant per neuron: cfg.tau_d_spread, NOT SET here (absent
+% or empty = off, and every stage builds the network it always built). A
+% derived config sets it (0.1 is the value planned for the paper) to give
+% every neuron tau_i = tau_d exp(spread z_i) (bundle_tau_d_spread). Only the
+% stages whose results are defined whatever the time constants are run with
+% it (tau_d_spread_stage_table: sweeps, paper_illustrations,
+% uncoupled_reference, eig_heatmap, transient_gain, local_lyapunov);
+% run_all_paper_analyses refuses a bundle that sets it and selects any
+% other stage, so such a config also names cfg.stages.
+
 % A fixed sample seed for the joint parameter-space grid (FD-016): two runs
 % of this bundle at the same mode simulate the same 128 points. Any fixed
 % nonnegative integer would do; this one is used nowhere else.

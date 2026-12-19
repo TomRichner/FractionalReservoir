@@ -67,6 +67,17 @@ function run_dir = run_all_analyses(preset_name, run_mode, opts)
 %     local save_figs flag". There are no local flags any more -- that was the
 %     base-workspace protocol -- so the option had nothing left to mean.
 %
+% A DENDRITIC TIME CONSTANT PER NEURON ('tau_d_spread'; the bundle's
+% cfg.tau_d_spread; off by default, and then every sweep, its folders and
+% the manifest are what they were). The sweeps hold no arithmetic in tau_d:
+% a job's measures come from its trajectory and its top-K pass. With the
+% option every job's network is built with it (resolve_run_context puts it
+% into the model defaults, so each sweep's resolved_defaults records it;
+% the values are drawn from the job's network seed, so the conditions of a
+% grid point share them), and run_manifest gains tau_d_spread. A sweep
+% with a spread is a new sweep: same_config will not pool it with one
+% without.
+%
 % See also: resolve_run_context, run_sensitivity_analysis,
 %           run_tau_sensitivity_analysis, run_param_space_analysis,
 %           srnn_param_preset, analysis_run_config, write_run_parameters_md
@@ -84,6 +95,7 @@ arguments
     opts.conditions                 = {}          % the preset's conditions to run, by name; {} = all (FD-030)
     opts.fs                         = 0           % integration rate for every sweep; 0 or [] = each mode table's (FD-031 item 14)
     opts.ode_solver                 = ''          % integrator for every sweep; '' = each mode table's (stage_solver)
+    opts.tau_d_spread               = []          % per-neuron spread of the dendritic time constant for every sweep; [] or 0 = off (stage_tau_d_args)
 end
 
 setup_paths();
@@ -161,6 +173,12 @@ end
 if ~isempty(opts.ode_solver)
     extra.ode_solver = stage_solver(opts.ode_solver, '', 'run_all_analyses');
 end
+% The per-neuron spread of the dendritic time constant likewise, only when
+% the caller set one (stage_tau_d_args; the bundle's cfg.tau_d_spread).
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'run_all_analyses');
+if ~isempty(tau_d_args)
+    extra.tau_d_spread = tau_d_args{2};
+end
 save_manifest(run_dir, preset_name, preset_defaults, model_class, run_mode, ...
     opts.save_figs, prov, dt_str, extra);
 
@@ -169,6 +187,7 @@ ctx_args = {'preset_name', preset_name, 'run_mode', run_mode, ...
             'output_dir', run_dir, 'save_figs', opts.save_figs, ...
             'verbose', opts.verbose, 'conditions', opts.conditions, 'fs', opts.fs, ...
             'ode_solver', opts.ode_solver};
+ctx_args = [ctx_args, tau_d_args];   % nothing when the spread is off: the contexts are then what they always were
 
 %% 1. Sensitivity
 % The [k/n] counters number the sweeps that run; with all three selected the

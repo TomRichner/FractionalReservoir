@@ -30,11 +30,16 @@ function S = local_lyapunov_run_setup(o)
 %                       vector used for every condition
 %   input_direction_norm  [] (default: the random patterns' rms L2 norm) or
 %                       the L2 norm of every directional step
+%   tau_d_spread        [] or 0 (default: one dendritic time constant, the
+%                       arguments as they always were) or the per-neuron
+%                       spread of it (stage_tau_d_args), which goes last
+%                       among the model's arguments
 %
 % S fields
 %   preset_name, cond_names, titles, seeds ([1 2]), T, fs, solver,
 %   acc_start, warmup, simulation_start_s, step_duration_s, n_override
 %   input_directions   1 x n_steps cellstr, or {} when the option is off
+%   tau_d_args         {} or {'tau_d_spread', spread}: what args_for appends
 %   args_for           @(condition_name) -> the name-value arguments of the
 %                      model for that condition (all but the Lyapunov
 %                      method and what goes with it)
@@ -51,6 +56,8 @@ o = with_default(o, 'input_worst_case', []);
 o = with_default(o, 'input_direction_norm', []);
 o = with_default(o, 'conditions', {});
 o = with_default(o, 'verbose', 'minimal');
+o = with_default(o, 'tau_d_spread', []);
+tau_d_args = stage_tau_d_args(o.tau_d_spread, 'run_local_lyapunov');   % {} = off: the arguments as they always were
 
 fs = stage_fs(o.fs, 400, 'run_local_lyapunov');
 solver = stage_solver(o.ode_solver, '', 'run_local_lyapunov');   % '' = build_from_preset's
@@ -103,11 +110,12 @@ tail = {};
 if o.n_override > 0
     tail = {'n', o.n_override, 'indegree', max(2, round(0.2 * o.n_override)), 'F_tracks_network', true};
 end
+tail = [tail, tau_d_args];
 
 S = struct('preset_name', o.preset_name, 'cond_names', {cond_names}, 'titles', {titles}, 'seeds', seeds, ...
     'T', T, 'fs', fs, 'solver', solver, 'acc_start', acc_start, 'warmup', warmup, ...
     'simulation_start_s', o.simulation_start_s, 'step_duration_s', o.step_duration_s, 'n_override', o.n_override, ...
-    'input_directions', {directions});
+    'input_directions', {directions}, 'tau_d_args', {tau_d_args});
 worst = o.input_worst_case;
 S.args_for = @(name) condition_args(head, input, tail, directions, worst, name, seeds);
 if isempty(directions)

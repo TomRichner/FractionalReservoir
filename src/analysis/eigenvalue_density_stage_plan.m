@@ -53,6 +53,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'eigenvalue_density');
+
 ALLOWED = {};
 if ~isfield(cfg, 'run_mode') || ~(ischar(cfg.run_mode) || isstring(cfg.run_mode)) || ...
         ~ismember(char(cfg.run_mode), run_mode_names())

@@ -92,6 +92,7 @@ arguments
     opts.conditions                = {}          % the preset's conditions to run, by name; {} = all (FD-030)
     opts.fs                        = 0           % integration rate; 0 or [] = the run-mode table's (FD-031 item 14)
     opts.ode_solver                = ''          % integrator; '' = the run-mode table's (stage_solver; Tom 2026-11-17: sra1 everywhere)
+    opts.tau_d_spread              = []          % per-neuron spread of the dendritic time constant; [] or 0 = off (stage_tau_d_args)
 end
 
 ctx = struct();
@@ -120,6 +121,9 @@ ctx.param_space_seed = opts.param_space_seed;
 if strcmp(analysis, 'dc_lle')
     ctx.cfg            = struct([]);
     ctx.model_defaults = ctx.preset_defaults;
+    if ~isempty(stage_tau_d_args(opts.tau_d_spread, 'resolve_run_context'))
+        tau_d_spread_refuse('dc_lle', 'resolve_run_context');   % not a stage that runs with a per-neuron tau_d
+    end
 else
     ctx.cfg = analysis_run_config(analysis, opts.run_mode, ctx.preset_defaults);
     % The bundle's integration rate, when the caller passes one (FD-031 item
@@ -137,6 +141,13 @@ else
     % ode_solver / fs / T_range / lya_T_interval, and so a whole-struct preset
     % assignment cannot clobber them.
     ctx.model_defaults = merge_struct(ctx.preset_defaults, ctx.cfg.model);
+    % The per-neuron spread of the dendritic time constant, when the caller
+    % asks for one (the bundle's cfg.tau_d_spread): a model default of every
+    % job. Off, nothing is added and the context is what it always was.
+    tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'resolve_run_context');
+    if ~isempty(tau_d_args)
+        ctx.model_defaults.tau_d_spread = tau_d_args{2};
+    end
 
     ctx.n_levels = ctx.cfg.n_levels;
     if isfield(ctx.cfg, 'n_reps')

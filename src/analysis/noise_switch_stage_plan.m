@@ -59,6 +59,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'noise_switch');
+
 %            mode          copies  t_shared  t_rollout
 SIZES = {   'essential',    4,      10,       5; ...
             'fast',         8,      10,       10; ...

@@ -52,6 +52,7 @@ if nargin < 2 || isempty(grids)
 end
 t0 = tic;
 S = eigdens_measures('settings');
+require_one_tau_d(X.tau_d, 'eigenvalue_density', 'eigdens_run_measures');   % the band of rates is 0.2 / tau_d wide
 if abs(X.tau_d - S.tau_d) > 1e-12
     % eigdens_measures states its rate band at tau_d = 0.1 s (the paper's).
     error('eigdens_run_measures:TauD', 'Run %s has tau_d = %g s; the measures are written for %g s.', ...

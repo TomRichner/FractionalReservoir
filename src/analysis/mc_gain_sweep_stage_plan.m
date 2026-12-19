@@ -111,6 +111,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'mc_gain_sweep');
+
 RUN_OPTIONS  = {'conditions', 'model_args', 'readout_signal', 'protocol', 'lya_K', 'lya_T_sec', ...
                 'lya_acc_sec', 'segment_len'};
 GRID_SHAPE   = {'first_axis', 'second_axis', 'first_range', 'first_spacing', 'first_levels', ...

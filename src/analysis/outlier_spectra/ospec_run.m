@@ -158,7 +158,11 @@ say(opts, '[ospec_run] %s | %s | seed [%d %d] | n = %d, %d states, %.0f s at %g 
 
 params = model.get_params();
 ws = ospec_weight_stats(params);
-tau_d = params.tau_d;
+% One dendritic time constant: the rates (lambda - 1) / tau_d below, and
+% those of ospec_measures and ospec_dense_spectrum, divide by it. With one
+% per neuron they divided a row by a column and saved a matrix; now the
+% run is refused until the rates are defined (tau_d_spread_stage_table).
+tau_d = require_one_tau_d(params.tau_d, 'outlier_spectra', 'ospec_run');
 n = params.n; C = params.n_cellTypes; N = params.N_sys_eqs;
 target_value = [];
 if ~isempty(model.added); target_value = model.added.target; end

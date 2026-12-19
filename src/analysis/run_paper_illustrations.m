@@ -65,6 +65,18 @@ if isfield(cfg,'ode_solver')
     solver=stage_solver(cfg.ode_solver,'','run_paper_illustrations');
     if ~isempty(solver), solver_args={'ode_solver',solver}; end
 end
+%   tau_d_spread   the bundle's per-neuron spread of the dendritic time
+%       constant (bundle_tau_d_spread; absent, empty or 0: off, and both
+%       runs are the ones made before the option existed, to the bit). It
+%       goes to the NETWORK illustration only, like illustration_sigma_u:
+%       the single neuron is another preset, a mechanism cartoon of one
+%       neuron, and keeps its one time constant. The stage's results are
+%       the model's traces and its top-K rates, defined whatever the time
+%       constants are (tau_d_spread_stage_table). With the option the
+%       network's results(c).tau_d_vector holds the realized n x 1 values
+%       (the conditions share them: one network seed) and its
+%       settings.tau_d_spread the setting; nothing is added otherwise.
+tau_d_args=stage_tau_d_args(bundle_tau_d_spread(cfg,'paper_illustrations'),'run_paper_illustrations');
 variants={'representative_dynamics','single_neuron'};
 presets={cfg.preset_name,cfg.single_neuron_preset};
 for j=1:2
@@ -94,6 +106,8 @@ for j=1:2
     if j==1
         run_conditions=bundle_run_conditions(cfg);
         if ~isempty(sigma_u), noise_args={'sigma_u_noise',sigma_u}; end
+        noise_args=[noise_args,tau_d_args];   % {} when the spread is off
+        if ~isempty(tau_d_args), settings.tau_d_spread=tau_d_args{2}; end
     end
     [~,~,conds]=preset_with_conditions(presets{j},run_conditions); titles=srnn_condition_titles();
     results=[];
@@ -148,6 +162,7 @@ for j=1:2
             end
             r.sfa=[r.sfa;sa]; r.std=[r.std;sb]; r.b1=[r.b1;s1];
         end
+        if j==1 && ~isempty(tau_d_args), r.tau_d_vector=model.tau_d_vector; end   % only with the option
         if c==1, results=r; else, results(c)=r; end   % struct([]) has no fields and cannot be indexed into
     end
     folder=fullfile(run_dir,variants{j}); if ~isfolder(folder), mkdir(folder); end

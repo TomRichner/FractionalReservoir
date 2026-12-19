@@ -71,6 +71,11 @@ arguments
     cfg (1,1) struct
 end
 
+% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
+% is refused here, before any compute: this stage's results need a definition
+% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+bundle_tau_d_spread(cfg, 'frequency_response');
+
 DEFAULTS = struct( ...
     'networks', {{'reference', 'EEx1p5'}}, ...
     'f', logspace(-3, 2, 61), ...
