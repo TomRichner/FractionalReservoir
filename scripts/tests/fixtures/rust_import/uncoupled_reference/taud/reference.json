@@ -1,0 +1,43 @@
+{
+  "stage": "uncoupled_reference",
+  "plan": "taud",
+  "plan_sha256": "b8cc232f13482ad8dabb001b4ec098773514eb702a5c86215232487d7e89ff6f",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 2.8737212083333334,
+    "release": "2026b",
+    "commit": "b7d946d93ed187591522ef7c04790c48c6d1ef31",
+    "dirty": false,
+    "made": "2026-12-18 19:56",
+    "files": [
+      {
+        "file": "uncoupled_reference/uncoupled_reference_data.mat",
+        "bytes": 1338,
+        "sha256": "b006080975983fccf4572996fb4384d993118eb8faf330b9613c9a2016601ec4"
+      },
+      {
+        "file": "uncoupled_reference/uncoupled_reference_nLevs_2_dec_18_26_19_56/psa_object.mat",
+        "bytes": 12958,
+        "sha256": "0abf1e733ae30e8d8a6241be8b89b66c643b8e0269049b4c51c480bc9bf10dc2"
+      },
+      {
+        "file": "uncoupled_reference/uncoupled_reference_nLevs_2_dec_18_26_19_56/param_space_summary.mat",
+        "bytes": 129856,
+        "sha256": "8b8b5d14b441051deaafe0740a52bc3e5c2c36715737789824c58ed18b06a115"
+      }
+    ],
+    "rust_fixture": "export_stage_uncoupled_reference"
+  },
+  "rust": {
+    "seconds": 0.10327170833333334,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud/release/fracres",
+    "commit": "a6299c864658123013b263371fbcba1f216fd4b7",
+    "made": "2026-12-18 20:07",
+    "files": {
+      "file": "uncoupled_reference/uncoupled_reference.h5",
+      "bytes": 106003,
+      "sha256": "553c4d8ee358b320b4084e4f0367ae8b9692ab7f83dfbc12fcf0ecab99b4f641"
+    }
+  }
+}

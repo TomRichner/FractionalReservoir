@@ -36,12 +36,17 @@
 % Asserts; prints the comparison's summary per source and one PASS line. No
 % simulation in MATLAB, no pool. Assumes setup_paths has run.
 %
+% A SECOND FIXTURE, .../uncoupled_reference/taud/: the same plan with
+% tau_d_spread 0.1 (the crate's plans/cases/uncoupled_reference/taud.json).
+% settings.tau_d_spread and the sweep's model default are then in MATLAB's
+% files and in the import.
+%
 % See also: import_rust_run, rust_import_uncoupled_reference,
 %           rust_import_compare, rust_import_psa_checks,
 %           test_rust_import_sweeps
 
 STAGE = 'uncoupled_reference';
-CASES = {'tiny'};
+CASES = {'tiny', 'taud'};   % taud: the tiny plan with a dendritic time constant per neuron (tau_d_spread 0.1)
 PATTERN = 'uncoupled_reference/uncoupled_reference_nLevs_*';
 t_start = tic;
 root = fileparts(which('setup_paths'));

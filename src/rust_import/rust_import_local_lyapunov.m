@@ -72,6 +72,11 @@ type_names = rust_import_text_list(G.cell_type_names);
 directions = {};
 if isfield(G, 'input_directions'); directions = rust_import_text_list(G.input_directions); end
 with_spectra = G.spectra_n_samples > 0;
+% A run with a dendritic time constant per neuron (the plan's tau_d_spread,
+% the bundle's cfg.tau_d_spread): MATLAB's stage then saves each
+% condition's realized values and the setting, and its uniform-disk
+% reference has no tau_d (NaN, and why: frozen_gain_disk_at_states).
+with_tau_d = isfield(G, 'tau_d_spread');
 
 results = struct('name', cond_names, 'title', rust_import_condition_titles(cond_names, 'srnn_condition_titles'), ...
     'topk', [], 'ben', [], 'u_ex', [], 't_ex', [], 'type_indices', [], 'cell_type_names', [], 'seconds', NaN);
@@ -106,6 +111,7 @@ for i = 1:n_cond
         results(i).input_step_norm = I.step_norm.';
         results(i).input_random_norm = I.random_norm.';
     end
+    if with_tau_d; results(i).tau_d_vector = D.tau_d; end
     if ~with_spectra; continue; end
     P = h5_group_attrs(file, [g '/spectra']);
     Sp = h5_group_datasets(file, [g '/spectra']);
@@ -116,6 +122,7 @@ for i = 1:n_cond
     spec_abscissa_by_cond{i} = Sp.spec_abscissa;
     J_times_by_cond{i} = Sp.t;
     disk_by_cond{i} = struct('n', P.n, 'tau_d', P.tau_d, 'R', P.bulk_radius, 'rms_gain', Sp.rms_gain, 't', Sp.t);
+    if isfield(P, 'tau_d_undefined'); disk_by_cond{i}.tau_d_undefined = P.tau_d_undefined; end
     if i == 1; state_step = Sp.state_step; end
     constant = rust_import_text_list(Ra.scale_constant);
     if isempty(constant); constant = {}; end
@@ -145,6 +152,7 @@ if ~isempty(directions)
     settings.input_worst_case = worst;
     if isfield(G, 'input_direction_norm'); settings.input_direction_norm = G.input_direction_norm; end
 end
+if with_tau_d; settings.tau_d_spread = reshape(G.tau_d_spread, 1, []); end
 if with_spectra; settings.spectra_n_samples = G.spectra_n_samples; end
 cond_names_row = reshape(cond_names, 1, []);
 

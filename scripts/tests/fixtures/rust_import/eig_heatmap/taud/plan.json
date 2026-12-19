@@ -1,0 +1,31 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "eig_heatmap",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through eig_heatmap: the tiny plan (plans/tiny/eig_heatmap.json) with tau_d_spread 0.1, the bundle's cfg.tau_d_spread in MATLAB (bundle_tau_d_spread). Every network is built with tau_i = tau_d exp(0.1 z_i), drawn from its network seed (rng_seeds(1) + 67867967), so the conditions of one network share the values.",
+    "Everything else is the tiny plan's, whose 'about' and 'floors' hold for the sizes."
+  ],
+  "floors": [
+    "a regression case, not drawn by a figure: the floors of the tiny plan are kept so that the two differ in the spread alone"
+  ],
+  "settings": {
+    "n_override": 40,
+    "n_samples": 5,
+    "examples": [
+      {
+        "label": "reference",
+        "overrides": {}
+      }
+    ],
+    "tau_d_spread": 0.1
+  },
+  "expect": {
+    "stable": [
+      "no_adaptation",
+      "sfa1_std1",
+      "sfa3_stdc2"
+    ]
+  }
+}

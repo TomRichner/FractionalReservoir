@@ -50,6 +50,10 @@ cond_names = rust_import_text_list(G.conditions);
 labels = rust_import_text_list(G.examples);
 measures = rust_import_text_list(G.lya_measures);
 n_cond = numel(cond_names);
+% A run with a dendritic time constant per neuron (the plan's tau_d_spread,
+% the bundle's cfg.tau_d_spread): MATLAB's stage then saves the realized
+% values per condition and the setting, and nothing of either otherwise.
+with_tau_d = isfield(G, 'tau_d_spread');
 
 rows = cell(1, numel(labels));
 for e = 1:numel(labels)
@@ -76,6 +80,7 @@ for e = 1:numel(labels)
         x.num_abscissa_by_cond{i} = D.num_abscissa;
         x.spec_abscissa_by_cond{i} = D.spec_abscissa;
         x.J_times_by_cond{i} = D.t;
+        if with_tau_d; x.tau_d_by_cond{i} = D.tau_d; end
     end
     rows{e} = x;
 end
@@ -95,13 +100,19 @@ settings = struct('preset_name', G.preset_name, 'run_mode', G.fracres_mode, 'T_r
     'n_samples', G.n_samples, 'lle_window', lle_window, 'lya_T_interval', lya_T_interval, ...
     'model_class', G.model_class, 'level_of_chaos', G.level_of_chaos, 'n', ref.n, 'ode_solver', G.ode_solver, ...
     'lya_method', G.lya_method, 'examples', {{examples.label}}, 'example_overrides', {{examples.overrides}}, ...
-    'n_examples_override', G.n_examples_override, 'n_samples_examples', G.n_samples_examples); %#ok<NASGU>
+    'n_examples_override', G.n_examples_override, 'n_samples_examples', G.n_samples_examples);
+saved = {'evals_by_cond', 'condition_titles', 'cond_names', 'lle_by_cond', 'lya_by_cond', ...
+    'num_abscissa_by_cond', 'spec_abscissa_by_cond', 'J_times_by_cond', 'lle_window', 'lya_T_interval', ...
+    'settings', 'examples'};
+if with_tau_d
+    settings.tau_d_spread = reshape(G.tau_d_spread, 1, []);
+    tau_d_by_cond = ref.tau_d_by_cond; %#ok<NASGU>
+    saved{end + 1} = 'tau_d_by_cond';
+end
 
 out_dir = fullfile(run_dir, FOLDER);
 if ~isfolder(out_dir); mkdir(out_dir); end
-save(fullfile(out_dir, FILE), 'evals_by_cond', 'condition_titles', 'cond_names', 'lle_by_cond', 'lya_by_cond', ...
-    'num_abscissa_by_cond', 'spec_abscissa_by_cond', 'J_times_by_cond', 'lle_window', 'lya_T_interval', ...
-    'settings', 'examples', '-v7.3');
+save(fullfile(out_dir, FILE), saved{:}, '-v7.3');
 files = {[FOLDER '/' FILE]};
 end
 

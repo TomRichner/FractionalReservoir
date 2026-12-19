@@ -52,12 +52,18 @@
 % Asserts; prints the comparison's summary per source and one PASS line. No
 % simulation in MATLAB, no pool. Assumes setup_paths has run.
 %
+% A SECOND FIXTURE, .../sweeps/taud/: the same plan with tau_d_spread 0.1 (the
+% crate's plans/cases/sweeps/taud.json), a dendritic time constant per
+% neuron in every job's network. Each sweep's model defaults then hold
+% tau_d_spread, in MATLAB's object and in the imported one, which
+% rust_import_psa checks against the crate's file before it writes.
+%
 % See also: import_rust_run, rust_import_sweeps, rust_import_compare,
 %           rust_import_psa_checks, make_rust_import_reference,
 %           test_rust_import_uncoupled_reference, test_rust_import_figures
 
 STAGE = 'sweeps';
-CASES = {'tiny'};
+CASES = {'tiny', 'taud'};   % taud: the tiny plan with a dendritic time constant per neuron (tau_d_spread 0.1)
 % Each sweep: the pattern of its folder, the crate's file, the group.
 SWEEPS = [cellfun(@(p) {['1D_sensitivity_sensitivity_' p '_nLevs_*'], 'sweeps/sensitivity.h5', ['/' p]}, ...
     {'n', 'f_E', 'level_of_chaos', 'mu_EE_relative', 'mu_EI_relative', 'mu_IE_relative', 'mu_II_relative'}, 'UniformOutput', false), ...

@@ -79,6 +79,8 @@ for v = 1:numel(VARIANTS)
         if ischar(r.LLE) && strcmp(r.LLE, 'NaN'); r.LLE = NaN; end
         r.r_med = g.r_med.';
         r.syn_med = g.syn_med.';
+        % Only the network's, in a run with a dendritic time constant per neuron (the plan's tau_d_spread).
+        if isfield(g, 'tau_d'); r.tau_d_vector = g.tau_d(:); end
         rows{c} = r;
     end
     results = [rows{:}];
@@ -88,6 +90,7 @@ for v = 1:numel(VARIANTS)
     for f = {'lya_K', 'lya_dt', 'lya_T_interval', 'lya_warmup'}
         if isfield(R, f{1}); settings.(f{1}) = R.(f{1}); end
     end
+    if isfield(R, 'tau_d_spread'); settings.tau_d_spread = reshape(R.tau_d_spread, 1, []); end
     settings.ode_solver = R.ode_solver;
     settings.sigma_u = R.sigma_u;
     out_dir = fullfile(run_dir, VARIANTS{v});

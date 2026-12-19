@@ -66,6 +66,10 @@ measures = rust_import_text_list(G.lya_measures);
 ia = find(strcmp(variants, 'active'));
 ix = find(strcmp(variants, 'frozen_x'));
 n_cond = numel(cond_names);
+% A run with a dendritic time constant per neuron (the plan's tau_d_spread,
+% the bundle's cfg.tau_d_spread): MATLAB's stage then saves each trial's
+% realized values and the setting, and nothing of either otherwise.
+with_tau_d = isfield(G, 'tau_d_spread');
 
 results = struct('name', cond_names, 'title', titles, 'trials', [], 'samples', [], 'n_onset_found', NaN, ...
     'n_quiet_found', NaN, 'N', NaN, 'n', NaN);
@@ -110,6 +114,7 @@ for i = 1:n_cond
             'n_quiet_found', D.trial_n_quiet_found(t), 'n_onset_used', D.trial_n_onset_used(t), ...
             'n_quiet_used', D.trial_n_quiet_used(t), 'sigma_u_noise', A.sigma_u_noise, 'ode_solver', G.ode_solver, ...
             'run_seconds', D.trial_run_seconds(t), 'seconds', D.trial_seconds(t));
+        if with_tau_d; trial.tau_d_vector = D.trial_tau_d(t, :).'; end
         trials{t} = trial;
         trial.samples = samples(arrayfun(@(x) x.seeds(1) == D.trial_seeds(t, 1), samples));
         by_trial{i, t} = trial;
@@ -128,7 +133,8 @@ settings = struct('preset_name', G.preset_name, 'run_mode', G.fracres_mode, 'mod
     'n_regular', G.n_regular, 'n_excursion', G.n_excursion, 'horizon_s', G.horizon_s, 'report_dt', G.report_dt, ...
     'min_pos_segments', G.min_pos_segments, 'min_quiet_segments', G.min_quiet_segments, ...
     'dir_warmup_s', G.dir_warmup_s, 'sample_window', G.sample_window.', 'variants', {variants}, ...
-    'directions', {directions}); %#ok<NASGU>
+    'directions', {directions});
+if with_tau_d; settings.tau_d_spread = reshape(G.tau_d_spread, 1, []); end
 
 % The trials file: condition fastest.
 [trial_cond, trial_seed] = ndgrid(1:n_cond, 1:G.n_seeds);
@@ -141,7 +147,8 @@ P = struct('preset_name', G.preset_name, 'T', G.T, 'T_range', [0 G.T], 'lya_T_in
     'ode_solver', G.ode_solver, 'n_override', G.n_override, 'horizon', G.horizon_s, 'report_dt', G.report_dt, ...
     'n_regular', G.n_regular, 'n_exc', G.n_excursion, 'min_pos', G.min_pos_segments, ...
     'min_quiet', G.min_quiet_segments, 'dir_warmup', G.dir_warmup_s, 'variants', {variants}, ...
-    't_lo', G.sample_window(1), 't_hi', G.sample_window(2)); %#ok<NASGU>
+    't_lo', G.sample_window(1), 't_hi', G.sample_window(2));
+if with_tau_d; P.tau_d_spread = reshape(G.tau_d_spread, 1, []); end
 
 out_dir = fullfile(run_dir, FOLDER);
 if ~isfolder(out_dir); mkdir(out_dir); end

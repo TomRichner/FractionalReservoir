@@ -32,66 +32,75 @@
 %
 % No simulation in MATLAB, no pool; about a second. Assumes setup_paths has run.
 %
+% A SECOND FIXTURE, .../paper_illustrations/taud/: the same plan with
+% tau_d_spread 0.1 (the crate's plans/cases/paper_illustrations/taud.json), a
+% dendritic time constant per neuron of the NETWORK. Its file then holds the
+% realized values (results.tau_d_vector) and settings.tau_d_spread, and so
+% must the import; the single neuron's file has neither.
+%
 % See also: import_rust_run, rust_import_compare, make_rust_import_reference,
 %           test_rust_import_figures
 
 STAGE = 'paper_illustrations';
-CASE = 'tiny';
+CASES = {'tiny', 'taud'};   % the stage's tiny plan, and the same plan with a dendritic time constant per neuron (tau_d_spread 0.1)
 FILES = {'representative_dynamics/representative_dynamics_data.mat', 'single_neuron/single_neuron_data.mat'};
-t_start = tic;
-root = fileparts(which('setup_paths'));
-F = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import', STAGE, CASE);
-assert(isfolder(fullfile(F, 'matlab')) && isfolder(fullfile(F, 'rust')), ...
-    'The fixture %s is incomplete: make_rust_import_reference makes it.', F);
-[~, bin] = rust_repo_dir();
-work = tempname;
-mkdir(work);
-cleanup = onCleanup(@() rmdir(work, 's'));
-plan = rust_plan_read(fullfile(F, 'plan.json'));
-ref = struct('rep', load(fullfile(F, 'matlab', FILES{1})), 'single', load(fullfile(F, 'matlab', FILES{2})));
+for c = 1:numel(CASES)
+    CASE = CASES{c};
+    t_start = tic;
+    root = fileparts(which('setup_paths'));
+    F = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import', STAGE, CASE);
+    assert(isfolder(fullfile(F, 'matlab')) && isfolder(fullfile(F, 'rust')), ...
+        'The fixture %s is incomplete: make_rust_import_reference makes it.', F);
+    [~, bin] = rust_repo_dir();
+    work = tempname;
+    mkdir(work);
+    cleanup = onCleanup(@() rmdir(work, 's'));
+    plan = rust_plan_read(fullfile(F, 'plan.json'));
+    ref = struct('rep', load(fullfile(F, 'matlab', FILES{1})), 'single', load(fullfile(F, 'matlab', FILES{2})));
 
-% The plan's contracting conditions, and the isolated neuron.
-stable = {'single'};
-if isfield(plan.expect, 'stable')
-    at = find(ismember({ref.rep.results.name}, cellstr(plan.expect.stable)));
-    stable = [stable, arrayfun(@(k) sprintf('rep.results(%d)', k), at, 'UniformOutput', false)];
-    assert(all([ref.rep.results(at).LLE] < 0), 'the plan''s stable conditions contract in MATLAB''s run');
+    % The plan's contracting conditions, and the isolated neuron.
+    stable = {'single'};
+    if isfield(plan.expect, 'stable')
+        at = find(ismember({ref.rep.results.name}, cellstr(plan.expect.stable)));
+        stable = [stable, arrayfun(@(k) sprintf('rep.results(%d)', k), at, 'UniformOutput', false)];
+        assert(all([ref.rep.results(at).LLE] < 0), 'the plan''s stable conditions contract in MATLAB''s run');
+    end
+
+    runs = struct('source', 'the stored copy', 'dir', fullfile(work, 'stored'));
+    copyfile(fullfile(F, 'rust'), runs(1).dir);
+    if ~isempty(bin)
+        fresh = fullfile(work, 'fracres');
+        mode_args = '';
+        if ~isempty(plan.mode); mode_args = sprintf(' --mode %s', plan.mode); end
+        cmd = sprintf('"%s" stage %s --plan "%s"%s --out "%s"', bin, STAGE, fullfile(F, 'plan.json'), mode_args, fresh);
+        [status, text] = system(cmd);
+        assert(status == 0, 'fracres failed (%d):\n  %s\n%s', status, cmd, text);
+        runs(2) = struct('source', ['fracres run now (' bin ')'], 'dir', fresh);
+    end
+
+    n_compared = 0;
+    for r = 1:numel(runs)
+        % 1. The import
+        report = import_rust_run(runs(r).dir, 'verbose', 'near-none');
+        assert(isequal(report.stages.name, {STAGE}) && strcmp(report.stages.status{1}, 'imported'), 'the stage is imported');
+        assert(isfile(report.manifest) && isfile(report.record), 'run_manifest.mat and rust_import.json');
+
+        % 2. Leaf by leaf against MATLAB's own files
+        new = struct('rep', load(fullfile(runs(r).dir, FILES{1})), 'single', load(fullfile(runs(r).dir, FILES{2})));
+        fprintf('%s, plan ''%s'', %s:\n', STAGE, CASE, runs(r).source);
+        [ok, leaves] = rust_import_compare(STAGE, ref, new, 'stable', stable);
+        assert(ok, 'test_rust_import_paper_illustrations:Differs', '%s: the imported stage differs from MATLAB''s (%d leaves).', ...
+            runs(r).source, nnz(ismember(leaves.status, {'FAIL', 'missing'})));
+        n_compared = n_compared + nnz(~strcmp(leaves.status, 'excluded'));
+        assert(nnz(strcmp(leaves.class, 'STATE_STABLE')) == 9 * (numel(stable) - 1 + numel(ref.single.results)), ...
+            'the stable runs take the stable class');
+
+        % 3. As the figures load it
+        assert(isequal({new.rep.results.name}, {ref.rep.results.name}) && isequal({new.single.results.name}, ...
+            {ref.single.results.name}), 'the conditions in MATLAB''s order');
+        assert(isfield(new.rep.settings, 'display_window') && isfield(new.single.settings, 'display_window') && ...
+            isfield(new.rep.settings, 'sigma_u'), 'what Figure 2 and S2 read');
+    end
+    fprintf('PASS test_rust_import_paper_illustrations: %d leaves compared, from %s (%.1f s)\n', n_compared, ...
+        strjoin({runs.source}, ' and '), toc(t_start));
 end
-
-runs = struct('source', 'the stored copy', 'dir', fullfile(work, 'stored'));
-copyfile(fullfile(F, 'rust'), runs(1).dir);
-if ~isempty(bin)
-    fresh = fullfile(work, 'fracres');
-    mode_args = '';
-    if ~isempty(plan.mode); mode_args = sprintf(' --mode %s', plan.mode); end
-    cmd = sprintf('"%s" stage %s --plan "%s"%s --out "%s"', bin, STAGE, fullfile(F, 'plan.json'), mode_args, fresh);
-    [status, text] = system(cmd);
-    assert(status == 0, 'fracres failed (%d):\n  %s\n%s', status, cmd, text);
-    runs(2) = struct('source', ['fracres run now (' bin ')'], 'dir', fresh);
-end
-
-n_compared = 0;
-for r = 1:numel(runs)
-    % 1. The import
-    report = import_rust_run(runs(r).dir, 'verbose', 'near-none');
-    assert(isequal(report.stages.name, {STAGE}) && strcmp(report.stages.status{1}, 'imported'), 'the stage is imported');
-    assert(isfile(report.manifest) && isfile(report.record), 'run_manifest.mat and rust_import.json');
-
-    % 2. Leaf by leaf against MATLAB's own files
-    new = struct('rep', load(fullfile(runs(r).dir, FILES{1})), 'single', load(fullfile(runs(r).dir, FILES{2})));
-    fprintf('%s, plan ''%s'', %s:\n', STAGE, CASE, runs(r).source);
-    [ok, leaves] = rust_import_compare(STAGE, ref, new, 'stable', stable);
-    assert(ok, 'test_rust_import_paper_illustrations:Differs', '%s: the imported stage differs from MATLAB''s (%d leaves).', ...
-        runs(r).source, nnz(ismember(leaves.status, {'FAIL', 'missing'})));
-    n_compared = n_compared + nnz(~strcmp(leaves.status, 'excluded'));
-    assert(nnz(strcmp(leaves.class, 'STATE_STABLE')) == 9 * (numel(stable) - 1 + numel(ref.single.results)), ...
-        'the stable runs take the stable class');
-
-    % 3. As the figures load it
-    assert(isequal({new.rep.results.name}, {ref.rep.results.name}) && isequal({new.single.results.name}, ...
-        {ref.single.results.name}), 'the conditions in MATLAB''s order');
-    assert(isfield(new.rep.settings, 'display_window') && isfield(new.single.settings, 'display_window') && ...
-        isfield(new.rep.settings, 'sigma_u'), 'what Figure 2 and S2 read');
-end
-fprintf('PASS test_rust_import_paper_illustrations: %d leaves compared, from %s (%.1f s)\n', n_compared, ...
-    strjoin({runs.source}, ' and '), toc(t_start));

@@ -1,0 +1,31 @@
+{
+  "stage": "eig_heatmap",
+  "plan": "taud",
+  "plan_sha256": "b7ae156a58307e2b4d3f7d3c36dddf1800f791658cd0224ceeae0b08295add0f",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 10.668407416666666,
+    "release": "2026b",
+    "commit": "b7d946d93ed187591522ef7c04790c48c6d1ef31",
+    "dirty": false,
+    "made": "2026-12-18 19:56",
+    "files": {
+      "file": "eig_heatmap/eig_heatmap_data.mat",
+      "bytes": 213940,
+      "sha256": "95a4e95062f2ca2caf1e0cc23f5b2fcd4716cbc2fe355c166e4795665dd0ef46"
+    },
+    "rust_fixture": "export_stage_eig_heatmap"
+  },
+  "rust": {
+    "seconds": 0.50634229166666667,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud/release/fracres",
+    "commit": "a6299c864658123013b263371fbcba1f216fd4b7",
+    "made": "2026-12-18 20:07",
+    "files": {
+      "file": "eig_heatmap/eig_heatmap.h5",
+      "bytes": 155299,
+      "sha256": "8c1bbd32a3fc3d29f129f4cdd552bf02ece83d6bb0666af97b53db2ce8200035"
+    }
+  }
+}

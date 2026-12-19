@@ -71,7 +71,9 @@ window = [];
 if isfield(R.sweep, 'lya_T_interval'); window = R.sweep.lya_T_interval; end
 settings = struct('preset_name', R.preset_name, 'run_mode', R.run_mode, 'gains', R.gains, 'n_reps', R.n_reps, ...
     'conditions', {conditions}, 'n', R.sweep.n, 'T_range', R.sweep.T_range, 'lya_T_interval', window, ...
-    'fs', R.sweep.fs, 'ode_solver', R.sweep.ode_solver, 'psa_dir', psa.output_dir); %#ok<NASGU>
+    'fs', R.sweep.fs, 'ode_solver', R.sweep.ode_solver, 'psa_dir', psa.output_dir);
+% Only in a run with a dendritic time constant per neuron (the plan's tau_d_spread).
+if isfield(R, 'tau_d_spread'); settings.tau_d_spread = reshape(R.tau_d_spread, 1, []); end
 data_file = [FOLDER '/uncoupled_reference_data.mat'];
 save(fullfile(run_dir, data_file), 'ref', 'settings');
 files = [{data_file}, files];

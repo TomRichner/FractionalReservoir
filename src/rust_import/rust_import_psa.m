@@ -113,6 +113,13 @@ for f = {'ode_solver', 'lya_method'}
         must(strcmp(md.(f{1}), G.(f{1})), 'the model setting %s is %s here and %s in the crate''s file', f{1}, md.(f{1}), G.(f{1}));
     end
 end
+% The per-neuron spread of the dendritic time constant: a model default of every job on both sides, or of neither.
+spread_here = isfield(md, 'tau_d_spread') && any(md.tau_d_spread > 0);
+must(spread_here == isfield(G, 'tau_d_spread'), ['a per-neuron spread of the dendritic time constant (tau_d_spread) is ' ...
+    'set on one side and not on the other']);
+if spread_here
+    must(isequal(double(md.tau_d_spread(:)), double(G.tau_d_spread(:))), 'the model setting tau_d_spread differs');
+end
 window_here = isfield(md, 'lya_T_interval') && ~isempty(md.lya_T_interval);
 must(window_here == isfield(G, 'lya_T_interval'), ['the Lyapunov window is stated on one side and left to the class ' ...
     'default on the other']);

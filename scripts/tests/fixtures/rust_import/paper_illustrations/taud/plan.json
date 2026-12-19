@@ -1,0 +1,38 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "paper_illustrations",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through paper_illustrations: the tiny plan (plans/tiny/paper_illustrations.json) with tau_d_spread 0.1, the bundle's cfg.tau_d_spread in MATLAB (bundle_tau_d_spread). Every network is built with tau_i = tau_d exp(0.1 z_i), drawn from its network seed (rng_seeds(1) + 67867967), so the conditions of one network share the values.",
+    "Everything else is the tiny plan's, whose 'about' and 'floors' hold for the sizes."
+  ],
+  "floors": [
+    "a regression case, not drawn by a figure: the floors of the tiny plan are kept so that the two differ in the spread alone"
+  ],
+  "settings": {
+    "n_override": 40,
+    "T_start": -1,
+    "display_window": [
+      0,
+      1.5
+    ],
+    "step_window": [
+      0.5,
+      1
+    ],
+    "step_amp": 0.5,
+    "sigma_u": 0.0125,
+    "neurons_per_type": 3,
+    "lya_start_s": 0,
+    "lya_warmup_s": 0.5,
+    "fs": 200,
+    "tau_d_spread": 0.1
+  },
+  "expect": {
+    "stable": [
+      "no_adaptation",
+      "sfa1_std1"
+    ]
+  }
+}
