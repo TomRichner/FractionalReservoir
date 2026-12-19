@@ -1,0 +1,79 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "mc_gain_sweep",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through mc_gain_sweep: the tiny plan (plans/tiny/mc_gain_sweep.json) with tau_d_spread 0.1, the bundle's cfg.tau_d_spread in MATLAB (bundle_tau_d_spread). Every network is built with tau_i = tau_d exp(0.1 z_i), drawn from its network seed (rng_seeds(1) + 67867967).",
+    "Item 14 of docs/TAU_D_SPREAD_DEFINITIONS.md (Tom, 2026-12-18): the reservoir's hold time, input cutoff and release filter at the nominal tau_d, its noise per neuron. MATLAB's mc_gain_sweep_stage_plan appends the spread to the stage's model_args (so it is in every job's signature and in settings.model_args); each network seed draws its own values. The noise grid reads through the release filter at the nominal tau_d with the Wiener noise sigma_u / tau_i per neuron: both sides of item 14 at once.",
+    "Everything else is the tiny plan's, whose 'about' and 'floors' hold for the sizes."
+  ],
+  "floors": [
+    "a regression case and the importer's reference with a spread: the floors of the tiny plan are kept so that the two differ in the spread alone"
+  ],
+  "settings": {
+    "run_grids": [
+      "selfcoupling",
+      "noise1d_wiener"
+    ],
+    "grids": [
+      {
+        "tag": "selfcoupling",
+        "first_levels": [
+          0.15,
+          0.3
+        ],
+        "second_levels": [
+          -1,
+          0,
+          0.5
+        ]
+      },
+      {
+        "tag": "noise1d_wiener",
+        "first_levels": [
+          0.3
+        ],
+        "second_levels": [
+          0,
+          0.005,
+          0.02
+        ]
+      }
+    ],
+    "seeds": [
+      3001,
+      3002
+    ],
+    "model_args": [
+      "n",
+      40,
+      "indegree",
+      20,
+      "F_tracks_network",
+      false,
+      "F_ref_n",
+      40,
+      "F_ref_indegree",
+      20,
+      "level_of_chaos",
+      0.3
+    ],
+    "protocol": {
+      "T_wash_sec": 6,
+      "T_train_sec": 60,
+      "T_test_sec": 30,
+      "d_max_sec": 4.5,
+      "fs": 100
+    },
+    "lya_T_sec": 8,
+    "lya_acc_sec": 4,
+    "tau_d_spread": 0.1
+  },
+  "expect": {
+    "stable": [
+      "selfcoupling",
+      "noise1d_wiener"
+    ]
+  }
+}

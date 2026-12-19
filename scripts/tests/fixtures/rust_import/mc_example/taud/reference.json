@@ -1,0 +1,31 @@
+{
+  "stage": "mc_example",
+  "plan": "taud",
+  "plan_sha256": "24d2da01257eea117d3c33e7c747593c6e10aedc1a59f6bf675898cafc53d31c",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 1.989796625,
+    "release": "2026b",
+    "commit": "69df9ef7aaaf09df7768cc8f334a760985748377",
+    "dirty": true,
+    "made": "2026-12-18 21:02",
+    "files": {
+      "file": "mc_example/mc_example_data.mat",
+      "bytes": 40818,
+      "sha256": "296586e39b85a3684f5a76401956abb4d9edb278d92656e6f978c8604cb162ae"
+    },
+    "rust_fixture": "export_stage_mc_example"
+  },
+  "rust": {
+    "seconds": 0.041232958333333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-rest/release/fracres",
+    "commit": "8144ca76ab36560c510e55068b4d3a050f4c1623",
+    "made": "2026-12-18 21:02",
+    "files": {
+      "file": "mc_example/mc_example.h5",
+      "bytes": 191438,
+      "sha256": "af724cc809a3e5c740fc1c131cf3b39b07d36fffa2924d2717033b87305c4c00"
+    }
+  }
+}

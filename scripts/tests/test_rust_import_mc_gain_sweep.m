@@ -44,7 +44,7 @@
 %           test_rust_import_memory_capacity, test_rust_import_mc_example
 
 STAGE = 'mc_gain_sweep';
-CASES = {'tiny'};
+CASES = {'tiny', 'taud'};   % taud: tiny with tau_d_spread 0.1 (item 14), in every run's settings.model_args
 GRIDS = {'selfcoupling', 'noise1d_wiener'};
 t_start = tic;
 root = fileparts(which('setup_paths'));

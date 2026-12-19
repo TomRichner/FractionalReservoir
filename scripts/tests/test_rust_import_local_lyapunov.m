@@ -41,8 +41,9 @@
 % constant per neuron; its worst case is read from transient_gain's fixture
 % of the same name. MATLAB's files then hold each condition's realized
 % values (results.tau_d_vector) and settings.tau_d_spread, and the disk of
-% the spectra file has tau_d = NaN with the text of why (tau_d_undefined):
-% so must the import, exactly.
+% the spectra file is at the nominal tau_d with the text that says so
+% (tau_d_nominal; item 12, decided 2026-12-18; until then NaN with
+% tau_d_undefined): so must the import, exactly.
 %
 % See also: import_rust_run, rust_import_compare, rust_import_transient_align,
 %           make_rust_import_reference
