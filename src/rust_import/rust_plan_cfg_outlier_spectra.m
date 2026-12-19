@@ -10,6 +10,9 @@ function cfg = rust_plan_cfg_outlier_spectra(cfg, settings)
 % char, a single name included; seeds is an m x 2 matrix, one pair
 % included.
 %
+% A plan's tau_d_spread is the bundle's cfg.tau_d_spread (a dendritic time
+% constant per neuron), not a knob of the stage.
+%
 % See also: rust_plan_cfg, outlier_spectra_stage_plan
 
 arguments
@@ -20,6 +23,10 @@ names = fieldnames(settings);
 for k = 1:numel(names)
     v = settings.(names{k});
     switch names{k}
+        case 'tau_d_spread'
+            % The bundle's own setting (bundle_tau_d_spread), not a knob of the stage.
+            cfg.tau_d_spread = reshape(double(v), 1, []);
+            continue
         case {'networks', 'full_networks', 'long_networks', 'conditions'}
             v = reshape(cellstr(v), 1, []);
         case 'seeds'

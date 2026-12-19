@@ -29,6 +29,19 @@ function res = eigdens_run_measures(X, grids)
 % (the exploration's edens_run_gains is not ported) and every per-state
 % curve kept, so the figures can take medians across seeds and states.
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (X.per_neuron_tau; item 6 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust, accepted by
+% Tom 2026-12-18). The radial measures (shell, r50, the cumulative and
+% density curves) are of M = W diag(d), in units of W, and do not change
+% (item 5). The two COUNTS of the measured spectrum and of the null,
+% n_band (rates in (-band/tau_d, 0]) and n_unstable (rates above 0), are
+% taken on the frozen-gain Jacobian's own eigenvalues, T^(-1) (M - I),
+% through the rate spectra the run saved (eigenvalues mu of the rate
+% matrix, rate (mu - 1) / tau_d, tau_d the nominal 0.1 s, so the band is
+% Re mu in (1 - band, 1]). The theory, the uniform disk and the uniform
+% gain stay in units of W: references FOR THE NOMINAL tau_d. Added:
+% ev_example_tau, the rate spectrum of the middle state, for the plane.
+%
 % grids, optional (the defaults are the exploration's):
 %   u          0:0.01:1.4    radius over R_eff, for the cumulative curves
 %   u2_edges   0:0.04:1.44   bins of (r / R_eff)^2 (equal areas)
@@ -52,8 +65,8 @@ if nargin < 2 || isempty(grids)
 end
 t0 = tic;
 S = eigdens_measures('settings');
-require_one_tau_d(X.tau_d, 'eigenvalue_density', 'eigdens_run_measures');   % the band of rates is 0.2 / tau_d wide
-if abs(X.tau_d - S.tau_d) > 1e-12
+per_neuron = isfield(X, 'per_neuron_tau') && X.per_neuron_tau;
+if abs(X.tau_d - S.tau_d) > 1e-12          % the nominal value, with one time constant per neuron
     % eigdens_measures states its rate band at tau_d = 0.1 s (the paper's).
     error('eigdens_run_measures:TauD', 'Run %s has tau_d = %g s; the measures are written for %g s.', ...
         X.file, X.tau_d, S.tau_d);
@@ -103,6 +116,14 @@ for k = 1:K
         m_null(:, q) = as_column(eigdens_measures('spectrum', ev_null(:, q), Re), names);
     end
     mM(:, k) = as_column(eigdens_measures('spectrum', ev_M, Re), names);
+    if per_neuron
+        % The counts in rates, from the frozen-gain Jacobian's eigenvalues.
+        counts = {'n_band', 'n_unstable'}; at = ismember(names, counts);
+        mM(at, k) = as_column(eigdens_measures('spectrum', X.ev_M_tau(:, k), Re), counts);
+        for q = 1:nd
+            m_null(at, q) = as_column(eigdens_measures('spectrum', X.ev_null_tau(:, q, k), Re), counts);
+        end
+    end
     mNull(:, k) = mean(m_null, 2);
     mTheory(:, k) = as_column(eigdens_measures('radial', Tk.r, Tk.n_less, n), names);
     mUniform(:, k) = as_column(eigdens_measures('uniform', Re, n), names);
@@ -141,6 +162,9 @@ res = struct('network', X.network, 'condition', X.condition, 'seed', X.seed, 'fi
     'gain_by_type', by_type, 'gains', single(X.gain), 'type_of', X.type_of, ...
     'ev_example', X.ev_M(:, k_ex), 'R_eff_example', R_eff(k_ex), 'k_example', k_ex, ...
     'seconds', toc(t0));
+if per_neuron
+    res.ev_example_tau = X.ev_M_tau(:, k_ex);
+end
 end
 
 %% ------------------------------------------------------------------------

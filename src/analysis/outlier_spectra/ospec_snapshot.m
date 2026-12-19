@@ -57,13 +57,37 @@ function s = ospec_snapshot(S, params, ws, n_top, n_keep, ref)
 %                           mode's top carriers (ref.top) and the rest
 %              gain_top, gain_rest   mean gain of the two groups
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (ws.tau_d0 present,
+% ospec_with_tau; items 2, 4 and 7 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust, accepted by Tom 2026-12-18). The rates are the
+% eigenvalues of the frozen-gain Jacobian T^(-1) (M - I) itself, which
+% are not (lambda(M) - 1) / tau for any one tau: they come from the rate
+% matrix M_tau = I + tau_d0 J_xx (ospec_effective_matrix), whose eigenvalue
+% mu is the rate (mu - 1) / tau_d0. Every field above stays M's, in units of
+% W (item 5), except n_unstable, which counts rates: the eigenvalues of
+% M_tau with Re > 1. Fields added:
+%   ev_top_tau  n_top x 1: the rightmost eigenvalues of M_tau (Im >= 0), by
+%               real part
+%   d           C x n: the gains (for the edge of the bulk, taud_real_edge,
+%               which ospec_run computes once kappa is known)
+%   mode.lam_tau   the followed mode as a rate: the mode is chosen in M as
+%               above (a statement about structure and gains), and its
+%               rate is the eigenvalue of M_tau whose eigenvector overlaps
+%               most with the chosen eigenvector of M (item 7)
+% With one time constant nothing of this is computed and s is what it was.
+%
 % See also: ospec_effective_matrix, ospec_null, ospec_mode_reference, ospec_run
 
 if nargin < 4 || isempty(n_top);  n_top = 3;   end
 if nargin < 5 || isempty(n_keep); n_keep = 30; end
 if nargin < 6; ref = []; end
 
-[Mf, d, ~, pred, pop] = ospec_effective_matrix(S, params, ws);
+per_neuron = isfield(ws, 'tau_d0');
+if per_neuron
+    [Mf, d, ~, pred, pop, Mt] = ospec_effective_matrix(S, params, ws);
+else
+    [Mf, d, ~, pred, pop] = ospec_effective_matrix(S, params, ws);
+end
 n = size(Mf, 1);
 n_keep = min(n_keep, n);
 
@@ -111,10 +135,34 @@ if ~isempty(ref)
         'gain_top', mean(dj(ref.top)), 'gain_rest', mean(dj(rest)));
 end
 
+n_unstable = sum(real(ev) > 1);
+if per_neuron
+    % The rates: the eigenvalues of M_tau (vectors only where a mode is followed).
+    if isempty(ref)
+        ev_t = eig(Mt);
+    else
+        [Vt, Dt] = eig(Mt);
+        ev_t = diag(Dt);
+    end
+    up_t = find(imag(ev_t) >= 0);
+    [~, order] = sort(real(ev_t(up_t)), 'descend');
+    up_t = up_t(order);
+    ev_top_tau = ev_t(up_t(1:min(n_top, numel(up_t))));
+    n_unstable = sum(real(ev_t) > 1);
+    if ~isempty(ref)
+        [~, kt] = max(abs(V(:, k)' * Vt));     % eig returns unit columns
+        mode.lam_tau = complex(real(ev_t(kt)), abs(imag(ev_t(kt))));
+    end
+end
+
 s = struct('ev_top', ev_top, 'V_top', single(V_top), 'res', res, 'coh', coh, ...
     're_keep', re_sorted(1:n_keep), 'abs_keep', abs_sorted(1:n_keep), ...
-    'n_unstable', sum(real(ev) > 1), ...
+    'n_unstable', n_unstable, ...
     'R_eff', pred.R_eff, 'K_eig', pred.K_eig, 'K_eff', pred.K_eff, ...
     'dbar', pop.dbar, 'drms', pop.drms, 'rate', pop.rate, 'frac_on', pop.frac_on, ...
     'mode', mode);
+if per_neuron
+    s.ev_top_tau = ev_top_tau;
+    s.d = d;
+end
 end

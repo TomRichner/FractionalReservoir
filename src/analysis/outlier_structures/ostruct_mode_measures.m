@@ -74,6 +74,18 @@ function [row, mm] = ostruct_mode_measures(R, m)
 %   kappa       the null-calibrated factor of the run (to compare with the
 %               exploration's numbers)
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (R.mode.lam_tau present; items
+% 2, 7 and 8 of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust,
+% accepted by Tom 2026-12-18). The detachments, overlaps, gains and shifts
+% are in units of W and stay M's. The frozen RATES are the frozen-gain
+% Jacobian's own, the eigenvalue mu of the rate matrix that carries the
+% same mode (ospec_snapshot, ospec_dense_spectrum): rate_frozen =
+% median(Re mu - 1) / tau_d, rot_frozen = median(Im mu) / tau_d,
+% slow_shift from dense.mode_lam_M_tau. rate_struct and rot_struct are a
+% rule of thumb ("the structural eigenvalue times the rms gain"), not an
+% eigenvalue of anything: they keep the NOMINAL tau_d (R.tau_d), as the
+% document proposes.
+%
 % mm: the series behind the medians, at the followed states: t, lam,
 % R_eff, rho, rho_uniform, rho_abs, rho_abs_uniform, ov, is_rightmost,
 % lam_pred, shift_obs, shift_pred, gain_ratio, on_top, on_rest, d_rms.
@@ -110,13 +122,17 @@ reined     = reined_fraction(median(rho, 'omitnan'), median(rho_u, 'omitnan'));
 reined_abs = reined_fraction(median(rho_abs, 'omitnan'), median(rho_abs_u, 'omitnan'));
 
 % The calibration states: the continuation in the full Jacobian.
+lam_rate = lam;                                   % the eigenvalue whose (value - 1) / tau is the frozen rate
+if isfield(md, 'lam_tau'); lam_rate = md.lam_tau; end
 cont = complex(NaN, NaN); cont_ov = NaN; slow_shift = NaN; full_abscissa = NaN; full_frac_unstable = NaN;
 if isfield(R, 'dense') && ~isempty(R.dense)
     D = R.dense;
     mc = [D.mode_cont];
     cont = complex(median(real(mc)), median(imag(mc)));
     cont_ov = median([D.mode_cont_ov]);
-    slow_shift = median(real(mc) - (real([D.mode_lam_M]) - 1) ./ tau);
+    lam_M = [D.mode_lam_M];
+    if isfield(D, 'mode_lam_M_tau'); lam_M = [D.mode_lam_M_tau]; end
+    slow_shift = median(real(mc) - (real(lam_M) - 1) ./ tau);
     full_abscissa = median([D.abscissa]);
     full_frac_unstable = mean([D.n_pos] > 0);
 end
@@ -135,9 +151,9 @@ row = struct( ...
     'mode_reined_abs', reined_abs, ...
     'mode_ov', median(md.ov), 'mode_frac_rightmost', mean(md.is_rightmost), ...
     'rate_struct', (real(ref.lam0) * median(d_rms) - 1) / tau, ...
-    'rate_frozen', median(real(lam) - 1) / tau, 'rate_full', real(cont), ...
+    'rate_frozen', median(real(lam_rate) - 1) / tau, 'rate_full', real(cont), ...
     'rot_struct', imag(ref.lam0) * median(d_rms) / tau, ...
-    'rot_frozen', median(imag(lam)) / tau, 'rot_full', imag(cont), ...
+    'rot_frozen', median(imag(lam_rate)) / tau, 'rot_full', imag(cont), ...
     'slow_shift', slow_shift, 'cont_ov', cont_ov, ...
     'gain_ratio', median(md.gain_ratio), 'mean_over_rms', median(md.d_mean ./ d_rms), ...
     'shift_obs_re', median(real(md.shift_obs)), 'shift_obs_im', median(imag(md.shift_obs)), ...

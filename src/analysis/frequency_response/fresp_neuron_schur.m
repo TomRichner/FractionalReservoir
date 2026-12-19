@@ -54,6 +54,6 @@ for q = 1:numel(z)
     if ~isempty(s)
         v = v + Jxs * ((z(q) * eye(numel(s)) - Jss) \ Jsx);
     end
-    d(q) = params.tau_d * v / ws.Wf(i, j);
+    d(q) = params.tau_d(min(i, numel(params.tau_d))) * v / ws.Wf(i, j);   % neuron i's own tau_d when there is one per neuron
 end
 end

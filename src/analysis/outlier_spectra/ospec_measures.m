@@ -120,6 +120,20 @@ function m = ospec_measures(R, opts)
 %                 is the rightmost real part; its dwell beyond zero is at
 %                 the coarser R.full.dt.
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (R.ev_top_tau present;
+% items 4 and 5 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust, accepted by Tom 2026-12-18). M has no tau_d in
+% it, so every quantity above that is in units of W (edge, ratio,
+% ratio_theory, rho, reined, n_out, the theory K1) is computed as it is. The
+% RATES are not (lambda - 1) / tau_d of an eigenvalue of M: they are the
+% frozen-gain Jacobian's own (ospec_run), and
+%   rate_top  = R.rate_top, the rightmost real part of T^(-1) (M - I)
+%   rate_edge = R.rate_edge, the root of kappa R~(x) = 1 (taud_real_edge)
+%   excess    = rate_top - rate_edge
+%   x         = max(0, rate_top - max(rate_edge, 0))
+% which are the formulas above rewritten in rates (with one time constant
+% they are the same numbers). tau_d is then the nominal value.
+%
 % Output: struct m with the series (1 x n_s) and the scalars; m.row is the
 % one-line summary (one row of a table of runs).
 %
@@ -150,10 +164,17 @@ edge = kappa .* R.R_eff;
 
 %% How far
 lam1     = real(R.ev_top(1, :));
-rate_top = (lam1 - 1) ./ tau_d;
-rate_edge = (edge - 1) ./ tau_d;
-excess   = (lam1 - edge) ./ tau_d;
-x        = max(0, lam1 - max(edge, 1)) ./ tau_d;
+if isfield(R, 'ev_top_tau')
+    rate_top  = R.rate_top;
+    rate_edge = R.rate_edge;
+    excess    = rate_top - rate_edge;
+    x         = max(0, rate_top - max(rate_edge, 0));
+else
+    rate_top = (lam1 - 1) ./ tau_d;
+    rate_edge = (edge - 1) ./ tau_d;
+    excess   = (lam1 - edge) ./ tau_d;
+    x        = max(0, lam1 - max(edge, 1)) ./ tau_d;
+end
 ratio    = nan(1, n_s);
 okr = R.R_eff > 1e-6;
 ratio(okr) = lam1(okr) ./ edge(okr);

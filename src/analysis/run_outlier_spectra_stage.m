@@ -70,6 +70,10 @@ for k = 1:n_runs
     if isfield(plan, 'ode_solver') && ~isempty(plan.ode_solver)
         a = [a, {'ode_solver', plan.ode_solver}]; %#ok<AGROW>
     end
+    % A dendritic time constant per neuron (plan.tau_d_spread; absent = off).
+    if isfield(plan, 'tau_d_spread') && ~isempty(plan.tau_d_spread)
+        a = [a, {'tau_d_spread', plan.tau_d_spread}]; %#ok<AGROW>
+    end
     if r.full
         a = [a, {'dt_full', plan.dt_full, 'dense', true}]; %#ok<AGROW>
     else

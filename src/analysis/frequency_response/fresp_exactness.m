@@ -48,6 +48,24 @@ function E = fresp_exactness(S, params, ws, opts)
 %   exact_f, closed_diff, offdiag   as above, one per frequency
 %   seconds
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (ws.tau, ws.tau_d0:
+% ospec_with_tau; item 11 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust, accepted by Tom 2026-12-18). z_k is an
+% eigenvalue of J exactly when (I + z_k T) - M(z_k) is singular,
+% T = diag(tau_i), or, the same, when 1 is an eigenvalue of
+% M(z_k) (I + z_k T)^(-1). So
+%   sigma  smallest singular value of M(z_k) - (I + z_k T), over the
+%          largest singular value of M(z_k)
+%   eigd   the distance from 1 to the nearest eigenvalue of
+%          M(z_k) (I + z_k T)^(-1)
+% which with one tau are the quantities above. This is the test that the
+% frequency response with a spread is implemented right: sigma reads
+% rounding. One kind of eigenvalue is a root of det(I + z T) and not of the
+% condition: z = -1/tau_j of a neuron j with zero gain (its column of
+% M(z) is zero, its own leak). There sigma is rounding too, and eigd is
+% about 1 (the eigenvalue 0 of the zero column), where with one tau_d it is
+% Inf (division by 1 + tau_d z = 0).
+%
 % See also: fresp_gain, fresp_schur, fresp_matrix, fresp_run_one
 
 if nargin < 4; opts = struct(); end
@@ -91,13 +109,21 @@ pick = [pick; extra(:)]; kind = [kind; 3 * ones(numel(extra), 1)];
 m = numel(pick);
 sigma = zeros(m, 1); eigd = zeros(m, 1); dslow = zeros(m, 1);
 I = eye(n);
+per_neuron = isfield(ws, 'tau_d0');
 for q = 1:m
     zq = zk(pick(q));
     Mz = fresp_matrix(fresp_gain(S, params, zq), ws);
-    target = 1 + tau_d * zq;
-    sv = svd(Mz - target * I);
-    sigma(q) = sv(end) / norm(Mz);
-    eigd(q) = min(abs(eig(Mz) - target)) / abs(target);
+    if per_neuron
+        target = 1 + zq .* ws.tau;                  % n x 1: the diagonal I + z T
+        sv = svd(Mz - diag(target));
+        sigma(q) = sv(end) / norm(Mz);
+        eigd(q) = min(abs(eig(Mz ./ target.') - 1));
+    else
+        target = 1 + tau_d * zq;
+        sv = svd(Mz - target * I);
+        sigma(q) = sv(end) / norm(Mz);
+        eigd(q) = min(abs(eig(Mz) - target)) / abs(target);
+    end
     dslow(q) = min(abs(zq - z_slow));
 end
 

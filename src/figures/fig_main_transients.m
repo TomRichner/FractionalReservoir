@@ -249,6 +249,16 @@ for c = 1:numel(names)
     hold(ax, 'on');
     zc = (r.R_frozen_median * exp(1i * th) - 1) / r.tau_d;
     [h, sg, wf] = switch_boundary_height(r, Bd.settings);
+    % A dendritic time constant per neuron: the frozen boundary is the
+    % contour of the median frozen plane (an almost-circle), not a circle
+    % (item 10 of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust).
+    per_neuron = isfield(r, 'R_frozen_plane') && ~isempty(r.R_frozen_plane);
+    frozen_edge = (r.R_frozen_median - 1) / r.tau_d;
+    if per_neuron
+        hf = switch_boundary_height(r, Bd.settings, 'R_frozen_plane');
+        zc = contour_points(contourc(sg, wf, hf', [0 0]));
+        frozen_edge = r.edge_frozen_median;
+    end
     if r.has_slow
         if xl(1) < sg(1) || xl(2) > sg(end) || yl(2) > wf(end)
             warning('fig_main_transients:Grid', ...
@@ -264,7 +274,8 @@ for c = 1:numel(names)
             k = k + n + 1;
         end
     else
-        % No slow variables: the frozen circle is the boundary.
+        % No slow variables: the frozen circle (with a time constant per
+        % neuron, the frozen plane's contour) is the boundary.
         plot(ax, real(zc), imag(zc), '-', 'Color', col, 'LineWidth', st.line_lw, 'Tag', 'boundary_free');
     end
     ax.XLim = xl; ax.YLim = yl;
@@ -280,7 +291,7 @@ for c = 1:numel(names)
     off = abs(imag(ev)) > 0.5 & in_grid;         % complex pairs: network modes, not the single-neuron slow band on the axis
     right = real(ev) > 0;
     rows{end + 1} = sprintf('| %s | %+.2f | %+.2f | %+.2f to %+.2f | %+.2f (%+.2f) | %.2f %% of %d | %+.2f | %.2f | %.2f |', ...
-        names{c}, (r.R_frozen_median - 1) / r.tau_d, r.edge_median, min(r.edge_states), max(r.edge_states), ...
+        names{c}, frozen_edge, r.edge_median, min(r.edge_states), max(r.edge_states), ...
         median(absc), max(absc), 100 * mean(hv(off) < 0), nnz(off), quantile(real(ev(off)), 0.999), ...
         nnz(right) / n_states, nnz(right & hv < 0) / n_states); %#ok<AGROW>
 end
@@ -291,6 +302,25 @@ txt = sprintf(['# The predicted edge of the bulk on row (C)\n\nStage switch_boun
     'R(z) = |1 + tau_d z| for the median over the states of the predicted radius R(z). Edge = the largest real part on ' ...
     'the curve. "Off the real axis" = |Im| > 0.5 s^-1 inside the grid.\n\n%s\n'], ...
     Bd.file, numel(Bd.results(1).t), Bd.results(1).t([1 end]), m.text, Bd.settings.pooling, strjoin(rows, newline));
+if isfield(Bd.results, 'R_frozen_plane') && ~isempty(Bd.results(1).R_frozen_plane)
+    txt = sprintf(['%s\nA DENDRITIC TIME CONSTANT PER NEURON (tau_d = %.3g s the nominal value): the bulk is where ' ...
+        'R~(z) >= 1, R~ the radius of the gains filtered by each neuron''s dendrite, d_j / (1 + z tau_j); the planes ' ...
+        'are saved as R~(z) |1 + tau_d z|, so the curves above are exact. Dashed: the contour of the median over the ' ...
+        'states of the frozen plane (an almost-circle), and the frozen edge its root on the real axis.\n'], ...
+        txt, Bd.results(1).tau_d);
+end
+end
+
+function z = contour_points(M)
+% The points of a contourc matrix as one complex row, its pieces separated
+% by NaN (so that plot draws each piece and no segment between them).
+z = zeros(1, 0);
+k = 1;
+while k < size(M, 2)
+    n = M(2, k);
+    z = [z, complex(M(1, k + 1:k + n), M(2, k + 1:k + n)), complex(NaN, NaN)]; %#ok<AGROW>
+    k = k + n + 1;
+end
 end
 
 function boundary_key(fig, names, Bd, st)

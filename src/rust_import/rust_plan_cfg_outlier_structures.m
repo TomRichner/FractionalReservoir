@@ -14,6 +14,9 @@ function cfg = rust_plan_cfg_outlier_structures(cfg, settings)
 %                 that value, in bulk radii
 % conditions is a row cell of char and seeds an m x 2 matrix.
 %
+% A plan's tau_d_spread is the bundle's cfg.tau_d_spread (a dendritic time
+% constant per neuron), not a knob of the stage.
+%
 % See also: rust_plan_cfg, outlier_structures_stage_plan
 
 arguments
@@ -24,6 +27,10 @@ names = fieldnames(settings);
 for k = 1:numel(names)
     v = settings.(names{k});
     switch names{k}
+        case 'tau_d_spread'
+            % The bundle's own setting (bundle_tau_d_spread), not a knob of the stage.
+            cfg.tau_d_spread = reshape(double(v), 1, []);
+            continue
         case 'networks'
             v = network_rows(v);
         case 'conditions'

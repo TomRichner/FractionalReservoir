@@ -134,10 +134,10 @@ arguments
     cfg (1,1) struct
 end
 
-% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
-% is refused here, before any compute: this stage's results need a definition
-% that is not made (tau_d_spread_stage_table). Off, nothing happens.
-bundle_tau_d_spread(cfg, 'outlier_spectra');
+% A dendritic time constant per neuron (cfg.tau_d_spread, the bundle's):
+% every run is built with it and measured by the definitions Tom accepted
+% on 2026-12-18 (ospec_run). Off ([]), the plan is what it always was.
+tau_d_spread = bundle_tau_d_spread(cfg, 'outlier_spectra');
 
 %            mode          n_seeds  window_s  full_window_s  full_dt_sample
 SIZES = {   'essential',     2,       20,        20,            0.01; ...
@@ -334,6 +334,7 @@ plan.preset_name = preset_name;
 plan.run_mode    = cfg.run_mode;
 plan.verbose     = verbose;
 plan.runs        = runs;
+if ~isempty(tau_d_spread); plan.tau_d_spread = tau_d_spread; end   % only with the option (run_outlier_spectra_stage hands it to ospec_run)
 end
 
 %% ------------------------------------------------------------------------

@@ -62,6 +62,38 @@ function [file, R] = ospec_run(network, condition, seed, opts)
 %     trajectory held for it stays small in a long run. At the default 20 s
 %     and a 20 s window it is the exploration's.
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (tau_d_spread; off by default, and
+% then the run and its file are what they were, to the bit). The network is
+% built with it (tau_i = tau_d exp(spread z_i), drawn from the network seed,
+% so the conditions of a seed share the values) and the definitions Tom
+% accepted on 2026-12-18 (docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust) apply:
+%   item 2   every RATE is an eigenvalue of the frozen-gain Jacobian
+%            T^(-1) (M - I) itself, through the rate matrix
+%            M_tau = I + tau_d J_xx (tau_d the nominal value, saved as
+%            R.tau_d), whose eigenvalue mu is the rate (mu - 1) / tau_d. The
+%            fields that are rates or are drawn as rates gain a twin with
+%            _tau (ev_top_tau, cal.ev_M_tau, null.ev_null_tau,
+%            null.ev_M_tau, dense.lam1_M_tau, dense.mode_lam_M_tau,
+%            mode.lam_tau, ref.ev_W_tau, ref.lam0_tau); rate_top is
+%            (Re ev_top_tau(1) - 1) / tau_d and n_unstable counts M_tau's
+%            eigenvalues right of 1.
+%   item 4   rate_edge (1 x n_s, added): the edge of the bulk of the rate
+%            spectrum at each state, the root of kappa R~(x) = 1
+%            (taud_real_edge), R~ the radius of the dendrite-filtered gains
+%   item 5   every measure in units of W (ev_top, re_keep, abs_keep,
+%            R_eff, kappa, ratio_theory, the null and the controls) is M's,
+%            as it was
+%   item 7   the intended mode is chosen in M; its rate is that of the same
+%            mode's eigenvector of M_tau (ospec_snapshot,
+%            ospec_dense_spectrum)
+%   item 1   the linear network of the same weights is drawn with the
+%            same tau_i: ref.ev_W_tau, the eigenvalues of
+%            I + tau_d T^(-1) (W - I); ref.lam0_tau, the structural mode's
+%            (the eigenvector overlapping most with ref.r0)
+% Also saved, only with the option: R.tau_d_vector (n x 1, network order),
+% R.build.tau_d_args, R.opts.tau_d_spread.
+%
 % RUN LENGTH. Runs of different length on one seed are different noise
 % realizations (the second Gaussian of sra1 is drawn after the first for
 % the whole run), so runs compared state by state must share
@@ -88,7 +120,8 @@ function [file, R] = ospec_run(network, condition, seed, opts)
 %   (0: not followed), dt_full 0.1 (0: no full pass), k_full 8,
 %   x_thr 0.1 (the dendritic fraction that makes a network mode),
 %   dense true, lya_K 3, lya_window 20, chunk_s 10,
-%   out_dir '' (nothing is saved and file is ''), verbose true
+%   out_dir '' (nothing is saved and file is ''), verbose true,
+%   tau_d_spread [] (off; stage_tau_d_args)
 %
 % See also: ospec_load_run, ospec_measures, run_outlier_spectra_stage,
 %           outlier_spectra_stage_plan, OspecNet
@@ -121,10 +154,17 @@ arguments
     opts.chunk_s   (1,1) double = 10
     opts.out_dir   (1,:) char = ''
     opts.verbose   (1,1) logical = true
+    opts.tau_d_spread = []                % per-neuron spread of the dendritic time constant; [] or 0 = off
 end
 
 t_all = tic;
 T_end = opts.T_settle + opts.T_measure;
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'ospec_run');   % {} = off: the network as it always was
+if isempty(tau_d_args)
+    opts = rmfield(opts, 'tau_d_spread');   % so R.opts is what it was
+else
+    opts.tau_d_spread = tau_d_args{2};
+end
 
 %% The model
 p = srnn_param_preset(opts.preset_name);
@@ -152,21 +192,36 @@ build = struct('preset_name', opts.preset_name, 'condition', condition, ...
 % Only when an integrator is named, so a run that names none saves the
 % build record it always did.
 if ~isempty(opts.ode_solver); build.ode_solver = opts.ode_solver; end
+if ~isempty(tau_d_args); build.tau_d_args = tau_d_args; end
 model = ospec_build_model(build);
 say(opts, '[ospec_run] %s | %s | seed [%d %d] | n = %d, %d states, %.0f s at %g Hz\n', ...
     network, condition, seed(1), seed(2), model.n, model.N_sys_eqs, T_end, opts.fs);
 
 params = model.get_params();
 ws = ospec_weight_stats(params);
-% One dendritic time constant: the rates (lambda - 1) / tau_d below, and
-% those of ospec_measures and ospec_dense_spectrum, divide by it. With one
-% per neuron they divided a row by a column and saved a matrix; now the
-% run is refused until the rates are defined (tau_d_spread_stage_table).
-tau_d = require_one_tau_d(params.tau_d, 'outlier_spectra', 'ospec_run');
+% The scalar every rate is (mu - 1) / tau_d with: the one time constant,
+% or with one per neuron the nominal value, ws then carrying the n values
+% (ospec_with_tau) for the rate matrix M_tau.
+[ws, tau_d] = ospec_with_tau(ws, params, model.tau_d);
+per_neuron = isfield(ws, 'tau_d0');
+tau_d_vector = model.tau_d_vector;
 n = params.n; C = params.n_cellTypes; N = params.N_sys_eqs;
 target_value = [];
 if ~isempty(model.added); target_value = model.added.target; end
 ref = ospec_mode_reference(ws, net.target, target_value);
+if per_neuron
+    % The linear network of the same weights and time constants (item 1):
+    % its rates are the eigenvalues of I + tau_d T^(-1) (W - I); the
+    % structural mode's is the one whose eigenvector overlaps most with r0.
+    rate_of = tau_d ./ ws.tau;
+    Wt = rate_of .* ws.Wf;
+    Wt(1:n + 1:end) = Wt(1:n + 1:end) + (1 - rate_of(:)');
+    [Vw, Dw] = eig(Wt);
+    ref.ev_W_tau = diag(Dw);
+    [~, i0t] = max(abs(ref.r0' * Vw));
+    ref.lam0_tau = complex(real(ref.ev_W_tau(i0t)), abs(imag(ref.ev_W_tau(i0t))));
+    clear Wt Vw Dw
+end
 
 % The sampled rows of the time grid: every dt_sample from T_settle on.
 step = max(1, round(opts.dt_sample * opts.fs));
@@ -206,6 +261,10 @@ F = struct('ev_top', complex(zeros(n_top, n_s)), 'res', zeros(n_top, n_s), 'coh'
     're_keep', zeros(n_keep, n_s), 'abs_keep', zeros(n_keep, n_s), 'n_unstable', zeros(1, n_s), ...
     'R_eff', zeros(1, n_s), 'K_eig', complex(zeros(C, n_s)), 'K_eff', zeros(C, C, n_s), ...
     'dbar', zeros(C, C, n_s), 'drms', zeros(C, C, n_s), 'rate', zeros(C, n_s), 'frac_on', zeros(C, n_s));
+if per_neuron
+    F.ev_top_tau = complex(zeros(n_top, n_s));
+    gains = zeros(C, n, n_s);                 % for the edge of the bulk, once kappa is known
+end
 V_top = complex(zeros(n, n_top, numel(vec_idx), 'single'));
 modes = cell(1, numel(mode_idx));
 i_vec = 0; i_mode = 0;
@@ -223,6 +282,10 @@ for k = 1:n_s
     F.K_eig(:, k) = s.K_eig;     F.K_eff(:, :, k) = s.K_eff;
     F.dbar(:, :, k) = s.dbar;    F.drms(:, :, k) = s.drms;
     F.rate(:, k) = s.rate(:);    F.frac_on(:, k) = s.frac_on(:);
+    if per_neuron
+        F.ev_top_tau(:, k) = s.ev_top_tau;
+        gains(:, :, k) = s.d;
+    end
     if is_vec(k)
         i_vec = i_vec + 1;
         V_top(:, :, i_vec) = s.V_top;
@@ -275,6 +338,19 @@ if any(ok)
     kap.kappa_abs = median([null(ok).q95_abs] ./ cal.R_eff(ok));
     kap.agree_re  = median([null(ok).med_re]  ./ cal.R_eff(ok));
     kap.agree_abs = median([null(ok).med_abs] ./ cal.R_eff(ok));
+end
+if per_neuron
+    % Item 4: the edge of the bulk of the rate spectrum at each state, the
+    % root of kappa R~(x) = 1 (ospec_measures' edge, kappa R_eff, with the
+    % dendrite-filtered radius; kappa 1 where ospec_measures takes 1).
+    kappa_edge = kap.kappa;
+    if ~isfinite(kappa_edge); kappa_edge = 1; end
+    rate_edge = zeros(1, n_s);
+    for k = 1:n_s
+        rate_edge(k) = taud_real_edge(gains(:, :, k), ws, ws.tau, kappa_edge);
+    end
+    clear gains
+    cal.ev_M_tau = [null.ev_M_tau];
 end
 
 %% Full pass: the rightmost eigenvalues of the full Jacobian over the whole window
@@ -332,6 +408,10 @@ for f = fieldnames(F)'
     R.(f{1}) = F.(f{1});
 end
 R.rate_top = (real(F.ev_top(1, :)) - 1) ./ tau_d;
+if per_neuron
+    R.rate_top = (real(F.ev_top_tau(1, :)) - 1) ./ tau_d;   % the rightmost rate of T^(-1) (M - I) (item 4)
+    R.rate_edge = rate_edge;
+end
 R.ratio_theory = nan(1, n_s);
 okr = F.R_eff > 1e-6;
 R.ratio_theory(okr) = real(F.ev_top(1, okr)) ./ F.R_eff(okr);
@@ -343,6 +423,7 @@ R.dense = dense;
 R.full = full;
 R.ref = ref;
 R.mode = mode;
+if per_neuron; R.tau_d_vector = tau_d_vector; end
 R.seconds = struct('sim', t_sim, 'fast', t_fast, 'null', t_null, 'full', t_full, 'dense', t_dense, 'all', toc(t_all));
 
 file = '';

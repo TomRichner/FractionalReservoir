@@ -11,7 +11,8 @@
 %   A. The setting and the table: off for an absent, empty or zero value
 %      (no model argument at all); a bad value is refused; the table names
 %      every stage of paper_stage_names and its opt-in stages once, and the
-%      opened ones are the six.
+%      opened ones are OPENED (the six of the first part, and the five the
+%      definitions of 2026-12-18 opened, tested in test_tau_d_spread_outlier).
 %   B. Refusals. tau_d_spread_refuse names the stage and its items for every
 %      stage that is not opened, and will not refuse an opened one; every
 %      opt-in plan function of a stage that is not opened raises
@@ -22,8 +23,7 @@
 %      refuses a vector, and every arithmetic site that reads one time
 %      constant calls it (read from the files' text: a network with a
 %      spread cannot be handed to those stages without a preset that
-%      carries one, which no preset does); eigdens_run_measures refuses a
-%      run with a vector tau_d; frozen_gain_disk_at_states keeps refusing by
+%      carries one, which no preset does); frozen_gain_disk_at_states keeps refusing by
 %      default and with 'nan' saves tau_d = NaN and the reason.
 %   C. The opened stages at a tiny size, each run with the spread off, with
 %      a spread of exactly 0 and with 0.1: off and 0 save the same thing
@@ -78,6 +78,8 @@ cfg0.verbose = 'near-none';
 P = cfg0.preset_name;
 CONDS = {'no_adaptation', 'sfa3_stdc2'};
 OPENED = {'sweeps', 'paper_illustrations', 'uncoupled_reference', 'eig_heatmap', 'transient_gain', 'local_lyapunov'};
+% Opened with Tom's definitions of 2026-12-18 (their tests: test_tau_d_spread_outlier).
+OPENED = [OPENED, {'outlier_spectra', 'outlier_structures', 'eigenvalue_density', 'frequency_response', 'switch_boundary'}];
 SPREAD = 0.1;
 work = tempname; mkdir(work);
 cleanup = onCleanup(@() rmdir(work, 's'));
@@ -100,7 +102,7 @@ T = tau_d_spread_stage_table();
 bundle_stages = [stages, opt_in];
 all_passed = check('the table names every stage of the bundle once', ...
     isempty(setdiff(bundle_stages, {T.name})) && numel(unique({T.name})) == numel(T)) && all_passed;
-all_passed = check('the opened stages are the six, and each other one names its items and what it computes', ...
+all_passed = check('the opened stages are OPENED, and each other one names its items and what it computes', ...
     isequal(sort({T([T.opened]).name}), sort(OPENED)) && ...
     all(arrayfun(@(r) r.opened || (~isempty(r.items) && all(r.items >= 1 & r.items <= 16) && ~isempty(r.what)), T))) && all_passed;
 
@@ -133,24 +135,19 @@ run_dir = fullfile(work, 'bundle_refused');
 on_bundle = on; on_bundle.run_dir = run_dir;
 msg = message_of(@() run_all_paper_analyses(on_bundle));
 all_passed = check('run_all_paper_analyses refuses the bundle before any compute, naming the stages', ...
-    throws_id(@() run_all_paper_analyses(on_bundle), ID) && ~isfolder(run_dir) && contains(msg, 'concept_examples') && ...
-    contains(msg, 'outlier_spectra')) && all_passed;
+    throws_id(@() run_all_paper_analyses(on_bundle), ID) && ~isfolder(run_dir) && contains(msg, 'concept_examples')) && all_passed;
 
 all_passed = check('require_one_tau_d: a scalar and an empty pass, a vector is the stage''s refusal', ...
-    require_one_tau_d(0.1, 'outlier_spectra') == 0.1 && isempty(require_one_tau_d([], 'switch_boundary')) && ...
-    throws_id(@() require_one_tau_d([0.1; 0.2], 'outlier_spectra', 'ospec_run'), ID) && ...
+    require_one_tau_d(0.1, 'concept_examples') == 0.1 && isempty(require_one_tau_d([], 'burst_mode')) && ...
+    throws_id(@() require_one_tau_d([0.1; 0.2], 'concept_examples', 'run_concept_examples_stage'), ID) && ...
     contains(message_of(@() require_one_tau_d([0.1; 0.2], 'burst_mode', 'bm_run_network')), 'bm_run_network')) && all_passed;
-SITES = {'ospec_run', 'outlier_spectra'; 'run_concept_examples_stage', 'concept_examples'; 'bm_run_network', 'burst_mode'; ...
-    'run_switch_boundary_stage', 'switch_boundary'; 'fresp_run_one', 'frequency_response'; ...
-    'eigdens_run_measures', 'eigenvalue_density'; 'eigdens_load_runs', 'eigenvalue_density'};
+SITES = {'run_concept_examples_stage', 'concept_examples'; 'bm_run_network', 'burst_mode'};
 ok = true;
 for k = 1:size(SITES, 1)
     text = fileread(which(SITES{k, 1}));
     ok = ok && ~isempty(regexp(text, ['require_one_tau_d\([^\n]*''' SITES{k, 2} ''''], 'once'));
 end
 all_passed = check(sprintf('the %d sites that read one time constant ask for it through require_one_tau_d', size(SITES, 1)), ok) && all_passed;
-all_passed = check('eigdens_run_measures refuses a run with a time constant per neuron', ...
-    throws_id(@() eigdens_run_measures(struct('tau_d', [0.1; 0.11], 'file', 'x.mat')), ID)) && all_passed;
 
 %% D (set up first: the small network the properties and the disk check use)
 size_args = {'n', 24, 'indegree', 6, 'F_tracks_network', true};

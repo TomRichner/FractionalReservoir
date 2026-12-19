@@ -174,14 +174,25 @@ tau = R.tau_d;
 if ~isequal(R.cell_type_names(:)', {'E', 'I'})
     error([caller ':Types'], 'The figure colors E and I; the run has types %s.', strjoin(R.cell_type_names, ', '));
 end
+% A run with a dendritic time constant per neuron (R.tau_d_vector; items 1
+% to 3 of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust): the
+% rates are the eigenvalues of T^(-1) (M - I) itself, saved through the
+% rate matrix as the _tau twins (ospec_run), and R.tau_d is the nominal
+% value; the circles stay the theoretical bulk FOR THE NOMINAL tau_d
+% (item 3: the bulk is then the level set R~(z) = 1, an almost-circle the
+% panel cannot tell from this one), and d.nominal_circle says so.
 d.tau_d = tau;
+d.per_neuron_tau = isfield(R, 'tau_d_vector') && ~isempty(R.tau_d_vector);
 d.center = -1 / tau;
-d.z = (R.cal.ev_M - 1) ./ tau;                          % n x n_cal
+ev = R.cal.ev_M; ev_lin = R.ref.ev_W; nul = cat(3, R.null.ev_null);   % n x n_draws x n_cal
+if d.per_neuron_tau
+    ev = R.cal.ev_M_tau; ev_lin = R.ref.ev_W_tau; nul = cat(3, R.null.ev_null_tau);
+end
+d.z = (ev - 1) ./ tau;                                  % n x n_cal
 d.rad = R.cal.R_eff ./ tau;                             % 1 x n_cal: each state's own theoretical radius
 d.kappa = R.kappa;                                      % the null-calibrated reach, as a factor on the radius
-d.z_lin = (R.ref.ev_W(:) - 1) ./ tau;                   % n x 1: the linear network's eigenvalues
+d.z_lin = (ev_lin(:) - 1) ./ tau;                       % n x 1: the linear network's eigenvalues
 d.rad_lin = R.ref.R_struct / tau;                       % its theoretical bulk radius
-nul = cat(3, R.null.ev_null);                           % n x n_draws x n_cal
 d.z_null = (nul - 1) ./ tau;
 d.ratio_theory_med = median(R.ratio_theory, 'omitnan'); % over the whole window
 d.t = R.cal.t;
@@ -230,13 +241,20 @@ if ~isfield(D, 'mode_lam_M') || ~isfield(D, 'mode_cont')
     error([caller ':NeedsMode'], ['The run %s, %s, seed [%d %d] did not save the structural mode at its calibration ' ...
         'states (dense.mode_lam_M, dense.mode_cont): rerun the stage.'], R.network, R.condition, R.seed(1), R.seed(2));
 end
-d.mode_frozen = ([D.mode_lam_M] - 1) ./ R.tau_d;        % 1 x n_cal complex: the structural mode with the gains frozen
+% With a dendritic time constant per neuron the frozen rates are the
+% eigenvalues of T^(-1) (M - I) (the _tau twins, ospec_dense_spectrum) and
+% the linear network's is its own T^(-1) (W - I)'s (ref.lam0_tau).
+lam_mode = [D.mode_lam_M]; lam_1 = [D.lam1_M]; lam0 = R.ref.lam0;
+if isfield(D, 'mode_lam_M_tau')
+    lam_mode = [D.mode_lam_M_tau]; lam_1 = [D.lam1_M_tau]; lam0 = R.ref.lam0_tau;
+end
+d.mode_frozen = (lam_mode - 1) ./ R.tau_d;              % 1 x n_cal complex: the structural mode with the gains frozen
 d.mode_cont = [D.mode_cont]; d.mode_cont_ov = [D.mode_cont_ov];
 d.mode_ov_M = [D.mode_ov_M];                            % overlap of that frozen mode with the structural eigenvector
 d.mode_is_rightmost = logical([D.mode_is_rightmost]);
-d.lam0_rate = (R.ref.lam0 - 1) / R.tau_d;               % the structural eigenvalue itself (of W), as a rate
+d.lam0_rate = (lam0 - 1) / R.tau_d;                     % the structural eigenvalue itself (of W), as a rate
 d.has_slow = R.N > R.n;                                 % adaptation or depression variables beside the dendritic ones
-d.frozen = ([D.lam1_M] - 1) ./ R.tau_d;                 % 1 x n_cal complex
+d.frozen = (lam_1 - 1) ./ R.tau_d;                      % 1 x n_cal complex
 d.cont = [D.cont]; d.cont_ov = [D.cont_ov]; d.cont_xfrac = [D.cont_xfrac];
 d.n_pos = [D.n_pos]; d.abscissa = [D.abscissa];
 % The continuation under another dendritic fraction: is it the same eigenvalue?

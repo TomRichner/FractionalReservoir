@@ -74,6 +74,32 @@ function A = fresp_run_one(st, opts)
 %            summary (fresp_summary of each)
 %   seconds  struct: curves, plane, exact, single, all
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (the run's params.tau_d is
+% n x 1; items 9 to 11 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust, accepted by Tom 2026-12-18). The condition is
+% (I + z T) dx = M(z) dx, T = diag(tau_i): there is no scalar threshold.
+% Moving the diagonal into the gains, z is an eigenvalue when 1 is an
+% eigenvalue of W d~(z), d~_j = d_j(z) / (1 + z tau_j) (taud_filtered_gains),
+% and its bulk radius R~(z) is the loop gain. So, with tau_d the nominal
+% value (st.tau_d, saved as A.tau_d):
+%   R, R_inf, R_zero, K_eig, K_inf, K_zero, max_re   unchanged: M(z) holds
+%            no tau_d (panel F of S8 stays the radius of M(i omega), drawn
+%            with the threshold |1 + i omega tau_d| of the nominal tau_d)
+%   R_loop   (added) struct of n_states x nf, .both, .sfa, .std: R~(i omega),
+%            THE LOOP GAIN (panel G), unity is marginal
+%   K_loop   (added) C x nf x n_states: the eigenvalues of the mean part of
+%            W d~(i omega), sorted by real part (their modulus is the
+%            mean mode's loop gain)
+%   plane.R, edge   the THRESHOLD-REFERRED plane R~(z) |1 + tau_d z| under
+%            its name (item 10): its region >= |1 + tau_d z| is exactly
+%            the region R~(z) >= 1, so fresp_plane_edge is unchanged. A
+%            condition without slow variables has a plane that depends on
+%            z too (through the dendrites).
+%   exact, root   fresp_exactness and fresp_outlier_root with the diagonal
+%            (item 11)
+%   tau_d_vector  (added) the n values
+% With one time constant nothing of this is computed and A is what it was.
+%
 % See also: frequency_response_stage_plan, run_frequency_response_stage,
 %           fresp_load_states, fresp_gain, fresp_exactness
 
@@ -81,7 +107,10 @@ t_all = tic;
 params = st.params;
 ws = fresp_weight_stats(params);
 n = params.n; C = params.n_cellTypes;
-tau_d = require_one_tau_d(params.tau_d, 'frequency_response', 'fresp_run_one');   % the scalar factor 1 + tau_d z
+% The scalar factor 1 + tau_d z, or with one time constant per neuron the
+% nominal tau_d of the run (st.tau_d) and the diagonal I + z T (ws.tau).
+[ws, tau_d] = ospec_with_tau(ws, params, st_tau_d(st, params));
+per_neuron = isfield(ws, 'tau_d0');
 N = params.state_layout.N;
 has_slow = N > n;
 n_states = size(st.S, 2);
@@ -109,6 +138,10 @@ R_zero = struct('both', zeros(n_states, 1), 'sfa', zeros(n_states, 1), 'std', ze
 K_eig = complex(zeros(C, nf, n_states));
 K_inf = complex(zeros(C, n_states)); K_zero = K_inf;
 max_re = zeros(n_states, nf); max_re_inf = zeros(n_states, 1);
+if per_neuron
+    R_loop = struct('both', zeros(n_states, nf), 'sfa', zeros(n_states, nf), 'std', zeros(n_states, nf));
+    K_loop = complex(zeros(C, nf, n_states));
+end
 pop = struct('frac_on', zeros(1, n_states), 'slope_mean', zeros(1, n_states), ...
     'd_inf_rms', zeros(1, n_states), 'd_inf_mean', zeros(1, n_states), 'route_diff', 0);
 for k = 1:n_states
@@ -118,10 +151,18 @@ for k = 1:n_states
     R.both(k, :) = Rk(1:nf);  R_zero.both(k) = Rk(end);
     K_eig(:, :, k) = Kk(:, 1:nf);  K_zero(:, k) = Kk(:, end);
     [R_inf(k), K_inf(:, k)] = fresp_radius(complex(d_inf), ws);
-    Rk = fresp_radius(fresp_gain(S, params, [z, 0], only_sfa), ws);
+    d_sfa = fresp_gain(S, params, [z, 0], only_sfa);
+    Rk = fresp_radius(d_sfa, ws);
     R.sfa(k, :) = Rk(1:nf);  R_zero.sfa(k) = Rk(end);
-    Rk = fresp_radius(fresp_gain(S, params, [z, 0], only_std), ws);
+    d_std = fresp_gain(S, params, [z, 0], only_std);
+    Rk = fresp_radius(d_std, ws);
     R.std(k, :) = Rk(1:nf);  R_zero.std(k) = Rk(end);
+    if per_neuron
+        % The loop gain: the radius of the dendrite-filtered gains (item 9).
+        [R_loop.both(k, :), K_loop(:, :, k)] = fresp_radius(taud_filtered_gains(d(:, :, 1:nf), z, ws.tau), ws);
+        R_loop.sfa(k, :) = fresp_radius(taud_filtered_gains(d_sfa(:, :, 1:nf), z, ws.tau), ws);
+        R_loop.std(k, :) = fresp_radius(taud_filtered_gains(d_std(:, :, 1:nf), z, ws.tau), ws);
+    end
 
     pop.frac_on(k) = mean(parts.slope > 0);
     pop.slope_mean(k) = mean(parts.slope);
@@ -150,7 +191,7 @@ plane_states = exact_states;
 if opts.plane_all_states; plane_states = 1:n_states; end
 R_plane = cell(1, n_states);
 for k = plane_states
-    Rp = plane_radius(st.S(:, k), params, ws, opts, has_slow, R_inf(k));
+    Rp = plane_radius(st.S(:, k), params, ws, opts, has_slow, R_inf(k), tau_d);
     edge(k) = fresp_plane_edge(Rp, opts.sigma, opts.w, tau_d);
     if ismember(k, exact_states); R_plane{k} = Rp; end
 end
@@ -196,12 +237,31 @@ A = struct('network', st.network, 'condition', st.condition, 'seed', st.seed, 'n
         'K_theory_eig', ws.K_theory_eig, 'R_theory', ws.R_theory, ...
         'has_outlier', ws.has_structural_outlier), ...
     'exact', exact, 'plane', plane, 'single', sn, 'seconds', sec);
+if per_neuron
+    A.R_loop = R_loop;
+    A.K_loop = K_loop;
+    A.tau_d_vector = ws.tau;
+end
+end
+
+function tau = st_tau_d(st, params)
+% The run's saved tau_d (the nominal value with one per neuron); the
+% params' scalar when the states were loaded without it.
+tau = params.tau_d;
+if isfield(st, 'tau_d') && ~isempty(st.tau_d); tau = st.tau_d; end
 end
 
 %% ------------------------------------------------------------------------
-function Rp = plane_radius(S, params, ws, opts, has_slow, R_inf)
+function Rp = plane_radius(S, params, ws, opts, has_slow, R_inf, tau_d)
 % The predicted radius on the grid sigma + i w (n_sigma x n_w, single).
+% With a dendritic time constant per neuron (ws.tau_d0) the
+% threshold-referred radius R~(z) |1 + tau_d z| (item 10), with or
+% without slow variables.
 n_sigma = numel(opts.sigma); n_w = numel(opts.w);
+if isfield(ws, 'tau_d0')
+    Rp = taud_plane(S, params, ws, opts.sigma, opts.w, has_slow, tau_d);
+    return;
+end
 if ~has_slow
     Rp = repmat(single(R_inf), n_sigma, n_w);
     return;

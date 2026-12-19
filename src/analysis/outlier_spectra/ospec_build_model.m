@@ -19,6 +19,9 @@ function model = ospec_build_model(B)
 %                    through the stage's plan). Absent or empty: the rule
 %                    below. A file saved before the field existed has none
 %                    and rebuilds as it was built.
+%   tau_d_args       optional: {'tau_d_spread', spread} (stage_tau_d_args),
+%                    a dendritic time constant per neuron, appended last.
+%                    Absent: one time constant, as every run before it.
 %
 % build_from_preset's rule (preset, then condition, then the caller's
 % pairs; sra1 for a noisy preset, rk4 otherwise), on OspecNet so that
@@ -57,6 +60,9 @@ args = [struct2namevalue(p), struct2namevalue(cond), {'ode_solver', solver}, ...
     {'rng_seeds', B.rng_seeds, 'T_range', B.T_range, 'fs', B.fs, ...
     'store_full_state', false, 'store_decimated_state', false, 'verbose', 'near-none'}, ...
     B.lya_args, {'added_structure', B.added_structure}];
+if isfield(B, 'tau_d_args') && ~isempty(B.tau_d_args)
+    args = [args, B.tau_d_args];
+end
 model = OspecNet(args{:});
 model.build();
 end

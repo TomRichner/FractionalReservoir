@@ -65,8 +65,15 @@ for c = 1:n_c
     seeds = cat(1, rs.seed);
     [~, k] = sortrows(seeds);
     r = rs(k(1));
-    P{c} = struct('z', (double(r.ev_example(:)) - 1) / r.tau_d, 'center', -1 / r.tau_d, ...
-        'rad', r.R_eff_example / r.tau_d, 'seed', r.seed, 'k', r.k_example, 't', r.t(r.k_example));
+    % With a dendritic time constant per neuron the rates are the eigenvalues
+    % of T^(-1) (M - I) (ev_example_tau, item 2 of
+    % docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust) and the
+    % circle is the theoretical bulk for the nominal tau_d (item 3).
+    ev = r.ev_example;
+    if isfield(r, 'ev_example_tau') && ~isempty(r.ev_example_tau); ev = r.ev_example_tau; end
+    P{c} = struct('z', (double(ev(:)) - 1) / r.tau_d, 'center', -1 / r.tau_d, ...
+        'rad', r.R_eff_example / r.tau_d, 'seed', r.seed, 'k', r.k_example, 't', r.t(r.k_example), ...
+        'per_neuron_tau', isfield(r, 'ev_example_tau') && ~isempty(r.ev_example_tau));
 end
 P = [P{:}];
 if any(abs([P.center] - P(1).center) > 1e-12)
@@ -164,6 +171,12 @@ if cfg.save
             'real axis [%.3g, %.3g] (%s), imaginary axis [%.3g, %.3g]; ticks only outside the largest circle (radius ' ...
             '%.3g). Eigenvalues outside the window on the left, top or bottom are not drawn; they are listed below. ' ...
             'Data: `%s`.\n\n'], F.network, c0, OUT_FACTOR, g.re_lim, far_txt, g.y_lim, rad_max, F.file);
+        if any([P.per_neuron_tau])
+            fprintf(fid, ['A DENDRITIC TIME CONSTANT PER NEURON: the dots are the eigenvalues of the frozen-gain Jacobian ' ...
+                'T^-1 (M - I) itself, T = diag(tau_i) (with one tau_d, (lambda - 1)/tau_d); the zero-gain neurons'' ' ...
+                'eigenvalues are their own -1/tau_i, a band about the center, not one point. The circle is the ' ...
+                'theoretical bulk FOR THE NOMINAL tau_d = %.3g s.\n\n'], -1 / c0);
+        end
         fprintf(fid, '| Condition | seeds | state | radius (1/s) | beyond %.2f radii | not drawn (outside the window) |\n', OUT_FACTOR);
         fprintf(fid, '|---|---|---|---|---|---|\n');
         fprintf(fid, '%s\n', rows{:});

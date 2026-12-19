@@ -1,7 +1,8 @@
-function [Mf, d, J, pred, pop] = ospec_effective_matrix(S, params, ws)
+function [Mf, d, J, pred, pop, Mt] = ospec_effective_matrix(S, params, ws)
 %OSPEC_EFFECTIVE_MATRIX The frozen-gain effective connectivity at one state, its gains, and what theory predicts from them.
 %
 %   [Mf, d, J, pred, pop] = ospec_effective_matrix(S, params, ws)
+%   [Mf, d, J, pred, pop, Mt] = ospec_effective_matrix(S, params, ws)   also the rate matrix
 %
 % THE OBJECT. The dendritic block of the Jacobian is J_xx = (-I + M)/tau_d
 % with M = W .* (gain of the presynaptic neuron on that route): the weights
@@ -37,6 +38,18 @@ function [Mf, d, J, pred, pop] = ospec_effective_matrix(S, params, ws)
 %           r       the rate, rp its slope (the class's own handles, which
 %                   carry the per-neuron setpoints)
 %
+%   Mt    n x n full, THE RATE MATRIX M_tau = I + tau_0 J_xx: its
+%         eigenvalues lambda give the rates of the frozen-gain Jacobian
+%         exactly as (lambda - 1) / tau_0. With one dendritic time constant
+%         it IS Mf (the same array). With one per neuron (params.tau_d n x 1;
+%         ws.tau_d0 the nominal value, ospec_with_tau) J_xx = T^(-1) (M - I)
+%         is not (M - I) / tau for any one tau, and Mt is formed from the
+%         Jacobian in today's order, J_xx .* tau_0 + I, so that with every
+%         tau_i equal to tau_0 it is Mf to the bit (item 2 of
+%         docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust,
+%         accepted 2026-12-18). Mf stays M = W D, in units of W, for
+%         everything measured in units of W (item 5).
+%
 % Ported from scripts/explorations/outliers/outlier_effective_matrix.m
 % (FD-040); the numbers are the same, pop has three more fields.
 %
@@ -49,8 +62,18 @@ ti = ws.ti;
 L  = params.state_layout;
 
 J  = SRNNCellTypePairs.compute_Jacobian_fast(S, params);
-Mf = full(J(L.x, L.x)) .* params.tau_d;
+Jxx = full(J(L.x, L.x));
+Mf = Jxx .* params.tau_d;
 Mf(1:n + 1:end) = Mf(1:n + 1:end) + 1;
+if nargout >= 6
+    if isscalar(params.tau_d)
+        Mt = Mf;
+    else
+        Mt = Jxx .* ws.tau_d0;
+        Mt(1:n + 1:end) = Mt(1:n + 1:end) + 1;
+    end
+end
+clear Jxx
 
 d = zeros(C, n);
 for a = 1:C

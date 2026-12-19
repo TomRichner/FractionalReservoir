@@ -177,6 +177,28 @@ function R = ospec_load_run(run_dir, row)
 %                    shift_obs, shift_pred, on_top, on_rest, gain_top,
 %                    gain_rest (only t when dt_mode was 0)
 %
+% ---- a dendritic time constant per neuron (tau_d_spread; only then) -----
+% (ospec_run's header; items 2, 4, 7, 8 and 1 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust.) R.tau_d is the
+% NOMINAL value, and every rate is (mu - 1) / R.tau_d with mu an eigenvalue
+% of the rate matrix M_tau = I + tau_d T^(-1) (M - I): the frozen-gain
+% Jacobian's own eigenvalues. Every field above that is in units of W
+% stays M's; R.rate_top is the rightmost rate of T^(-1) (M - I) and
+% R.n_unstable counts its eigenvalues right of zero. Added:
+%   R.tau_d_vector     n x 1   the realized time constants, network order
+%   R.ev_top_tau       n_top x n_s   the rightmost eigenvalues of M_tau (Im >= 0)
+%   R.rate_edge        1 x n_s   the edge of the bulk of the rates, the root
+%                      of kappa R~(x) = 1 (taud_real_edge)
+%   R.cal.ev_M_tau, R.null.ev_M_tau   n x 1 per state: M_tau's spectrum
+%   R.null.ev_null_tau n x 3: the rate matrices of the first three null draws
+%   R.dense.lam1_M_tau, R.dense.mode_lam_M_tau   M_tau's rightmost and the
+%                      intended mode's eigenvalue (the dense pass follows
+%                      M_tau's eigenvectors, J_eff's)
+%   R.mode.lam_tau     the followed mode's eigenvalue of M_tau
+%   R.ref.ev_W_tau, R.ref.lam0_tau   the linear network's rates,
+%                      I + tau_d T^(-1) (W - I), and its structural mode's
+%   R.build.tau_d_args, R.opts.tau_d_spread   the setting
+%
 % WHAT IS NOT IN THE FILE: the trajectory, the weights (rebuild the model),
 % the eigenvectors of M at the calibration states (one eig of
 % ospec_effective_matrix gives them).

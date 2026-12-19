@@ -40,6 +40,8 @@ function out = fresp_load_states(run_dir, row)
 %          S      N x n_cal (one state per COLUMN)
 %          cont   1 x n_cal complex, Im >= 0
 %          params model.get_params() of the run's network
+%          tau_d  the run's saved tau_d: its one dendritic time constant,
+%                 or the nominal value when it has one per neuron
 %
 % Errors: fresp_load_states:NoIndex (the stage outlier_spectra has not run
 % in this run directory), fresp_load_states:NoDense (the run has no dense
@@ -103,7 +105,7 @@ cont = complex(real(cont(:)'), abs(imag(cont(:)')));
 
 out = struct('network', char(R.network), 'condition', char(R.condition), ...
     'seed', double(R.rng_seeds(:)'), 'preset_name', char(R.preset_name), 'net_args', {R.net_args}, ...
-    't', t, 'S', double(S)', 'cont', cont, 'params', params);
+    't', t, 'S', double(S)', 'cont', cont, 'params', params, 'tau_d', R.tau_d);
 end
 
 %% ------------------------------------------------------------------------

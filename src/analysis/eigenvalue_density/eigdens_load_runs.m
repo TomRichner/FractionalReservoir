@@ -141,6 +141,18 @@ if ~(isfield(R, 'null') && numel(R.null) == K && isfield(R.null, 'ev_null'))
     error('eigdens_load_runs:Layout', 'Run %s: R.null must hold the null draws (ev_null) at its %d calibration states.', X.file, K);
 end
 X.ev_null = double(cat(3, R.null.ev_null));
+% A run with a dendritic time constant per neuron (R.tau_d_vector) also
+% saved the rate spectra (ospec_run: the eigenvalues of the rate matrix
+% I + tau_d T^(-1) (M - I)), which item 6 counts in rates.
+X.per_neuron_tau = isfield(R, 'tau_d_vector') && ~isempty(R.tau_d_vector);
+if X.per_neuron_tau
+    if ~(isfield(R.cal, 'ev_M_tau') && isfield(R.null, 'ev_null_tau'))
+        error('eigdens_load_runs:Layout', ['Run %s has a dendritic time constant per neuron and lacks its rate ' ...
+            'spectra (R.cal.ev_M_tau, R.null.ev_null_tau).'], X.file);
+    end
+    X.ev_M_tau = double(R.cal.ev_M_tau);
+    X.ev_null_tau = double(cat(3, R.null.ev_null_tau));
+end
 if ~isequal(size(X.ev_M), [n K]) || ~isequal(size(X.ev_uniform), [n K]) || size(X.ev_null, 1) ~= n || ...
         size(X.ev_null, 3) ~= K || numel(type_of) ~= n || numel(X.t) ~= K || numel(X.R_eff_saved) ~= K
     error('eigdens_load_runs:Layout', 'Run %s: the gains, types and spectra do not have n = %d rows and K = %d states.', ...
@@ -168,13 +180,17 @@ if abs(ws.R_struct - R.structural.R_realized) > 1e-6 * ws.R_struct
     error('eigdens_load_runs:WrongNetwork', 'Run %s: the rebuilt W has realized radius %.6g, the run had %.6g.', ...
         X.file, ws.R_struct, R.structural.R_realized);
 end
-require_one_tau_d(p.tau_d, 'eigenvalue_density', 'eigdens_load_runs');
-if abs(R.tau_d - p.tau_d) > 1e-12
-    error('eigdens_load_runs:WrongNetwork', 'Run %s: tau_d %g saved, %g rebuilt.', X.file, R.tau_d, p.tau_d);
+% R.tau_d is the one time constant, or the nominal value with one per
+% neuron (then the n values are R.tau_d_vector and p.tau_d).
+if abs(R.tau_d - model.tau_d) > 1e-12
+    error('eigdens_load_runs:WrongNetwork', 'Run %s: tau_d %g saved, %g rebuilt.', X.file, R.tau_d, model.tau_d);
+end
+if X.per_neuron_tau ~= ~isscalar(p.tau_d) || (X.per_neuron_tau && ~isequal(R.tau_d_vector(:), p.tau_d(:)))
+    error('eigdens_load_runs:WrongNetwork', 'Run %s: the rebuilt network''s dendritic time constants are not the run''s.', X.file);
 end
 X.n = n; X.N = R.N; X.C = p.n_cellTypes; X.type_of = type_of;
 X.n_per_type = cellfun(@numel, ws.ti); X.n_per_type = X.n_per_type(:)';
-X.tau_d = p.tau_d;
+X.tau_d = R.tau_d;
 X.s2 = ws.s2; X.mu = ws.mu; X.R_struct = ws.R_struct;
 sc = sqrt(p.n) * p.level_of_chaos;
 X.harris = struct('alpha', p.alpha, 'f_e', p.n_per_type(1) / p.n, ...

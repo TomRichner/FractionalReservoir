@@ -62,10 +62,11 @@ arguments
     cfg (1,1) struct
 end
 
-% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
-% is refused here, before any compute: this stage's results need a definition
-% that is not made (tau_d_spread_stage_table). Off, nothing happens.
-bundle_tau_d_spread(cfg, 'switch_boundary');
+% A dendritic time constant per neuron (cfg.tau_d_spread, the bundle's):
+% the run is made with it, as the local_lyapunov stage makes it, and the
+% boundary is the one Tom accepted on 2026-12-18 (item 10,
+% run_switch_boundary_stage). Off ([]), the plan is what it always was.
+tau_d_spread = bundle_tau_d_spread(cfg, 'switch_boundary');
 
 ALLOWED = {'sigma', 'w', 'use_parallel', 'match_rtol'};
 SIGMA_DEFAULT = [-30:0.5:-8.5, -8:0.1:10];
@@ -124,6 +125,7 @@ run = struct('preset_name', preset_name, ...
     'input_directions', {field_or(cfg, 'local_lyapunov_input_directions', {})}, ...
     'input_worst_case', field_or(cfg, 'local_lyapunov_input_worst_case', []), ...
     'input_direction_norm', field_or(cfg, 'local_lyapunov_input_direction_norm', []));
+if ~isempty(tau_d_spread); run.tau_d_spread = tau_d_spread; end   % only with the option (local_lyapunov_run_setup)
 % The arguments are checked now (window, cadence, direction names). A
 % 'worst_case' step without a named source takes the run directory's
 % transient_gain file, which only the run function knows; a placeholder

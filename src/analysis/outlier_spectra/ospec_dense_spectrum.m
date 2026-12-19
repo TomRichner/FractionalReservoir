@@ -60,6 +60,23 @@ function f = ospec_dense_spectrum(S, params, ws, ref, x_thr)
 %   mode_cont    the continuation (1/s, Im >= 0), mode_cont_ov,
 %                mode_cont_xfrac
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (ws.tau_d0, ospec_with_tau;
+% items 2, 7 and 8 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+% FractionalReservoirRust, accepted 2026-12-18). The full Jacobian's
+% dendritic block is J_eff = T^(-1) (M - I), whose eigenvectors are not
+% M's: the vector handed to the full Jacobian is J_eff's, the eigenvector
+% of the rate matrix M_tau = I + tau_d0 J_eff (ospec_effective_matrix).
+%   * The continuation follows v_1, the rightmost eigenvector of M_tau (the
+%     rightmost frozen-gain RATE); lam1_M stays M's rightmost (units of W)
+%     and lam1_M_tau (added) is M_tau's; rate1_M = (Re lam1_M_tau - 1) / tau_d0.
+%   * The intended mode is chosen in M as above (structure and gains;
+%     mode_lam_M, mode_ov_M, mode_is_rightmost are M's), and its J_eff
+%     eigenvector is the eigenvector of M_tau that overlaps most with the
+%     chosen one of M; the continuation follows that vector, and
+%     mode_lam_M_tau (added) is its eigenvalue (Im >= 0), the mode's rate
+%     (mode_lam_M_tau - 1) / tau_d0.
+% With one time constant M_tau is M and nothing changes.
+%
 % Ported from scripts/explorations/outliers/outlier_dense_spectrum.m
 % (FD-040); net, net_rank and kin_edge are new, the rest is unchanged.
 %
@@ -67,11 +84,24 @@ function f = ospec_dense_spectrum(S, params, ws, ref, x_thr)
 
 t0 = tic;
 S = S(:);
-[Mf, ~, J] = ospec_effective_matrix(S, params, ws);
+per_neuron = isfield(ws, 'tau_d0');
+if per_neuron
+    [Mf, ~, J, ~, ~, Mt] = ospec_effective_matrix(S, params, ws);
+else
+    [Mf, ~, J] = ospec_effective_matrix(S, params, ws);
+end
 [Vm, Dm] = eig(Mf);
 lm = diag(Dm);
 [~, i1] = max(real(lm));
 v1 = Vm(:, i1) ./ norm(Vm(:, i1));
+tau_rate = params.tau_d;
+if per_neuron
+    [Vt, Dt] = eig(Mt);
+    lt = diag(Dt);
+    [~, i1t] = max(real(lt));
+    v1 = Vt(:, i1t) ./ norm(Vt(:, i1t));        % the rightmost eigenvector of J_eff
+    tau_rate = ws.tau_d0;
+end
 
 [V, D] = eig(full(J));
 lam = diag(D);
@@ -100,11 +130,18 @@ f = struct('lam', single(lam), 'ov', single(ov(:)), 'xfrac', single(xn2(:)), ...
     'n_pos', sum(real(lam) > 0), 'abscissa', real(lam(1)), ...
     'net', net, 'net_rank', net_rank, 'kin_edge', ospec_kinetic_edge(J, ws), ...
     'cont', cont, 'cont_ov', ov(q), 'cont_xfrac', xn2(q), ...
-    'lam1_M', lm(i1), 'rate1_M', (real(lm(i1)) - 1) / params.tau_d);
+    'lam1_M', lm(i1), 'rate1_M', (real(lm(i1)) - 1) / tau_rate);
+if per_neuron
+    f.rate1_M = (real(lt(i1t)) - 1) / tau_rate;
+end
 
 if nargin >= 4 && ~isempty(ref)
     [ov_M, im] = max(abs(ref.r0' * Vm));       % eig returns unit columns
     vm = Vm(:, im);
+    if per_neuron
+        [~, it] = max(abs(vm' * Vt));            % the same mode's eigenvector of J_eff
+        vm = Vt(:, it);
+    end
     ov_mode = abs(vm' * Vx) ./ sqrt(max(xn2, realmin));
     [~, qm] = max(ov_mode(cand));
     qm = cand(qm);
@@ -114,6 +151,12 @@ if nargin >= 4 && ~isempty(ref)
     f.mode_cont = complex(real(lam(qm)), abs(imag(lam(qm))));
     f.mode_cont_ov = ov_mode(qm);
     f.mode_cont_xfrac = xn2(qm);
+    if per_neuron
+        f.mode_lam_M_tau = complex(real(lt(it)), abs(imag(lt(it))));
+    end
+end
+if per_neuron
+    f.lam1_M_tau = lt(i1t);
 end
 f.seconds = toc(t0);
 end

@@ -118,14 +118,33 @@ for w = 1:n_net
         plot(ax(w, 1), f, Rm, '-', 'Color', col, 'LineWidth', st.line_lw);
         band(ax(w, 2), f, P.max_re, col);
         plot(ax(w, 2), f, median(P.max_re, 1), '-', 'Color', col, 'LineWidth', st.line_lw);
-        band(ax(w, 3), f, P.R_both ./ den, col);
-        plot(ax(w, 3), f, Rm ./ den, '-', 'Color', col, 'LineWidth', st.line_lw);
-        K1_gain = median(abs(P.K1), 1) ./ den;
+        % THE LOOP GAIN. With a dendritic time constant per neuron there is no
+        % scalar threshold: the loop gain is R~(i omega), the radius of the
+        % gains filtered by each neuron's dendrite (fresp_run_one's R_loop;
+        % item 9 of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust),
+        % and the left panel keeps R(i omega) with the gray threshold of the
+        % nominal tau_d. With one tau_d it is R / |1 + i omega tau_d|.
+        per_neuron = isfield(runs, 'R_loop') && ~isempty(runs(1).R_loop);
+        if per_neuron
+            Lp = [runs.R_loop];
+            L_both = cat(1, Lp.both); L_sfa = cat(1, Lp.sfa); L_std = cat(1, Lp.std);
+            KL = arrayfun(@(r) permute(r.K_loop(1, :, :), [3 2 1]), runs, 'UniformOutput', false);
+            Lm = median(L_both, 1);
+            K1_gain = median(abs(cat(1, KL{:})), 1);
+            pk_seed = arrayfun(@(r) max(median(r.R_loop.both, 1)), runs);
+        else
+            L_both = P.R_both ./ den; L_sfa = P.R_sfa ./ den; L_std = P.R_std ./ den;
+            Lm = Rm ./ den;
+            K1_gain = median(abs(P.K1), 1) ./ den;
+            pk_seed = arrayfun(@(r) max(median(r.R.both, 1) ./ den), runs);
+        end
+        band(ax(w, 3), f, L_both, col);
+        plot(ax(w, 3), f, Lm, '-', 'Color', col, 'LineWidth', st.line_lw);
         if runs(1).structural.has_outlier
             plot(ax(w, 2), f, median(real(P.K1), 1), '--', 'Color', col, 'LineWidth', 1.4);
             plot(ax(w, 3), f, K1_gain, '--', 'Color', col, 'LineWidth', 1.4);
         end
-        y_hi = max(y_hi, 1.05 * [max(quart(P.R_both, 75)), max(quart(P.max_re, 75)), max(quart(P.R_both ./ den, 75))]);
+        y_hi = max(y_hi, 1.05 * [max(quart(P.R_both, 75)), max(quart(P.max_re, 75)), max(quart(L_both, 75))]);
         y_lo = min(y_lo, [0, 1.05 * min(quart(P.max_re, 25)), 0]);
 
         % The leftover mode's frequency and the frozen bulk's range of
@@ -136,8 +155,7 @@ for w = 1:n_net
         marks{w, c} = struct('f_cont', f_cont, 'f_bulk', f_bulk, 'has_slow', runs(1).has_slow, 'col', col, 'f1', f(1));
 
         % Numbers.
-        Lg = Rm ./ den; [pk, ipk] = max(Lg);
-        pk_seed = arrayfun(@(r) max(median(r.R.both, 1) ./ den), runs);
+        Lg = Lm; [pk, ipk] = max(Lg);
         i90 = find(Rm < 0.9 * median(P.R_inf), 1, 'last');
         f90 = NaN;
         if ~isempty(i90) && i90 < numel(f); f90 = f(i90 + 1); end
@@ -145,7 +163,7 @@ for w = 1:n_net
         rows(end + 1, :) = {networks{w}, conditions{c}, numel(runs), size(P.R_both, 1), ...
             median(P.R_inf), median(P.R_zero_both), median(P.R_zero_sfa), median(P.R_zero_std), f90, ...
             pk, f(ipk), sprintf('%.3g to %.3g', min(pk_seed), max(pk_seed)), ...
-            max(median(P.R_sfa, 1) ./ den), max(median(P.R_std, 1) ./ den), ...
+            max(loop_median(L_sfa, P.R_sfa, den, per_neuron)), max(loop_median(L_std, P.R_std, den, per_neuron)), ...
             median(P.edge, 'omitnan'), median([planes.abscissa]), ...
             median(real(cont)), median(imag(cont)), f_cont, f_bulk, ...
             median(real(P.K_inf1)), median(real(P.K_zero1)), max(K1_gain)}; %#ok<AGROW>
@@ -233,6 +251,13 @@ caption = [ ...
         D.settings.sigma(2) - D.settings.sigma(1), D.settings.w(2) - D.settings.w(1), D.settings.sigma(end)) ...
     'the full Jacobian''s abscissa is from the dense spectrum at the check states only, and with adaptation it can be the edge of the slow single-neuron band, not a network mode. ' ...
     'K1: the leading eigenvalue of the mean part (real part), frozen and at zero frequency.'];
+if isfield(D.runs, 'R_loop') && ~isempty(D.runs(1).R_loop)
+    caption = [caption ' A DENDRITIC TIME CONSTANT PER NEURON (tau_d = ' sprintf('%g', r1.tau_d) ' s the nominal ' ...
+        'value): the condition is (I + z T) dx = M(z) dx, T = diag(tau_i), with no scalar threshold. The gray curve ' ...
+        'of the left panel is the threshold FOR THE NOMINAL tau_d. The RIGHT panel is the exact loop gain R~(i omega), ' ...
+        'the bulk radius of the connectivity with each neuron''s gain divided by its own dendritic factor ' ...
+        '1 + i omega tau_i; dashed, the same for the mean part. The predicted abscissa is that of R~(z) >= 1.'];
+end
 out = fresp_fig_save(fig, cfg, out_dir, 'Fig_Freqresp_Network', data_file, ...
     'Network frequency response', caption, head, rows);
 end
@@ -251,6 +276,12 @@ P.K_inf1 = cell2mat(arrayfun(@(r) r.K_inf(1, :), runs, 'UniformOutput', false));
 P.K_zero1 = cell2mat(arrayfun(@(r) r.K_zero(1, :), runs, 'UniformOutput', false));
 P.cont = [runs.cont];
 P.edge = [runs.edge];
+end
+
+function m = loop_median(L, R, den, per_neuron)
+% The median loop gain over the samples: of R~ with a time constant per
+% neuron, else median(R) / |1 + i omega tau_d| as it always was.
+if per_neuron; m = median(L, 1); else; m = median(R, 1) ./ den; end
 end
 
 function q = quart(M, p)

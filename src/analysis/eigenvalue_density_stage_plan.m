@@ -53,9 +53,10 @@ arguments
     cfg (1,1) struct
 end
 
-% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
-% is refused here, before any compute: this stage's results need a definition
-% that is not made (tau_d_spread_stage_table). Off, nothing happens.
+% A dendritic time constant per neuron (cfg.tau_d_spread) needs nothing of
+% this plan: the stage reads the outlier_spectra stage's runs, which carry
+% their time constants, and measures them by the definitions Tom accepted on
+% 2026-12-18. The setting is validated here like any other.
 bundle_tau_d_spread(cfg, 'eigenvalue_density');
 
 ALLOWED = {};

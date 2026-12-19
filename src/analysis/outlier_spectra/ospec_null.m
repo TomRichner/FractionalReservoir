@@ -41,6 +41,16 @@ function c = ospec_null(S, params, ws, n_null, n_shuffle)
 %   ev_null          n x 3: the whole spectrum of the first three null draws
 %   ev_uniform       n x 1: the whole spectrum under the uniform control
 %
+% WITH A DENDRITIC TIME CONSTANT PER NEURON (ws.tau_d0, ospec_with_tau;
+% item 2 of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust,
+% accepted 2026-12-18) everything above stays in units of W (item 5: kappa
+% and the controls are statements about M), and two fields are added for
+% the rate plane, the eigenvalues of the rate matrix I + tau_d0 T^(-1) (X - I)
+% of each X, whose eigenvalue mu is the rate (mu - 1) / tau_d0:
+%   ev_M_tau     n x 1: of the actual M (M_tau of ospec_effective_matrix)
+%   ev_null_tau  n x 3: of the first three null draws, with the same tau_i
+% No random number is drawn for them.
+%
 % RANDOM NUMBERS. The permutations come from the global stream. ospec_run
 % seeds it before each state (from the run's seed and the state's number),
 % so a run's null is the same in the client and on any pool worker; the
@@ -54,7 +64,13 @@ function c = ospec_null(S, params, ws, n_null, n_shuffle)
 if nargin < 4 || isempty(n_null);    n_null = 40;    end
 if nargin < 5 || isempty(n_shuffle); n_shuffle = 20; end
 
-[Mf, d, ~, pred] = ospec_effective_matrix(S, params, ws);
+per_neuron = isfield(ws, 'tau_d0');
+if per_neuron
+    [Mf, d, ~, pred, ~, Mt] = ospec_effective_matrix(S, params, ws);
+    rate_of = ws.tau_d0 ./ ws.tau;                % row scaling of the rate matrix of a null draw
+else
+    [Mf, d, ~, pred] = ospec_effective_matrix(S, params, ws);
+end
 C  = params.n_cellTypes;
 n  = params.n;
 ti = ws.ti;
@@ -76,6 +92,7 @@ end
 null_re = zeros(n_null, 1); null_abs = zeros(n_null, 1);
 n_ev_null = min(3, n_null);
 ev_null = complex(zeros(n, n_ev_null));
+if per_neuron; ev_null_tau = complex(zeros(n, n_ev_null)); end
 for k = 1:n_null
     Wn = Wc;
     for a = 1:C
@@ -85,8 +102,16 @@ for k = 1:n_null
             Wn(ti{a}, ti{b}) = blk;
         end
     end
-    ev = eig(Wn .* Dmat);
-    if k <= n_ev_null; ev_null(:, k) = ev; end
+    Mn = Wn .* Dmat;
+    ev = eig(Mn);
+    if k <= n_ev_null
+        ev_null(:, k) = ev;
+        if per_neuron
+            Mn = rate_of .* Mn;
+            Mn(1:n + 1:end) = Mn(1:n + 1:end) + (1 - rate_of(:)');
+            ev_null_tau(:, k) = eig(Mn);
+        end
+    end
     null_re(k)  = max(real(ev));
     null_abs(k) = max(abs(ev));
 end
@@ -125,6 +150,10 @@ c = struct('R_eff', pred.R_eff, 'null_re', null_re, 'null_abs', null_abs, ...
     'obs_pct_in_shuffle', mean(shuf_re < obs_re), ...
     'typemean_re', typemean_re, 'uniform_re', uniform_re, 'uniform_mean_re', uniform_mean_re, ...
     'ev_M', ev_M, 'ev_null', ev_null, 'ev_uniform', ev_uniform);
+if per_neuron
+    c.ev_M_tau = eig(Mt);
+    c.ev_null_tau = ev_null_tau;
+end
 end
 
 function q = quantile_(x, p)
