@@ -199,6 +199,7 @@ if isfield(cfg, 'ode_solver') && ~isempty(cfg.ode_solver); args = [args, {'ode_s
 if strcmp(analysis, 'param_space') && isfield(cfg, 'param_space_seed')
     args = [args, {'param_space_seed', cfg.param_space_seed}];
 end
+args = [args, stage_tau_d_args(bundle_tau_d_spread(cfg, 'sweeps'), 'rust_sweeps_setup')];   % {} when off
 ctx = resolve_run_context(analysis, args{:});
 if isfield(plan, 'model')
     names = fieldnames(plan.model);

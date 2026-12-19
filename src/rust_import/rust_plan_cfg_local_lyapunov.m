@@ -22,7 +22,7 @@ arguments
     settings (1,1) struct
 end
 KNOWN = {'K', 'T', 'step_duration_s', 'accumulation_start_s', 'warmup_s', 'simulation_start_s', 'spectra_n_samples', ...
-    'spectra_start_s', 'n_override', 'input_directions', 'input_worst_case', 'input_direction_norm', 'conditions'};
+    'spectra_start_s', 'n_override', 'input_directions', 'input_worst_case', 'input_direction_norm', 'conditions', 'tau_d_spread'};
 names = fieldnames(settings);
 unknown = setdiff(names, KNOWN);
 if ~isempty(unknown)
@@ -32,6 +32,10 @@ end
 for k = 1:numel(names)
     v = settings.(names{k});
     switch names{k}
+        case 'tau_d_spread'
+            % The bundle's own setting (bundle_tau_d_spread), not a knob of the stage.
+            cfg.tau_d_spread = reshape(double(v), 1, []);
+            continue
         case {'input_directions', 'conditions'}
             if isempty(v); v = {}; else; v = reshape(cellstr(v), 1, []); end
         case 'input_worst_case'

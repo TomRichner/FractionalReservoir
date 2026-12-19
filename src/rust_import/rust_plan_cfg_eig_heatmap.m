@@ -19,7 +19,7 @@ arguments
     cfg (1,1) struct
     settings (1,1) struct
 end
-KNOWN = {'n_override', 'n_samples', 'n_samples_examples', 'conditions', 'examples'};
+KNOWN = {'n_override', 'n_samples', 'n_samples_examples', 'conditions', 'examples', 'tau_d_spread'};
 names = fieldnames(settings);
 unknown = setdiff(names, KNOWN);
 if ~isempty(unknown)
@@ -29,6 +29,10 @@ end
 for k = 1:numel(names)
     v = settings.(names{k});
     switch names{k}
+        case 'tau_d_spread'
+            % The bundle's own setting (bundle_tau_d_spread), not a knob of the stage.
+            cfg.tau_d_spread = reshape(double(v), 1, []);
+            continue
         case 'conditions'
             v = reshape(cellstr(v), 1, []);
         case 'examples'

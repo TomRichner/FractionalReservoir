@@ -22,5 +22,10 @@ if isfield(settings, 'model') && isstruct(settings.model)
         if isnumeric(v) && isvector(v); settings.model.(names{k}) = reshape(double(v), 1, []); end
     end
 end
+if isfield(settings, 'tau_d_spread')
+    % The bundle's own setting (bundle_tau_d_spread), not one of the stage's overrides.
+    cfg.tau_d_spread = reshape(double(settings.tau_d_spread), 1, []);
+    settings = rmfield(settings, 'tau_d_spread');
+end
 cfg.uncoupled_reference = settings;
 end

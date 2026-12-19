@@ -32,7 +32,7 @@ arguments
     settings (1,1) struct
 end
 KNOBS = {'display_window', 'step_window', 'neurons_per_type', 'step_amp', 'sigma_u', 'lya_start_s', ...
-    'lya_warmup_s', 'fs', 'n_override', 'T_start'};
+    'lya_warmup_s', 'fs', 'n_override', 'T_start', 'tau_d_spread'};
 names = fieldnames(settings);
 unknown = setdiff(names, KNOBS);
 if ~isempty(unknown)
@@ -45,6 +45,8 @@ for k = 1:numel(names)
     switch names{k}
         case 'fs'
             cfg.fs = v;
+        case 'tau_d_spread'
+            cfg.tau_d_spread = v;                 % the bundle's own setting (bundle_tau_d_spread)
         otherwise
             cfg.(['illustration_' names{k}]) = v;
     end

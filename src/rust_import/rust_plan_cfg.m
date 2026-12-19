@@ -24,5 +24,13 @@ if isempty(entry.plan_cfg)
     error('rust_plan_cfg:NoPlan', ['The stage ''%s'' takes no plan yet: its entry of rust_import_stages has no ' ...
         'plan_cfg.'], plan.stage);
 end
+% A plan that asks for a dendritic time constant per neuron (the knob
+% tau_d_spread, the bundle's cfg.tau_d_spread) of a stage that does not run
+% with one: the stage's refusal, naming the definition it waits for
+% (bundle_tau_d_spread), not "unknown setting". A stage that runs with it
+% reads the knob in its own plan_cfg.
+if isfield(plan.settings, 'tau_d_spread')
+    bundle_tau_d_spread(struct('tau_d_spread', plan.settings.tau_d_spread), plan.stage);
+end
 cfg = entry.plan_cfg(cfg, plan.settings);
 end

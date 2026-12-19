@@ -301,6 +301,7 @@ guard = with_graphics_defaults('DefaultFigureVisible', 'off'); %#ok<NASGU>
 args = {'output_dir', run_dir, 'save_figs', false, 'assemble', false, 'verbose', cfg.verbose, 'sweeps', {}, ...
     'conditions', bundle_run_conditions(cfg), 'fs', cfg.fs, 'ode_solver', cfg.ode_solver};
 if isfield(cfg, 'param_space_seed'); args = [args, {'param_space_seed', cfg.param_space_seed}]; end
+args = [args, stage_tau_d_args(bundle_tau_d_spread(cfg, 'sweeps'), 'make_rust_import_reference')];   % {} when off
 run_all_analyses(cfg.preset_name, cfg.run_mode, args{:});
 S = rust_sweeps_setup(cfg, run_dir, 'sensitivity');
 for k = 1:numel(S); S(k).psa.run(); end
@@ -421,7 +422,7 @@ end
 
 function files = ref_eig_heatmap(cfg, run_dir, plan)
 args = [stage_args(cfg, 'eig_heatmap_', {'n_override', 'n_samples', 'n_samples_examples'}), ...
-    condition_args(cfg, 'eig_heatmap_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+    condition_args(cfg, 'eig_heatmap_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}, tau_d_args(cfg, 'eig_heatmap')];
 if isfield(cfg, 'eig_heatmap_examples') && ~isempty(cfg.eig_heatmap_examples)
     args = [args, {'examples', cfg.eig_heatmap_examples}];
 end
@@ -437,7 +438,8 @@ end
 
 function files = ref_transient_gain(cfg, run_dir, ~)
 args = [stage_args(cfg, 'transient_gain_', {'duration_s', 'horizon_s', 'n_override', 'n_seeds', 'n_regular', ...
-    'n_excursion', 'report_dt'}), condition_args(cfg, 'transient_gain_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+    'n_excursion', 'report_dt'}), condition_args(cfg, 'transient_gain_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}, ...
+    tau_d_args(cfg, 'transient_gain')];
 run_transient_gain('preset_name', cfg.preset_name, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
     'out_dir', fullfile(run_dir, 'transient_gain'), args{:});
 files = {'transient_gain/transient_gain_data.mat', 'transient_gain/transient_gain_trials.mat'};
@@ -458,7 +460,7 @@ for j = 1:numel(fields)
     end
     args = [args, {fields{j}, value}]; %#ok<AGROW>
 end
-args = [args, condition_args(cfg, 'local_lyapunov_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}];
+args = [args, condition_args(cfg, 'local_lyapunov_'), {'fs', cfg.fs, 'ode_solver', cfg.ode_solver}, tau_d_args(cfg, 'local_lyapunov')];
 run_local_lyapunov('preset_name', cfg.local_lyapunov_preset, 'run_mode', cfg.run_mode, 'verbose', cfg.verbose, ...
     'out_dir', fullfile(run_dir, 'local_lyapunov'), args{:});
 files = {'local_lyapunov/local_lyapunov_data.mat', 'local_lyapunov/local_lyapunov_spectra.mat'};
@@ -490,6 +492,11 @@ for j = 1:numel(names)
     key = [prefix names{j}];
     if isfield(cfg, key); args = [args, {names{j}, cfg.(key)}]; end %#ok<AGROW>
 end
+end
+
+function args = tau_d_args(cfg, stage)
+% The bundle's per-neuron spread of tau_d as the stage's argument (run_all_paper_analyses' tau_d_args): {} when off.
+args = stage_tau_d_args(bundle_tau_d_spread(cfg, stage), 'make_rust_import_reference');
 end
 
 function args = condition_args(cfg, prefix)

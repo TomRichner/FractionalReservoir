@@ -32,7 +32,7 @@ arguments
     cfg (1,1) struct
     settings (1,1) struct
 end
-TOP = {'model', 'n_range', 'sensitivity', 'tau', 'param_space'};
+TOP = {'model', 'n_range', 'sensitivity', 'tau', 'param_space', 'tau_d_spread'};
 SIZES = struct('sensitivity', {{'n_levels', 'n_reps', 'T_range', 'lya_T_interval'}}, ...
     'tau', {{'n_levels', 'n_reps', 'T_range', 'lya_T_interval'}}, ...
     'param_space', {{'n_levels', 'n_grid_points', 'T_range', 'lya_T_interval'}});
@@ -61,5 +61,10 @@ if isfield(settings, 'model') && ~(isstruct(settings.model) && isscalar(settings
     error('rust_plan_cfg_sweeps:Part', 'sweeps: the setting model must be an object of model settings.');
 end
 if isfield(settings, 'n_range'); settings.n_range = reshape(double(settings.n_range), 1, []); end
+if isfield(settings, 'tau_d_spread')
+    % The bundle's own setting (bundle_tau_d_spread): rust_sweeps_setup hands it to every sweep's context.
+    cfg.tau_d_spread = reshape(double(settings.tau_d_spread), 1, []);
+    settings = rmfield(settings, 'tau_d_spread');
+end
 cfg.rust_sweeps = settings;
 end

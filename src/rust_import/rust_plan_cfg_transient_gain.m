@@ -18,7 +18,7 @@ arguments
     cfg (1,1) struct
     settings (1,1) struct
 end
-KNOWN = {'duration_s', 'horizon_s', 'n_override', 'n_seeds', 'n_regular', 'n_excursion', 'report_dt', 'conditions'};
+KNOWN = {'duration_s', 'horizon_s', 'n_override', 'n_seeds', 'n_regular', 'n_excursion', 'report_dt', 'conditions', 'tau_d_spread'};
 names = fieldnames(settings);
 unknown = setdiff(names, KNOWN);
 if ~isempty(unknown)
@@ -27,6 +27,10 @@ if ~isempty(unknown)
 end
 for k = 1:numel(names)
     v = settings.(names{k});
+    if strcmp(names{k}, 'tau_d_spread')
+        cfg.tau_d_spread = reshape(double(v), 1, []);   % the bundle's own setting (bundle_tau_d_spread)
+        continue
+    end
     if strcmp(names{k}, 'conditions'); v = reshape(cellstr(v), 1, []); end
     cfg.(['transient_gain_' names{k}]) = v;
 end
