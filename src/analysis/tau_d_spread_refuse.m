@@ -5,7 +5,11 @@ function tau_d_spread_refuse(stage, who)
 %   TAU_D_SPREAD_REFUSE(stage, who)
 %
 % Raises tau_d_spread:NeedsDefinition for a stage that
-% tau_d_spread_stage_table does not list as opened. The message says what
+% tau_d_spread_stage_table does not list as opened, or
+% tau_d_spread:OutsideScope for one whose only item is 1, the scope Tom
+% decided on 2026-12-18 (the linear illustrations, the stimulation
+% networks, numerics, and the stages no paper figure reads keep one time
+% constant). The message says what
 % the stage computes with one time constant, that what holds for several
 % is Tom's to decide, and which items of
 % docs/TAU_D_SPREAD_DEFINITIONS.md (FractionalReservoirRust) hold it. who
@@ -32,6 +36,15 @@ end
 if T(k).opened
     error('tau_d_spread:Opened', ...
         '''%s'' runs on a network with a per-neuron tau_d (tau_d_spread_stage_table); it is not to be refused.', stage);
+end
+if isequal(T(k).items, 1)
+    % Item 1 is decided (Tom, 2026-12-18, "As proposed"): this network keeps
+    % one time constant in the paper. A decision made, not one that waits.
+    error('tau_d_spread:OutsideScope', ...
+        ['%s: the stage ''%s'' is not run on a network with a dendritic time constant per neuron (tau_d_spread, ' ...
+         'tau_d_values): it %s. The paper''s scope keeps one time constant there (item 1 of ' ...
+         'docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust: decided by Tom on 2026-12-18). No mean and ' ...
+         'no nominal value is used in silence.'], who, stage, T(k).what);
 end
 items = strjoin(arrayfun(@(i) sprintf('%d', i), T(k).items, 'UniformOutput', false), ', ');
 noun = 'item'; if numel(T(k).items) > 1; noun = 'items'; end

@@ -37,6 +37,7 @@ arguments
     opts.lean (1,1) logical = true
     opts.fs = 0
     opts.plan (1,1) struct = struct()
+    opts.tau_d_spread = []          % run_memory_capacity_example's option of that name (the bundle's cfg.tau_d_spread)
 end
 plan = opts.plan;
 unknown = setdiff(fieldnames(plan), {'model_args', 'protocol'});
@@ -100,6 +101,10 @@ base_args = [ ...
      'T_train',    round(T_train_sec * fs), ...
      'T_test',     round(T_test_sec  * fs), ...
      'd_max',      round(d_max_sec   * fs)}];
+% The per-neuron spread of tau_d, appended only when on (item 14: the
+% reservoir's hold, cutoff and release filter at the nominal tau_d).
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'run_memory_capacity_example');
+base_args = [base_args, tau_d_args];
 
 condition_names = cellfun(@(c) c.name, conditions, 'UniformOutput', false);
 condition_args  = cellfun(@(c) namevalue(rmfield(c, 'name')), conditions, ...
@@ -111,9 +116,11 @@ for i = 1:n_cond
     esn{i} = SRNN_ESN_reservoir(base_args{:}, condition_args{i}{:}, 'lean_input', opts.lean);
     esn{i}.build();
 end
+shared_protected = {'W', 'W_in', 'u_scalar', 'u_ex', 't_ex'};
+if ~isempty(tau_d_args); shared_protected{end + 1} = 'tau_d_vector'; end   % one draw for the network
 verify_shared_build(esn, ...
     {'tau_a', 'synapse_config'}, ...
-    {'W', 'W_in', 'u_scalar', 'u_ex', 't_ex'});
+    shared_protected);
 
 MC = zeros(1, n_cond);
 R2 = cell(1, n_cond);
@@ -137,11 +144,19 @@ settings = struct('preset_name', opts.preset_name, 'run_mode', opts.run_mode, ..
     'readout_signal', readout_signal, 'T_train_sec', T_train_sec, ...
     'T_test_sec', T_test_sec, 'T_wash_sec', T_wash_sec, 'd_max_sec', d_max_sec);
 if opts.lean; settings.lean = true; end
+save_extra = {};
+if ~isempty(tau_d_args)
+    % Only with the option: the setting, and the network's realized values
+    % (n x 1, network order; every condition has the same).
+    settings.tau_d_spread = tau_d_args{2};
+    tau_d_vector = esn{1}.tau_d_vector; %#ok<NASGU>
+    save_extra = {'tau_d_vector'};
+end
 
 if ~exist(out_dir, 'dir'); mkdir(out_dir); end
 mat_file = fullfile(out_dir, 'mc_example_data.mat');
 save(mat_file, 'results', 'MC', 'R2', 'delay_s', 'condition_names', ...
-    'base_args', 'condition_args', 'settings');
+    'base_args', 'condition_args', 'settings', save_extra{:});
 end
 
 function nv = namevalue(s)

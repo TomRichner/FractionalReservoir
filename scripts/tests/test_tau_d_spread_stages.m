@@ -11,7 +11,7 @@
 %   A. The setting and the table: off for an absent, empty or zero value
 %      (no model argument at all); a bad value is refused; the table names
 %      every stage of paper_stage_names and its opt-in stages once, and the
-%      opened ones are the six.
+%      opened ones are the six of the first part and the three memory stages.
 %   B. Refusals. tau_d_spread_refuse names the stage and its items for every
 %      stage that is not opened, and will not refuse an opened one; every
 %      opt-in plan function of a stage that is not opened raises
@@ -62,8 +62,22 @@
 %           stage is -1 / max(tau_i) of each network (rebuilt from the
 %           job's seeds), not -1 / tau_d: item 15 of the definitions
 %           document, which predicts it.
+%        3b. (item 12) a silenced neuron's eigenvalue of the FULL Jacobian
+%           is its own -1/tau_i, exactly: the spike at -1/tau_d is a band.
+%   E. Item 12 in the figure (Tom's decisions of 2026-12-18 from here on):
+%      fig_eig_real_histogram on local_lyapunov's spectra with a spread
+%      draws the disk at the NOMINAL tau_d (frozen_gain_disk_at_states saves
+%      it, with tau_d_nominal), with numbers where there were NaN, and its
+%      table says "nominal" and names the band; without a spread neither.
+%   F. Item 14, the memory stages: the reservoir (a spread of 0 is none; the
+%      noise per neuron; the default hold and the release filter at the
+%      nominal tau_d, the lean and the full path agreeing); memory_capacity
+%      and mc_example through their lines at a tiny size
+%      (rust_import_ref_*), mc_gain_sweep through its plan, each off, 0 and
+%      0.1. Item 1: the stages outside the paper's scope are refused with
+%      tau_d_spread:OutsideScope.
 %
-% About a minute. Prints PASS/FAIL per check and a final banner. Assumes
+% About two minutes. Prints PASS/FAIL per check and a final banner. Assumes
 % setup_paths. No pool is needed (the stages' parfor loops run in the
 % client, or in the session's pool when it holds one).
 %
@@ -77,7 +91,9 @@ cfg0 = mu7chain_AC_config('essential', '3cond');
 cfg0.verbose = 'near-none';
 P = cfg0.preset_name;
 CONDS = {'no_adaptation', 'sfa3_stdc2'};
-OPENED = {'sweeps', 'paper_illustrations', 'uncoupled_reference', 'eig_heatmap', 'transient_gain', 'local_lyapunov'};
+OPENED = {'sweeps', 'paper_illustrations', 'uncoupled_reference', 'eig_heatmap', 'transient_gain', 'local_lyapunov', ...
+    'memory_capacity', 'mc_example', 'mc_gain_sweep'};
+SCOPE_ID = 'tau_d_spread:OutsideScope';   % item 1, decided 2026-12-18: the scope keeps one time constant
 SPREAD = 0.1;
 work = tempname; mkdir(work);
 cleanup = onCleanup(@() rmdir(work, 's'));
@@ -100,20 +116,32 @@ T = tau_d_spread_stage_table();
 bundle_stages = [stages, opt_in];
 all_passed = check('the table names every stage of the bundle once', ...
     isempty(setdiff(bundle_stages, {T.name})) && numel(unique({T.name})) == numel(T)) && all_passed;
-all_passed = check('the opened stages are the six, and each other one names its items and what it computes', ...
+all_passed = check(sprintf('the opened stages are the %d, and each other one names its items and what it computes', numel(OPENED)), ...
     isequal(sort({T([T.opened]).name}), sort(OPENED)) && ...
     all(arrayfun(@(r) r.opened || (~isempty(r.items) && all(r.items >= 1 & r.items <= 16) && ~isempty(r.what)), T))) && all_passed;
 
 %% B. Refusals
 waiting = T(~[T.opened]);
 ok = true;
+n_scope = 0;
 for k = 1:numel(waiting)
     msg = message_of(@() tau_d_spread_refuse(waiting(k).name));
-    ok = ok && throws_id(@() tau_d_spread_refuse(waiting(k).name), ID) && contains(msg, ['''' waiting(k).name '''']) && ...
-        contains(msg, 'Tom''s') && contains(msg, 'TAU_D_SPREAD_DEFINITIONS.md') && ...
-        all(arrayfun(@(i) ~isempty(regexp(msg, sprintf('items? [0-9, ]*\\<%d\\>', i), 'once')), waiting(k).items));
+    if isequal(waiting(k).items, 1)
+        % Item 1 is decided: the scope's refusal, which says so.
+        n_scope = n_scope + 1;
+        ok = ok && throws_id(@() tau_d_spread_refuse(waiting(k).name), SCOPE_ID) && contains(msg, ['''' waiting(k).name '''']) && ...
+            contains(msg, 'scope keeps one time constant') && contains(msg, 'item 1 of docs/TAU_D_SPREAD_DEFINITIONS.md') && ...
+            contains(msg, 'decided by Tom') && ~contains(msg, 'Until he has');
+    else
+        ok = ok && throws_id(@() tau_d_spread_refuse(waiting(k).name), ID) && contains(msg, ['''' waiting(k).name '''']) && ...
+            contains(msg, 'Tom''s') && contains(msg, 'TAU_D_SPREAD_DEFINITIONS.md') && ...
+            all(arrayfun(@(i) ~isempty(regexp(msg, sprintf('items? [0-9, ]*\\<%d\\>', i), 'once')), waiting(k).items));
+    end
 end
-all_passed = check(sprintf('each of the %d stages that wait is refused with its stage, its items and whose decision it is', numel(waiting)), ok) && all_passed;
+all_passed = check(sprintf(['each of the %d stages that do not run with it is refused with its stage and its items ' ...
+    '(%d outside the scope of item 1, decided)'], numel(waiting), n_scope), ok) && all_passed;
+all_passed = check('item 1: concept_examples, burst_mode, ied_stim_blocks and numerics keep one time constant (the scope''s refusal)', ...
+    all(cellfun(@(st) throws_id(@() tau_d_spread_refuse(st), SCOPE_ID), {'concept_examples', 'burst_mode', 'ied_stim_blocks', 'numerics'}))) && all_passed;
 all_passed = check('an opened stage is not refused, and an unknown one is an error of the table', ...
     throws_id(@() tau_d_spread_refuse('eig_heatmap'), 'tau_d_spread:Opened') && ...
     throws_id(@() tau_d_spread_refuse('no_such_stage'), 'tau_d_spread:UnknownStage')) && all_passed;
@@ -125,7 +153,7 @@ for k = 1:numel(registry)
     row = T(strcmp({T.name}, registry(k).name));
     if row.opened; continue; end
     n_plans = n_plans + 1;
-    ok = ok && throws_id(@() registry(k).plan(on), ID) && ~throws_id(@() registry(k).plan(cfg0), ID);
+    ok = ok && refused(@() registry(k).plan(on)) && ~refused(@() registry(k).plan(cfg0));
 end
 all_passed = check(sprintf('the %d opt-in plan functions of stages that wait refuse the setting, and only when it is on', n_plans), ok) && all_passed;
 
@@ -133,13 +161,14 @@ run_dir = fullfile(work, 'bundle_refused');
 on_bundle = on; on_bundle.run_dir = run_dir;
 msg = message_of(@() run_all_paper_analyses(on_bundle));
 all_passed = check('run_all_paper_analyses refuses the bundle before any compute, naming the stages', ...
-    throws_id(@() run_all_paper_analyses(on_bundle), ID) && ~isfolder(run_dir) && contains(msg, 'concept_examples') && ...
+    refused(@() run_all_paper_analyses(on_bundle)) && ~isfolder(run_dir) && contains(msg, 'concept_examples') && ...
     contains(msg, 'outlier_spectra')) && all_passed;
 
 all_passed = check('require_one_tau_d: a scalar and an empty pass, a vector is the stage''s refusal', ...
     require_one_tau_d(0.1, 'outlier_spectra') == 0.1 && isempty(require_one_tau_d([], 'switch_boundary')) && ...
     throws_id(@() require_one_tau_d([0.1; 0.2], 'outlier_spectra', 'ospec_run'), ID) && ...
-    contains(message_of(@() require_one_tau_d([0.1; 0.2], 'burst_mode', 'bm_run_network')), 'bm_run_network')) && all_passed;
+    contains(message_of(@() require_one_tau_d([0.1; 0.2], 'burst_mode', 'bm_run_network')), 'bm_run_network') && ...
+    throws_id(@() require_one_tau_d([0.1; 0.2], 'burst_mode', 'bm_run_network'), SCOPE_ID)) && all_passed;
 SITES = {'ospec_run', 'outlier_spectra'; 'run_concept_examples_stage', 'concept_examples'; 'bm_run_network', 'burst_mode'; ...
     'run_switch_boundary_stage', 'switch_boundary'; 'fresp_run_one', 'frequency_response'; ...
     'eigdens_run_measures', 'eigenvalue_density'; 'eigdens_load_runs', 'eigenvalue_density'};
@@ -160,11 +189,11 @@ m.run();
 params = m.get_params();
 tau = m.tau_d_vector;
 idx = round(linspace(0.5, 1, 4) * size(m.S_out, 1));
-disk_id = 'SRNNCellTypePairs:PerNeuronTauDUnsupported';
-disk = frozen_gain_disk_at_states(m, idx, 'nan');
-all_passed = check('frozen_gain_disk_at_states: refused by default; with ''nan'' tau_d is NaN with the reason and the gains are saved', ...
-    throws_id(@() frozen_gain_disk_at_states(m, idx), disk_id) && isnan(disk.tau_d) && ...
-    contains(disk.tau_d_undefined, 'item 12') && all(isfinite(disk.rms_gain)) && disk.R == m.R && disk.n == m.n) && all_passed;
+disk = frozen_gain_disk_at_states(m, idx);
+all_passed = check('frozen_gain_disk_at_states (item 12): the nominal tau_d, said so, and the gains; the obsolete third argument changes nothing', ...
+    disk.tau_d == m.tau_d && m.tau_d == 0.1 && contains(disk.tau_d_nominal, 'item 12') && contains(disk.tau_d_nominal, 'NOMINAL') && ...
+    all(isfinite(disk.rms_gain)) && disk.R == m.R && disk.n == m.n && ...
+    isequal(frozen_gain_disk_at_states(m, idx, 'nan'), disk) && isequal(frozen_gain_disk_at_states(m, idx, 'refuse'), disk)) && all_passed;
 
 %% C. The opened stages
 % eig_heatmap
@@ -175,14 +204,15 @@ E = run_three(@(d, extra) run_eig_heatmap(eig_args{:}, 'out_dir', d, extra{:}), 
 tv = E.on.tau_d_by_cond;
 all_passed = check('eig_heatmap: off and a spread of 0 save the same file, with nothing of the option', ...
     same_but_time(E.off, E.zero) && ~isfield(E.off, 'tau_d_by_cond') && ~isfield(E.off.settings, 'tau_d_spread') && ...
-    ~isfield(E.off.disk_by_cond{1}, 'tau_d_undefined') && E.off.disk_by_cond{1}.tau_d == 0.1) && all_passed;
+    ~isfield(E.off.disk_by_cond{1}, 'tau_d_nominal') && E.off.disk_by_cond{1}.tau_d == 0.1 && ...
+    isequal(fieldnames(E.off.disk_by_cond{1}), {'n'; 'tau_d'; 'R'; 'rms_gain'; 't'})) && all_passed;
 all_passed = check('eig_heatmap: with 0.1 the spectra are finite and differ, and the realized values are saved, shared by the conditions', ...
     all(cellfun(@(e) all(isfinite(e)), E.on.evals_by_cond)) && all(isfinite(E.on.lle_by_cond)) && ...
     ~isequal(E.on.evals_by_cond, E.off.evals_by_cond) && ~isequal(E.on.spec_abscissa_by_cond, E.off.spec_abscissa_by_cond) && ...
     good_tau(tv{1}, 24) && isequal(tv{1}, tv{2}) && isequal(E.on.examples(1).tau_d_by_cond, tv) && ...
     E.on.settings.tau_d_spread == SPREAD) && all_passed;
-all_passed = check('eig_heatmap: with 0.1 the disk''s tau_d is NaN and says why; its gains are finite', ...
-    isnan(E.on.disk_by_cond{1}.tau_d) && contains(E.on.disk_by_cond{1}.tau_d_undefined, 'item 12') && ...
+all_passed = check('eig_heatmap: with 0.1 the disk is at the nominal tau_d and says so (item 12); its gains are finite', ...
+    E.on.disk_by_cond{1}.tau_d == 0.1 && contains(E.on.disk_by_cond{1}.tau_d_nominal, 'item 12') && ...
     all(isfinite(E.on.disk_by_cond{2}.rms_gain))) && all_passed;
 
 % transient_gain
@@ -208,15 +238,15 @@ S_off = load(fullfile(work, 'local_lyapunov_off', 'local_lyapunov_spectra.mat'))
 S_zero = load(fullfile(work, 'local_lyapunov_zero', 'local_lyapunov_spectra.mat'));
 all_passed = check('local_lyapunov: off and a spread of 0 save the same two files, with nothing of the option', ...
     same_but_time(L.off, L.zero) && same_but_time(S_off, S_zero) && ~isfield(L.off.results, 'tau_d_vector') && ...
-    ~isfield(L.off.settings, 'tau_d_spread') && ~isfield(S_off.disk_by_cond{1}, 'tau_d_undefined')) && all_passed;
+    ~isfield(L.off.settings, 'tau_d_spread') && ~isfield(S_off.disk_by_cond{1}, 'tau_d_nominal')) && all_passed;
 all_passed = check('local_lyapunov: with 0.1 both estimators and the spectra are finite and differ, and the realized values are saved, shared by the conditions', ...
     all(arrayfun(@(r) isfinite(r.topk.LLE) && isfinite(r.ben.LLE), L.on.results)) && ...
     ~isequal(L.on.results(1).topk.LE_spectrum, L.off.results(1).topk.LE_spectrum) && ...
     all(cellfun(@(e) all(isfinite(e)), S_on.evals_by_cond)) && ~isequal(S_on.evals_by_cond, S_off.evals_by_cond) && ...
     good_tau(L.on.results(1).tau_d_vector, 24) && isequal(L.on.results(1).tau_d_vector, L.on.results(2).tau_d_vector) && ...
     L.on.settings.tau_d_spread == SPREAD && S_on.settings.tau_d_spread == SPREAD) && all_passed;
-all_passed = check('local_lyapunov: with 0.1 the disk''s tau_d is NaN and says why; H and the abscissae are finite', ...
-    isnan(S_on.disk_by_cond{1}.tau_d) && contains(S_on.disk_by_cond{1}.tau_d_undefined, 'item 12') && ...
+all_passed = check('local_lyapunov: with 0.1 the disk is at the nominal tau_d and says so (item 12); H and the abscissae are finite', ...
+    S_on.disk_by_cond{1}.tau_d == 0.1 && contains(S_on.disk_by_cond{1}.tau_d_nominal, 'item 12') && ...
     all(isfinite(S_on.ritz_by_cond{1}.H(:))) && all(isfinite(S_on.num_abscissa_by_cond{2}))) && all_passed;
 
 % paper_illustrations: a copy with the two size edits of make_rust_import_reference
@@ -323,7 +353,118 @@ all_passed = check('sweeps: with 0.1 every job runs with it (model defaults, res
     W.on.manifest.tau_d_spread == SPREAD && all(isfinite(W.on.lle)) && all(isfinite(W.on.rate)) && ...
     ~isequal(W.on.lle, W.off.lle) && good_tau(m1.tau_d_vector, 24) && isequal(m1.tau_d_vector, m2.tau_d_vector)) && all_passed;
 all_passed = check('sweeps: the dc_lle context is refused with the setting on (not an opened stage)', ...
-    throws_id(@() resolve_run_context('dc_lle', 'preset_name', P, 'tau_d_spread', SPREAD), ID)) && all_passed;
+    refused(@() resolve_run_context('dc_lle', 'preset_name', P, 'tau_d_spread', SPREAD))) && all_passed;
+
+%% E. Item 12 in the figure: the real-axis histogram of a run with a spread
+% fig_eig_real_histogram on the local_lyapunov spectra of C: the disk is the
+% nominal one (center -1/tau_d = -10, the expected curve sums to n over the
+% disk, so share and expectation right of zero are numbers, not the NaN or
+% 0 they were); its table and caption say "nominal" and name the band; the
+% run without a spread gives a table without either word.
+H_on = fig_eig_real_histogram('data_file', fullfile(work, 'local_lyapunov_on', 'local_lyapunov_spectra.mat'), ...
+    'spectra_source', 'local_lyapunov', 'save', false, 'visible', false, 'verbose', 'near-none');
+H_off = fig_eig_real_histogram('data_file', fullfile(work, 'local_lyapunov_off', 'local_lyapunov_spectra.mat'), ...
+    'spectra_source', 'local_lyapunov', 'save', false, 'visible', false, 'verbose', 'near-none');
+close([H_on.figs, H_off.figs]);
+r_on = H_on.reference(1);
+all_passed = check(sprintf(['item 12, the figure: the nominal disk (center %g 1/s, %.1f of n = %d eigenvalues per state ' ...
+    'in the drawn window, %.3g expected right of zero), "nominal" and the band in the table; none without a spread'], ...
+    r_on.c, sum(r_on.expected), r_on.n, r_on.pos_expected), ...
+    H_on.nominal_tau_d && ~H_off.nominal_tau_d && r_on.c == -10 && all(isfinite(r_on.expected)) && ...
+    isfinite(r_on.pos_expected) && contains(H_on.table_text, 'NOMINAL tau_d') && contains(H_on.table_text, 'band') && ...
+    ~contains(H_off.table_text, 'nominal') && ~contains(H_off.table_text, 'band')) && all_passed;
+
+%% F. The memory stages (item 14): the reservoir and the three stages
+% F1. The reservoir. A spread of 0 is no spread (the same readout, to the
+% bit); with 0.1 the network has its values, the noise coefficient is
+% sigma_u / tau_i per neuron, and the three settings of the task and the
+% readout read the NOMINAL tau_d: the default hold is round(3 tau_d fs)
+% samples with and without, and the release-filtered readout of the lean
+% path is the full path's (both call filter_release with obj.tau_d; a
+% filter at tau_i on one of them would part them).
+res_args = {'n', 24, 'indegree', 12, 'F_tracks_network', false, 'F_ref_n', 24, 'F_ref_indegree', 12, ...
+    'level_of_chaos', 0.3, 'fs', 100, 'ode_solver', 'sra1', 'input_type', 'sample_hold', 'T_hold', [], ...
+    'T_wash', 200, 'T_train', 3000, 'T_test', 1500, 'd_max', 150, 'rng_seeds', [3001 4001], 'verbose', 'near-none'};
+[mc_preset_s, ~, mc_conds] = preset_with_conditions(cfg0.mc_preset, {'sfa3_stdc2'});
+pre = namevalue(mc_preset_s); cond = namevalue(rmfield(mc_conds{1}, 'name'));
+res = struct();
+for v = {'off', 'zero', 'on'}
+    extra = {};
+    if strcmp(v{1}, 'zero'); extra = {'tau_d_spread', 0}; elseif strcmp(v{1}, 'on'); extra = {'tau_d_spread', SPREAD}; end
+    e = SRNN_ESN_reservoir(pre{:}, res_args{:}, cond{:}, extra{:}, 'lean_input', true); e.build();
+    [mc_lean, r2_lean] = e.run_memory_capacity_lean('readout_signal', 'release_filtered', 'verbose', false);
+    f = SRNN_ESN_reservoir(pre{:}, res_args{:}, cond{:}, extra{:}); f.build();
+    [mc_full, r2_full] = f.run_memory_capacity('readout_signal', 'release_filtered', 'verbose', false, 'store_timeseries', false);
+    g = SRNN_ESN_reservoir(pre{:}, res_args{:}, cond{:}, extra{:}, 'sigma_u_noise', 0.01); g.build();   % the noise coefficient only
+    res.(v{1}) = struct('mc', mc_lean, 'r2', r2_lean(:), 'mc_full', mc_full, 'r2_full', r2_full(:), 'hold', e.hold_len, ...
+        'tau', e.tau_d_vector, 'sigma', g.sigma_x_raw, 'nominal', e.tau_d);
+end
+all_passed = check('F1 the reservoir: a spread of 0 is the run without, to the bit', ...
+    isequal(res.off.r2, res.zero.r2) && isequal(res.off.mc, res.zero.mc) && isempty(res.off.tau)) && all_passed;
+all_passed = check(sprintf(['F1 the reservoir with 0.1: its own values, noise sigma_u/tau_i, the hold at the nominal tau_d ' ...
+    '(%d samples), the release filter nominal on both paths (lean against full: %.1e), and a readout that moves (MC %.4f against %.4f)'], ...
+    res.on.hold, max(abs(res.on.r2 - res.on.r2_full)), res.on.mc, res.off.mc), ...
+    good_tau(res.on.tau, 24) && isequal(res.on.sigma, 0.01 ./ res.on.tau) && res.on.hold == round(3 * 0.1 * 100) && ...
+    res.on.hold == res.off.hold && res.on.nominal == 0.1 && max(abs(res.on.r2 - res.on.r2_full)) < 1e-10 && ...
+    isfinite(res.on.mc) && res.on.mc ~= res.off.mc) && all_passed;
+text = fileread(which('SRNN_ESN_reservoir'));
+all_passed = check('F1 the reservoir: both calls of filter_release pass the nominal obj.tau_d, none params.tau_d', ...
+    numel(regexp(text, 'filter_release\([^;]*obj\.tau_d, 1 / obj\.fs\)', 'match')) == 2 && ...
+    isempty(regexp(text, 'filter_release\([^;]*params\.tau_d', 'once'))) && all_passed;
+
+% F2. memory_capacity and mc_example, through their lines at the tiny plan's
+% sizes (rust_import_ref_*: run_memory_capacity and
+% run_memory_capacity_example take no network size), and mc_gain_sweep
+% through its plan (cfg.tau_d_spread).
+mem_plan = struct('model_args', {{'n', 24, 'indegree', 12, 'F_tracks_network', false, 'F_ref_n', 24, ...
+    'F_ref_indegree', 12, 'level_of_chaos', 0.3}}, ...
+    'protocol', struct('T_wash_sec', 2, 'T_train_sec', 30, 'T_test_sec', 15, 'd_max_sec', 1.5, 'fs', 100));
+mc_cond = {'no_adaptation', 'sfa3_stdc2'};
+MCAP = struct(); MEX = struct();
+for v = {'off', 'zero', 'on'}
+    extra = {};
+    if strcmp(v{1}, 'zero'); extra = {'tau_d_spread', 0}; elseif strcmp(v{1}, 'on'); extra = {'tau_d_spread', SPREAD}; end
+    d = fullfile(work, ['memory_' v{1}]);
+    f = rust_import_ref_memory_capacity(d, 'preset_name', cfg0.mc_preset, 'run_mode', 'essential', ...
+        'conditions', mc_cond, 'ode_solver', 'sra1', 'fs', 100, 'plan', setfield(mem_plan, 'n_trials', 3), extra{:}); %#ok<SFLD>
+    L1 = load(f); MCAP.(v{1}) = L1.results_all;
+    f = rust_import_ref_mc_example(fullfile(d, 'mc_example'), 'preset_name', cfg0.mc_preset, 'run_mode', 'essential', ...
+        'conditions', mc_cond, 'ode_solver', 'sra1', 'fs', 100, 'plan', mem_plan, extra{:});
+    MEX.(v{1}) = load(f);
+end
+all_passed = check('F2 memory_capacity: off and a spread of 0 save the same results, with nothing of the option', ...
+    isequaln(rmfield(MCAP.off, {'run_tag', 'timestamp'}), rmfield(MCAP.zero, {'run_tag', 'timestamp'})) && ...
+    ~isfield(MCAP.off, 'tau_d_vector') && ~isfield(MCAP.off.settings, 'tau_d_spread')) && all_passed;
+tv = MCAP.on.tau_d_vector;
+all_passed = check('F2 memory_capacity with 0.1: finite, different, the setting and one realized network per trial (n x n_trials, trials differ)', ...
+    all(isfinite(MCAP.on.MC_trials(:))) && ~isequal(MCAP.on.MC_trials, MCAP.off.MC_trials) && isequal(size(tv), [24 3]) && ...
+    good_tau(tv(:, 1), 24) && ~isequal(tv(:, 1), tv(:, 2)) && MCAP.on.settings.tau_d_spread == SPREAD && ...
+    MCAP.on.settings.tau_d == 0.1) && all_passed;
+all_passed = check('F2 mc_example: off and 0 the same file with nothing of the option; with 0.1 finite, different, its network''s values and the setting', ...
+    isequaln(MEX.off, MEX.zero) && ~isfield(MEX.off, 'tau_d_vector') && ~isfield(MEX.off.settings, 'tau_d_spread') && ...
+    all(isfinite(MEX.on.MC)) && ~isequal(MEX.on.MC, MEX.off.MC) && good_tau(MEX.on.tau_d_vector, 24) && ...
+    MEX.on.settings.tau_d_spread == SPREAD && isequal(MEX.on.base_args(end - 1:end), {'tau_d_spread', SPREAD})) && all_passed;
+% The tiny plan's grid selfcoupling, at one point (rust_plan_cfg_mc_gain_sweep
+% lays it over the bundle's grids as make_rust_import_reference does).
+sw = rust_plan_cfg_mc_gain_sweep(cfg0, struct('run_grids', {{'selfcoupling'}}, ...
+    'grids', struct('tag', 'selfcoupling', 'first_levels', 0.3, 'second_levels', 0), 'seeds', 3001, ...
+    'model_args', {mem_plan.model_args}, 'protocol', mem_plan.protocol, 'lya_T_sec', 4, 'lya_acc_sec', 2));
+sw.mc_gain_sweep.conditions = mc_cond;
+GS = struct();
+for v = {'off', 'zero', 'on'}
+    c = sw;
+    if strcmp(v{1}, 'zero'); c.tau_d_spread = 0; elseif strcmp(v{1}, 'on'); c.tau_d_spread = SPREAD; end
+    d = fullfile(work, ['mc_gain_sweep_' v{1}]); mkdir(d);
+    sp = mc_gain_sweep_stage_plan(c);
+    run_mc_gain_sweep_stage(c, d, sp);
+    GS.(v{1}) = load(fullfile(d, sp.runs(1).folder, 'mc_gain_sweep', 'mc_gain_sweep_results.mat'));
+    GS.(v{1}).args = sp.runs(1).args;
+end
+ma_on = GS.on.settings.model_args;
+all_passed = check('F2 mc_gain_sweep: off and 0 plan and save the same; with 0.1 the stage''s model_args end with the spread, the runs finite and different', ...
+    isequal(GS.off.args, GS.zero.args) && isequaln(GS.off.T(:, {'mc_total', 'lle_input'}), GS.zero.T(:, {'mc_total', 'lle_input'})) && ...
+    isequal(ma_on(end - 1:end), {'tau_d_spread', SPREAD}) && ~any(strcmp(GS.off.settings.model_args, 'tau_d_spread')) && ...
+    all(isfinite(GS.on.T.mc_total)) && ~isequal(GS.on.T.mc_total, GS.off.T.mc_total)) && all_passed;
 
 %% D. Properties
 % 1. The dendritic block is diag(1 ./ tau_i) (W diag(d) - I).
@@ -366,6 +507,23 @@ all_passed = check(sprintf(['D2: the transient gain''s propagators with a time c
     'frozen_full against expm of the finite-difference Jacobian (%.1e); the nominal tau_d would be off by %.2g'], max(ex), max(ef), e_nom), ...
     max(ex) < 1e-3 && max(ef) < 1e-3 && e_nom > 10 * max(ex)) && all_passed;
 
+% 3 (item 12). A neuron whose gain is zero has the exact eigenvalue -1/tau_i
+% of the FULL Jacobian: its x column holds only -1/tau_i on the diagonal
+% (its rate, and so its adaptation, feel no change of x_i). Three neurons are
+% silenced (x = -1000: the nonlinearity's slope is zero there) at a stored
+% state; each -1/tau_i is an eigenvalue to rounding, and they are not the
+% nominal -1/tau_d: the spike of pinned neurons is a band.
+S = m.S_out(idx(end), :)';
+pin = [2 9 17];
+S(x(pin)) = -1000;
+d_pin = SRNNCellTypePairs.frozen_gain(S, params);
+J = full(SRNNCellTypePairs.compute_Jacobian_fast(S, params));
+ev = eig(J);
+miss = arrayfun(@(j) min(abs(ev + 1 / tau(j))), pin);
+all_passed = check(sprintf(['D3b (item 12): a silenced neuron''s eigenvalue of the full Jacobian is its own -1/tau_i ' ...
+    '(largest miss %.1e 1/s; the rates %s, against -1/tau_d = -10)'], max(miss), mat2str(-1 ./ tau(pin)', 4)), ...
+    all(d_pin(pin) == 0) && max(miss) < 1e-9 && all(abs(-1 ./ tau(pin) + 10) > 0.1)) && all_passed;
+
 %% Banner
 fprintf('\n');
 if all_passed
@@ -407,6 +565,18 @@ if isstruct(s)
 elseif iscell(s)
     s = cellfun(@strip_time, s, 'UniformOutput', false);
 end
+end
+
+function tf = refused(fn)
+% Refused on a network with a per-neuron tau_d: a definition that waits, or
+% the scope of item 1 (decided).
+tf = throws_id(fn, 'tau_d_spread:NeedsDefinition') || throws_id(fn, 'tau_d_spread:OutsideScope');
+end
+
+function nv = namevalue(s)
+f = fieldnames(s);
+nv = cell(1, 2 * numel(f));
+for i = 1:numel(f); nv{2*i-1} = f{i}; nv{2*i} = s.(f{i}); end
 end
 
 function tf = throws_id(fn, id)

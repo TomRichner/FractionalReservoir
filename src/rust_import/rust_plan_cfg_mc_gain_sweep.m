@@ -15,6 +15,9 @@ function cfg = rust_plan_cfg_mc_gain_sweep(cfg, settings)
 % no grid of is an error. The fields given are written as the JSON has them: levels as
 % rows, model_args as a name-value row cell.
 %
+% tau_d_spread is the bundle's cfg.tau_d_spread, not a field of
+% cfg.mc_gain_sweep.
+%
 % model_args (the stage's, a JSON array of names and values) becomes a
 % name-value row cell; protocol, an object, stays a struct; seeds and
 % levels are rows; run_grids a row cell of tags.
@@ -32,6 +35,11 @@ for k = 1:numel(names)
     switch names{k}
         case 'grids'
             cfg.mc_gain_sweep.grids = laid_grids(cfg.mc_gain_sweep, v);
+            continue
+        case 'tau_d_spread'
+            % The bundle's own setting (bundle_tau_d_spread), which
+            % mc_gain_sweep_stage_plan adds to every run's model_args.
+            cfg.tau_d_spread = reshape(double(v), 1, []);
             continue
         case 'model_args'
             v = name_values(v);

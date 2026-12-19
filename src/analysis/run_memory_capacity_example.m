@@ -28,6 +28,16 @@ function mat_file = run_memory_capacity_example(opts)
 % had already drifted from them (level_of_chaos 2.0 vs 2.5 at one point, a
 % different tau_a_E, and its own T_wash).
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (opts.tau_d_spread, the bundle's
+% cfg.tau_d_spread; off by default). Item 14 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md (FractionalReservoirRust), decided by Tom
+% on 2026-12-18: the reservoir's hold time, input cutoff and release filter
+% read the nominal tau_d, its noise is per neuron. The network of every
+% condition is built with the spread (one draw, from the network seed;
+% checked shared). Saved in addition, only with the option:
+% settings.tau_d_spread and the variable tau_d_vector (n x 1); base_args
+% then ends with the option.
+%
 % See also: run_memory_capacity, Fig_memory_capacity_example, SRNN_ESN_reservoir
 
 arguments
@@ -51,6 +61,10 @@ arguments
     % Integration rate; 0 or [] -> 200 Hz, mc_protocol's (stage_fs). The
     % paper bundles pass their cfg.fs, 500 Hz (Tom, 2026-11-17).
     opts.fs                        = 0
+    % Per-neuron spread of the dendritic time constant (the bundle's
+    % cfg.tau_d_spread, stage_tau_d_args); [] or 0 = off, and the file is
+    % what it was, to the bit.
+    opts.tau_d_spread              = []
 end
 
 setup_paths();
@@ -129,6 +143,10 @@ base_args = [ ...
      'T_train',    round(T_train_sec * fs), ...
      'T_test',     round(T_test_sec  * fs), ...
      'd_max',      round(d_max_sec   * fs)}];
+% The per-neuron spread of tau_d, appended only when on (item 14: the
+% reservoir's hold, cutoff and release filter at the nominal tau_d).
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'run_memory_capacity_example');
+base_args = [base_args, tau_d_args];
 
 % From the preset, which states them itself -- however many it has, the same
 % set the ensemble run uses, under the project's snake_case names.
@@ -146,9 +164,11 @@ for i = 1:n_cond
 end
 % tau_a and synapse_config are what the conditions vary, so they are expected to
 % differ; the network, input weights and stimulus must be shared.
+shared_protected = {'W', 'W_in', 'u_scalar', 'u_ex', 't_ex'};
+if ~isempty(tau_d_args); shared_protected{end + 1} = 'tau_d_vector'; end   % one draw for the network
 verify_shared_build(esn, ...
     {'tau_a', 'synapse_config'}, ...
-    {'W', 'W_in', 'u_scalar', 'u_ex', 't_ex'});
+    shared_protected);
 
 %% Run
 MC = zeros(1, n_cond);
@@ -184,6 +204,14 @@ settings = struct('preset_name', opts.preset_name, 'run_mode', opts.run_mode, ..
     'T_test_sec', T_test_sec, 'T_wash_sec', T_wash_sec, 'd_max_sec', d_max_sec);
 % Recorded only when on, so the existing path saves what it always has.
 if opts.lean; settings.lean = true; end
+save_extra = {};
+if ~isempty(tau_d_args)
+    % Only with the option: the setting, and the network's realized values
+    % (n x 1, network order; every condition has the same).
+    settings.tau_d_spread = tau_d_args{2};
+    tau_d_vector = esn{1}.tau_d_vector; %#ok<NASGU>
+    save_extra = {'tau_d_vector'};
+end
 
 % A standalone run writes into data/, NOT next to this file. The old default
 % dropped mc_example_data.mat into the figure folder, where
@@ -197,7 +225,7 @@ end
 if ~exist(out_dir, 'dir'); mkdir(out_dir); end
 mat_file = fullfile(out_dir, 'mc_example_data.mat');
 save(mat_file, 'results', 'MC', 'R2', 'delay_s', 'condition_names', ...
-    'base_args', 'condition_args', 'settings');
+    'base_args', 'condition_args', 'settings', save_extra{:});
 vprintf(opts.verbose, 'minimal', '[mc_example] saved %s\n', mat_file);
 end
 

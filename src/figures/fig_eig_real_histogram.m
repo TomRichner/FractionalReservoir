@@ -103,6 +103,16 @@ function out = fig_eig_real_histogram(cfg)
 % points), "network modes" and "adaptive states" in one panel (read as
 % "network states"), a drawn line sample (its height depends on the canvas).
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (a run with tau_d_spread; item 12
+% of docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust, Tom's
+% decision of 2026-12-18). Nothing in the drawing changes: the histogram is
+% the full Jacobian's, in which a neuron with zero gain has the eigenvalue
+% -1/tau_i, so the spike at -1/tau_d is a band of those rates (sd about
+% s/tau_d for a spread s), lower and wider. The reference disk is the one
+% the stage saved, at the NOMINAL tau_d (its tau_d_nominal field says so);
+% the table and the caption paragraph then say "nominal" and name the band.
+% A run with one time constant gives the table it always did.
+%
 % x limits are fig_eig_heatmap's window (the same quantile rule over the
 % drawn conditions), so the two figures read together. No text on the
 % panels: the numbers are in <tag>_table.md, with a caption paragraph.
@@ -172,6 +182,9 @@ if strcmp(mode, 'gain') && ~have_gains
         '''disk_gains'' or the Ritz pass); drawing the unit-gain disk instead.\n'], data_file);
     mode = 'unit';
 end
+% Whether the run has a dendritic time constant per neuron: its disks are
+% then at the nominal tau_d (frozen_gain_disk_at_states' tau_d_nominal).
+nominal = have_gains && any(cellfun(@(G) isfield(G, 'tau_d_nominal'), D.disk_by_cond(idx)));
 ref = struct('n', cell(1, n_cond), 'N', [], 'n_states', [], 'c', [], 'rho', [], 'rho_unit', [], ...
     'rho_gain', [], 'rms_gain', [], 'expected', [], 'counts', [], 'mode', [], 'pos_per_state', [], 'pos_expected', []);
 for i = 1:n_cond
@@ -362,6 +375,12 @@ L{end + 1} = sprintf(['Histogram: Re(lambda) of the eigenvalues of the full Jaco
     '%d bins of width %.4g 1/s over [%.4g, %.4g] 1/s (the density figure''s window). Dotted curve: the projection of a ' ...
     'uniform disk holding n eigenvalues, radius drawn: `%s`%s. Count axis: `%s`.'], cfg.n_bins, width, re_lim(1), re_lim(2), ...
     mode, not_drawn, cfg.count_scale);
+if nominal
+    L{end + 1} = '';
+    L{end + 1} = ['The network has a dendritic time constant per neuron: the disk is drawn for the NOMINAL tau_d ' ...
+        '(center c = -1/tau_d, radii over that tau_d; item 12 of docs/TAU_D_SPREAD_DEFINITIONS.md). The eigenvalue ' ...
+        'of a neuron whose gain is zero is its own -1/tau_i, so the spike of such neurons is a band about c.'];
+end
 L{end + 1} = '';
 L{end + 1} = ['| Condition | eigenvalues per state | n in the disk | center c (1/s) | radius drawn (1/s) | radius, unit gain | ' ...
     'radius, rms gain | rms gain | outside the disk''s real-axis extent | Re > 0 | Re(lambda) 0.1 and 99.9 percentiles | ' ...
@@ -395,11 +414,16 @@ L{end + 1} = ['Histograms: real parts of the eigenvalues of the Jacobian at the 
     'whose radius is the random-matrix radius of the connectivity times the root-mean-square gain of the neurons at the ' ...
     'sampled states. The curve describes only the n eigenvalues of the dendritic block; the adaptation and depression ' ...
     'variables add the others, which appear as the narrow peaks near their own rates. Dashed: zero.'];
+if nominal
+    L{end} = [L{end} ' With a dendritic time constant per neuron the disk is the one for the nominal tau_d, and the ' ...
+        'silenced or saturated neurons, whose eigenvalues are their own passive leak rates -1/tau_d,i, form a narrow ' ...
+        'band around -1/tau_d instead of a spike.'];
+end
 table_text = strjoin(L, newline);
 vprintf(cfg.verbose, 'verbose', '%s\n', table_text);
 
 out = struct('figs', fig, 'files', {{}}, 'source', data_file, 'reference', ref, 'edges', edges, ...
-    'table_text', table_text);
+    'table_text', table_text, 'nominal_tau_d', nominal);
 if cfg.save
     save_figure_stable(out_dir, fig_tag, fig);
     out.files = existing_outputs(out_dir, fig_tag);

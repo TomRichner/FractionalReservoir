@@ -31,6 +31,19 @@ function mat_file = run_memory_capacity(opts)
 % off SRNNModel2, so memory capacity is no longer the one part of the paper on a
 % different model class.
 %
+% A DENDRITIC TIME CONSTANT PER NEURON (opts.tau_d_spread, the bundle's
+% cfg.tau_d_spread; off by default). Item 14 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md (FractionalReservoirRust), decided by
+% Tom on 2026-12-18: the reservoir's hold time, input cutoff and release
+% filter read the nominal tau_d and its noise is per neuron
+% (SRNN_ESN_reservoir.build_stimulus). Every trial's network is built with
+% the spread, drawn from its network seed, so the conditions of a trial
+% share the values (checked with the rest of the shared build) and the
+% comparison stays paired. Saved in addition, only with the option:
+% results_all.settings.tau_d_spread and results_all.tau_d_vector, the
+% realized values, n x n_trials (column k: trial k). settings.tau_d is the
+% nominal value.
+%
 % See also: SRNN_ESN_reservoir, plot_memory_capacity, replot_memory_capacity,
 %           srnn_param_preset, verify_shared_build
 
@@ -71,6 +84,10 @@ arguments
     % simulation at SRA1 and 500 Hz). Use 'lean' with it: the full path
     % holds the 760-s state series, 2.5x larger at 500 Hz than at 200.
     opts.fs                                   = 0
+    % Per-neuron spread of the dendritic time constant (the bundle's
+    % cfg.tau_d_spread, stage_tau_d_args); [] or 0 = off, and the run and
+    % its file are what they were, to the bit.
+    opts.tau_d_spread                         = []
 end
 
 setup_paths();
@@ -146,6 +163,9 @@ base_args_template = [ ...
     'T_train',        T_train, ...
     'T_test',         T_test, ...
     'd_max',          d_max}];
+% The per-neuron spread, appended only when on ({} otherwise).
+tau_d_args = stage_tau_d_args(opts.tau_d_spread, 'run_memory_capacity');
+base_args_template = [base_args_template, tau_d_args];
 
 %% Delay grid + preallocation
 % Sized up front so R2_trials is fully allocated before the parfor (a sliced
@@ -158,6 +178,7 @@ n_trials  = cfg.n_trials;
 MC_trials = nan(n_trials, n_cond);
 H_trials  = nan(n_trials, n_cond);
 R2_trials = nan(n_trials, n_cond, d_max_eff);
+tau_d_trials = cell(1, n_trials);   % the realized per-neuron tau_d of each trial (empty without the option)
 
 seed_net  = cfg.seed_net_base  + (1:n_trials);
 seed_stim = cfg.seed_stim_base + (1:n_trials);
@@ -178,8 +199,9 @@ end
 % tau_a and synapse_config are exactly what the conditions vary, so they are
 % EXPECTED to differ; everything else -- the network, the input weights, the
 % stimulus -- must be shared, which is what makes the trials paired.
-verify_shared_build(esn_chk, {'tau_a','synapse_config'}, ...
-    {'W','W_in','u_scalar','u_ex','t_ex'});
+shared_protected = {'W','W_in','u_scalar','u_ex','t_ex'};
+if ~isempty(tau_d_args); shared_protected{end + 1} = 'tau_d_vector'; end   % one draw per network
+verify_shared_build(esn_chk, {'tau_a','synapse_config'}, shared_protected);
 clear esn_chk chk_args;
 
 %% Main loop: paired trials
@@ -212,6 +234,7 @@ parfor (k = 1:n_trials, max_workers)
     h_row   = nan(1, n_cond);
     r2_row  = nan(n_cond, d_max_eff);
     int_row = cell(1, n_cond);
+    tau_d_k = [];
 
     for i = 1:n_cond
         if lean
@@ -239,6 +262,7 @@ parfor (k = 1:n_trials, max_workers)
         if isempty(idx); h_row(i) = 0; else; h_row(i) = delay_s(idx); end
 
         if store_internal; int_row{i} = res_i; end
+        if i == 1; tau_d_k = esn_i.tau_d_vector; end
         esn_i = []; %#ok<NASGU>  release before building the next condition
     end
 
@@ -246,6 +270,7 @@ parfor (k = 1:n_trials, max_workers)
     H_trials(k,:)         = h_row;
     R2_trials(k,:,:)      = reshape(r2_row, [1, n_cond, d_max_eff]);
     internal_results(k,:) = int_row;
+    tau_d_trials{k}       = tau_d_k;
 end
 
 vprintf(opts.verbose, 'verbose', '\n==== Done. Computing summary + figures... ====\n');
@@ -339,6 +364,7 @@ s.seed_net_base = cfg.seed_net_base;  s.seed_stim_base = cfg.seed_stim_base;
 % Recorded only when on, so a run on the existing path saves the settings
 % it always has (a field added unconditionally would move the references).
 if opts.lean; s.lean = true; end
+if ~isempty(tau_d_args); s.tau_d_spread = tau_d_args{2}; end   % only with the option
 results_all.settings = s;
 
 results_all.conditions = condition_names;
@@ -347,6 +373,10 @@ results_all.seeds = table(seed_net(:), seed_stim(:), ...
 results_all.MC_trials = MC_trials;
 results_all.H_trials  = H_trials;
 results_all.R2_trials = R2_trials;
+if ~isempty(tau_d_args)
+    % Only with the option: column k is trial k's network (n x 1, network order).
+    results_all.tau_d_vector = [tau_d_trials{:}];
+end
 
 results_all.summary = struct( ...
     'MC_mean', MC_mean, 'MC_sem', MC_sem, 'MC_ci95', MC_ci, ...

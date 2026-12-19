@@ -714,18 +714,20 @@ end
 
 function files = ref_memory_capacity(cfg, run_dir, plan) %#ok<INUSD>
 [solver, conditions] = memory_stage_args(cfg);
+tau_d = tau_d_args(cfg, 'memory_capacity');   % {} when off
 mat = rust_import_ref_memory_capacity(run_dir, 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
     'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
-    'plan', cfg.rust_plan.memory_capacity);
+    'plan', cfg.rust_plan.memory_capacity, tau_d{:});
 [~, name, ext] = fileparts(mat);
 files = {['memory_capacity/' name ext]};
 end
 
 function files = ref_mc_example(cfg, run_dir, plan) %#ok<INUSD>
 [solver, conditions] = memory_stage_args(cfg);
+tau_d = tau_d_args(cfg, 'mc_example');   % {} when off
 rust_import_ref_mc_example(fullfile(run_dir, 'mc_example'), 'preset_name', cfg.mc_preset, 'run_mode', cfg.run_mode, ...
     'conditions', conditions, 'ode_solver', solver, 'lean', memory_lean(cfg), 'fs', cfg.fs, ...
-    'plan', cfg.rust_plan.mc_example);
+    'plan', cfg.rust_plan.mc_example, tau_d{:});
 files = {'mc_example/mc_example_data.mat'};
 end
 

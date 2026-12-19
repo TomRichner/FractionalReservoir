@@ -44,9 +44,9 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
         rng_seed_input = 3      % RNG seed for input weight generation
         input_type = 'one_over_f'    % Input type: 'white', 'bandlimited', 'one_over_f', or 'sample_hold'
         u_f_cutoff = []         % Cutoff frequency for bandlimited input (Hz)
-        % If empty, defaults to 1/(2*pi*tau_d)
+        % If empty, defaults to 1/(2*pi*tau_d), tau_d the nominal value
         u_alpha = 1             % Spectral exponent for 1/f^alpha noise (default=1 for pink noise)
-        T_hold = []             % 'sample_hold' hold duration (s); if empty, defaults to 3*tau_d
+        T_hold = []             % 'sample_hold' hold duration (s); if empty, defaults to 3*tau_d (the nominal tau_d)
         u_scale = 1             % Stimulus amplitude scaling
         u_offset = 0            % Stimulus DC offset
         % true: build() does not make the n x T input u_ex or its
@@ -232,8 +232,12 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
                 % the whole trajectory at once. There are no release kicks
                 % on this path (run_reservoir_esn refuses release noise).
                 theta = SRNN_ESN_reservoir.readout_from_states(r_all, syn_all, params, 'synaptic');
+                % The filter's time constant is the NOMINAL tau_d (obj.tau_d;
+                % item 14 of docs/TAU_D_SPREAD_DEFINITIONS.md): it stands for
+                % a downstream dendrite, not neuron i's own. With one time
+                % constant params.tau_d is that same scalar.
                 R_all = SRNN_ESN_reservoir.filter_release(theta, zeros(size(theta)), [], ...
-                    params.tau_d, 1 / obj.fs);
+                    obj.tau_d, 1 / obj.fs);
                 theta = []; %#ok<NASGU>
             else
                 R_all = SRNN_ESN_reservoir.readout_from_states(r_all, syn_all, params, readout_signal);
@@ -501,8 +505,9 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
                     kicked = zeros(obj.n, numel(rows));
                     kicked(:, ends_step) = SRNN_ESN_reservoir.first_route_signal( ...
                         SRNNCellTypePairs.released_by_kick(S_seg(ends_step, :), dRc, params), params);
+                    % The nominal tau_d (item 14), as in run_memory_capacity.
                     [R_seg, filter_state] = SRNN_ESN_reservoir.filter_release(theta, kicked, ...
-                        filter_state, params.tau_d, 1 / obj.fs);
+                        filter_state, obj.tau_d, 1 / obj.fs);
                     R_dec(:, col_of(rows(is_col))) = R_seg(:, is_col);
                 elseif any(is_col)
                     R_seg = SRNN_ESN_reservoir.readout_from_states(r_seg, syn_seg, params, readout_signal);
@@ -1090,14 +1095,22 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
             %   4. Piecewise-constant griddedInterpolant for ODE solver
             %   5. Initial state vector S0
 
-            % The reservoir assumes ONE dendritic time constant: its
-            % release filter, its default input cutoff and hold time, and
-            % its own noise struct all read tau_d as a scalar. A per-neuron
-            % tau_d (realized by build_network, which has run) is refused
-            % here, at build(), and is not replaced by a mean.
-            if ~isempty(obj.tau_d_vector)
-                SRNNCellTypePairs.require_scalar_tau_d(obj.tau_d_vector, 'SRNN_ESN_reservoir');
-            end
+            % A DENDRITIC TIME CONSTANT PER NEURON (tau_d_spread,
+            % tau_d_values; item 14 of docs/TAU_D_SPREAD_DEFINITIONS.md,
+            % FractionalReservoirRust, decided by Tom on 2026-12-18 as
+            % proposed). The network's own arithmetic is per neuron (the
+            % class's dynamics, Jacobian and kick divide each x row by its
+            % tau_i) and so is the noise: sigma_x_raw = sigma_u_noise ./
+            % tau_i is what run_reservoir_esn and wiener_window hand the
+            % integrator. Three settings of the task and the readout read
+            % the NOMINAL tau_d (obj.tau_d, the value the per-neuron ones
+            % are drawn about), because they are not properties of a
+            % neuron: the default hold time of the sample-and-hold input
+            % (3 tau_d), the default cutoff of the band-limited input
+            % (1/(2 pi tau_d)) and the time constant of the
+            % 'release_filtered' readout, which stands for a downstream
+            % dendrite reading neuron i's output. Until 2026-12-18 a
+            % per-neuron tau_d was refused here.
 
             % 1. Generate input weights W_in
             obj.generate_input_weights();
@@ -1385,7 +1398,7 @@ classdef SRNN_ESN_reservoir < SRNNCellTypePairs
             %   [Y, state] = SRNN_ESN_reservoir.filter_release(theta, kicked, state, tau, dt)
             %
             % WHAT IT IS. A downstream dendrite with time constant tau
-            % (the model's tau_d) and unit weight from presynaptic neuron
+            % (the model's nominal tau_d) and unit weight from presynaptic neuron
             % j alone would hold
             %
             %   tau dy_j = -y_j dt + dTheta_j ,

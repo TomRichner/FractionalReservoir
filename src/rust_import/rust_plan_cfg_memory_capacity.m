@@ -16,5 +16,11 @@ arguments
     cfg (1,1) struct
     settings (1,1) struct
 end
+if isfield(settings, 'tau_d_spread')
+    % The bundle's own setting (bundle_tau_d_spread), not a knob of the
+    % stage: it goes to cfg.tau_d_spread, as for the other opened stages.
+    cfg.tau_d_spread = reshape(double(settings.tau_d_spread), 1, []);
+    settings = rmfield(settings, 'tau_d_spread');
+end
 cfg.rust_plan.memory_capacity = rust_plan_memory_knobs(settings);
 end

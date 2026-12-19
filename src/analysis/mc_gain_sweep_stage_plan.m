@@ -111,10 +111,14 @@ arguments
     cfg (1,1) struct
 end
 
-% A bundle that asks for a dendritic time constant per neuron (cfg.tau_d_spread)
-% is refused here, before any compute: this stage's results need a definition
-% that is not made (tau_d_spread_stage_table). Off, nothing happens.
-bundle_tau_d_spread(cfg, 'mc_gain_sweep');
+% A bundle that asks for a dendritic time constant per neuron
+% (cfg.tau_d_spread): every run's network is built with it, as the stage's
+% model_args' last pair (item 14 of docs/TAU_D_SPREAD_DEFINITIONS.md, Tom's
+% decision of 2026-12-18: the reservoir's hold, cutoff and release filter
+% at the nominal tau_d). It is then part of every job's signature and of
+% settings.model_args, so a sweep with a spread never resumes into one
+% without. Off ([]), nothing is added and the plan is what it was.
+tau_d_spread = bundle_tau_d_spread(cfg, 'mc_gain_sweep');
 
 RUN_OPTIONS  = {'conditions', 'model_args', 'readout_signal', 'protocol', 'lya_K', 'lya_T_sec', ...
                 'lya_acc_sec', 'segment_len'};
@@ -231,6 +235,9 @@ n_conditions = numel(preset_conditions);
 shared = [shared, given(opts, setdiff(RUN_OPTIONS, GRID_RUN, 'stable'))];
 stage_model_args = field_or_empty(opts, 'model_args');
 if isempty(stage_model_args); stage_model_args = {}; end
+if ~isempty(tau_d_spread)
+    stage_model_args = [reshape(stage_model_args, 1, []), {'tau_d_spread', reshape(double(tau_d_spread), 1, [])}];
+end
 stage_readout = field_or_empty(opts, 'readout_signal');
 seeds = given(opts, {'seeds'});
 

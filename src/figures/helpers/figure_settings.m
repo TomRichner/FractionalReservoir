@@ -53,4 +53,13 @@ end
 if isprop(model, 'W') && ~isempty(model.W)
     s.spectral_radius = max(abs(eig(full(model.W))));
 end
+% A dendritic time constant per neuron (item 16 of
+% docs/TAU_D_SPREAD_DEFINITIONS.md): tau_d above is then the nominal value;
+% the spread and the realized values are recorded beside it, and nothing
+% is added for a model with one time constant.
+if isprop(model, 'tau_d_vector') && ~isempty(model.tau_d_vector)
+    s.tau_d_is_nominal = true;
+    s.tau_d_spread = model.tau_d_spread;
+    s.tau_d_vector = model.tau_d_vector;
+end
 end
