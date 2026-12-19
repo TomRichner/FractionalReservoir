@@ -1,0 +1,37 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "switch_boundary",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through switch_boundary: the tiny plan with tau_d_spread 0.1, so that its run is the local_lyapunov run of plans/cases/local_lyapunov/taud.json (the stage checks the frozen gains at its states against that stage's file).",
+    "What it covers: item 10 of docs/TAU_D_SPREAD_DEFINITIONS.md (the threshold-referred planes R~(z) |1 + tau_d z|, the frozen plane and its edge on the real axis)."
+  ],
+  "floors": [
+    "the run knobs must be local_lyapunov's taud plan's, which the stage's own check holds it to"
+  ],
+  "settings": {
+    "T": 8,
+    "step_duration_s": 1,
+    "warmup_s": 1,
+    "simulation_start_s": -2,
+    "n_override": 40,
+    "spectra_n_samples": 5,
+    "spectra_start_s": 4,
+    "sigma": {
+      "colon": [
+        -40,
+        0.5,
+        10
+      ]
+    },
+    "w": {
+      "colon": [
+        0,
+        0.5,
+        30
+      ]
+    },
+    "tau_d_spread": 0.1
+  }
+}

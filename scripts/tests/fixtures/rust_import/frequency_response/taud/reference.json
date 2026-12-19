@@ -1,0 +1,30 @@
+{
+  "stage": "frequency_response",
+  "plan": "taud",
+  "plan_sha256": "b14fa8fe1105fb8a5f42e7375c38a3f46f50b548df68538b1dcaae23ecb74276",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 1.4380492916666667,
+    "release": "2026b",
+    "commit": "e5a27aa75a25643e4075b104c3cf2dd3ae8f8f0f",
+    "dirty": true,
+    "made": "2026-12-18 21:40",
+    "files": {
+      "file": "frequency_response/frequency_response_data.mat",
+      "bytes": 1.615736E+6,
+      "sha256": "d908ec934944b9e6e89188a992686d32381550b02a3663decb4fb1c7fd65d9a5"
+    }
+  },
+  "rust": {
+    "seconds": 0.10741566666666667,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-outlier/release/fracres",
+    "commit": "a4c0976458f9d04981bd206986e17808dc38560d",
+    "made": "2026-12-18 21:40",
+    "files": {
+      "file": "frequency_response/frequency_response.h5",
+      "bytes": 1.416089E+6,
+      "sha256": "38b8c65d6802bb6b7193f0bddfc390a04ad96a66e2c4ebaae30b075d66f223b5"
+    }
+  }
+}

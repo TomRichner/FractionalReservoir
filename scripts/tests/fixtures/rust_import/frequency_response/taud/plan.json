@@ -1,0 +1,48 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "frequency_response",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through frequency_response: the tiny plan, reading the outlier_spectra file of plans/cases/outlier_spectra/taud.json (the same plan name). It takes no tau_d_spread of its own: the runs it reads carry their time constants.",
+    "What it covers: items 9 to 11 of docs/TAU_D_SPREAD_DEFINITIONS.md (the loop gain R~(i omega) of the dendrite-filtered gains, the threshold-referred plane R~(z) |1 + tau_d z|, the outlier root and the exactness check with the diagonal I + z T)."
+  ],
+  "floors": [
+    "as the tiny plan's"
+  ],
+  "settings": {
+    "networks": [
+      "reference",
+      "EEx1p5"
+    ],
+    "f": {
+      "logspace": [
+        -3,
+        2,
+        21
+      ]
+    },
+    "f_single": {
+      "logspace": [
+        -3,
+        2,
+        41
+      ]
+    },
+    "sigma": {
+      "colon": [
+        -12,
+        0.5,
+        8
+      ]
+    },
+    "w": {
+      "colon": [
+        0,
+        1,
+        30
+      ]
+    },
+    "n_sample": 30
+  }
+}

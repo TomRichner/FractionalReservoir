@@ -101,10 +101,21 @@ note = struct('spectra', 0, 'vectors', 0, 'undefined_vectors', 0, 'defective', 0
 leak = -1 / ref.tau_d;                               % where the full Jacobian's defective eigenvalues sit
 
 % The degenerate zero of M on its Jordan blocks.
+ev_top_as_read = new.ev_top;                        % before the alignment below sets the chain's members to MATLAB's
 for f = {'ev_top', 're_keep', 'abs_keep'}
     a = ref.(f{1}); b = new.(f{1});
     if ~isequal(size(a), size(b)); continue; end
     at = abs(a) <= NEAR & abs(b) <= NEAR & abs(a - b) <= DEFECTIVE & a ~= b;
+    if strcmp(f{1}, 'ev_top')
+        % The degenerate zero of M on a long Jordan chain (a run pinned hard,
+        % with a time constant per neuron, case taud): rounding splits it by
+        % its k-th root, up to 0.44i seen, the real part staying at rounding.
+        % A member of that cluster on one side and a value with zero real
+        % part on the other (either way round) is the same undefined eigenvalue.
+        chain = abs(real(a)) <= ZERO_CLUSTER & abs(real(b)) <= ZERO_CLUSTER & min(abs(a), abs(b)) <= ZERO_CLUSTER & a ~= b;
+        at = at | chain;
+        note.defective = note.defective + nnz(chain & ~(abs(b) <= NEAR & abs(a - b) <= DEFECTIVE));
+    end
     b(at) = a(at);
     new.(f{1}) = b;
     note.defective = note.defective + nnz(at);
@@ -237,7 +248,7 @@ if isequal(size(ref.V_top), size(new.V_top)) && isequal(size(ref.ev_top), size(n
     [~, at] = ismember(ref.vec_t, ref.t);                 % the kept vectors' places in the series
     for j = 1:size(ref.V_top, 3)
         for q = 1:size(ref.V_top, 2)
-            if at(j) > 0 && abs(ref.ev_top(q, at(j))) <= ZERO_CLUSTER && abs(new.ev_top(q, at(j))) <= ZERO_CLUSTER
+            if at(j) > 0 && in_chain(ref.ev_top(q, at(j)), ev_top_as_read(q, at(j)), ZERO_CLUSTER)
                 new.V_top(:, q, j) = ref.V_top(:, q, j);
                 note.undefined_vectors = note.undefined_vectors + 1;
             else
@@ -247,15 +258,16 @@ if isequal(size(ref.V_top), size(new.V_top)) && isequal(size(ref.ev_top), size(n
         end
     end
     if isequal(size(ref.coh), size(new.coh))
-        zero = abs(ref.ev_top) <= ZERO_CLUSTER & abs(new.ev_top) <= ZERO_CLUSTER;
+        zero = in_chain(ref.ev_top, ev_top_as_read, ZERO_CLUSTER);
         new.coh(zero) = ref.coh(zero);
     end
 end
 % The followed mode where it has sunk into the degenerate zero.
 if isfield(ref.mode, 'lam') && isfield(new.mode, 'lam') && isequal(size(ref.mode.lam), size(new.mode.lam)) && ...
         isequal(size(ref.mode.ov), size(new.mode.ov))
-    sunk = abs(ref.mode.lam) <= ZERO_CLUSTER & abs(new.mode.lam) <= ZERO_CLUSTER;
+    sunk = in_chain(ref.mode.lam, new.mode.lam, ZERO_CLUSTER);
     new.mode.ov(sunk) = ref.mode.ov(sunk);
+    new.mode.lam(sunk) = ref.mode.lam(sunk);        % the zero on a Jordan chain (above)
     % With a time constant per neuron the mode's rate is matched to M's chosen vector, undefined there too.
     if isfield(ref.mode, 'lam_tau') && isfield(new.mode, 'lam_tau') && isequal(size(ref.mode.lam_tau), size(new.mode.lam_tau))
         new.mode.lam_tau(sunk) = ref.mode.lam_tau(sunk);
@@ -285,6 +297,12 @@ end
 end
 
 %% ------------------------------------------------------------------------
+function tf = in_chain(a, b, tol)
+% Both in the degenerate zero of M: real parts at rounding, and one side's
+% modulus too (the other may carry the Jordan chain's split, imaginary).
+tf = abs(real(a)) <= tol & abs(real(b)) <= tol & min(abs(a), abs(b)) <= tol;
+end
+
 function [b, note] = columns(a, b, note)
 % Each column of B in the order of the nearest values of A's column; then
 % the entries below 1e-4 on both sides that agree within 1e-6 (the

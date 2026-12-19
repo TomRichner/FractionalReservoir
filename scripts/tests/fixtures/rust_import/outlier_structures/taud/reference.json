@@ -1,0 +1,128 @@
+{
+  "stage": "outlier_structures",
+  "plan": "taud",
+  "plan_sha256": "e8dca5335b2b3c875661411fff85bde6f81e46614ec9ac00bdccdd251b7de516",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 9.29612,
+    "release": "2026b",
+    "commit": "e5a27aa75a25643e4075b104c3cf2dd3ae8f8f0f",
+    "dirty": true,
+    "made": "2026-12-18 21:40",
+    "files": [
+      {
+        "file": "outlier_structures/ostruct_index.mat",
+        "bytes": 4735,
+        "sha256": "ac996c5603ec4d1b8cac6f7538036ded2cef6ce45eddf8dd6242ff098fefacd9"
+      },
+      {
+        "file": "outlier_structures/ospec_index.mat",
+        "bytes": 2480,
+        "sha256": "9d7f83f77a0ebbea11c1e35376ba80bcf29ef9b9c4c2f531de98df547141cc97"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p5W0p0_no_adaptation_s7-8.mat",
+        "bytes": 27501,
+        "sha256": "f513c273e37a5ed7c115b3d7464f8a479f0c3e3163375ec99a45e5ca786e7383"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p5W0p0_sfa1_std1_s7-8.mat",
+        "bytes": 37415,
+        "sha256": "20fed75a3e674a36d0ab5d575f504bccd902e09296cae04ccfe024a72cf1c465"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p5W0p0_sfa3_stdc2_s7-8.mat",
+        "bytes": 43340,
+        "sha256": "84ecf415b23afdfd75b4abd6831084fbb551ed157af4a61d445d3cd150577aea"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_no_adaptation_s7-8.mat",
+        "bytes": 25958,
+        "sha256": "2e7fdd418b7af1515a3fd9f414db8c6f338f20f4119903334c875991f231f967"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_sfa1_std1_s7-8.mat",
+        "bytes": 38260,
+        "sha256": "3325fe375e4731de826c599c258a7125efa62951ea4e1aa517a123c008a05b49"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_sfa3_stdc2_s7-8.mat",
+        "bytes": 45416,
+        "sha256": "844f26e4eb00f8319d8b85cc10b8ec5055c1b11d1720d1acb2d3301686a7b944"
+      },
+      {
+        "file": "outlier_structures/ospec_reference_no_adaptation_s27-28.mat",
+        "bytes": 16978,
+        "sha256": "3f7ca550cd842d60b310cdb27af9eb55e2620d7b3b2d0b5f3a223bb998d37347"
+      },
+      {
+        "file": "outlier_structures/ospec_reference_sfa1_std1_s27-28.mat",
+        "bytes": 37442,
+        "sha256": "588b1d56ba52700121a77a3865368c9a7e73f8b920a5e956bf7d5c49e87e5ab8"
+      },
+      {
+        "file": "outlier_structures/ospec_reference_sfa3_stdc2_s27-28.mat",
+        "bytes": 47425,
+        "sha256": "4a67ddd853e7590021b3cbf3353535c07938a14f18e3026b1a0f120d65614d90"
+      },
+      {
+        "file": "outlier_structures/ospec_EEx1p5_no_adaptation_s7-8.mat",
+        "bytes": 16058,
+        "sha256": "6baf456a4e503c1a9434f3411de5bd98819b81b963305bf4993313af1908e37d"
+      },
+      {
+        "file": "outlier_structures/ospec_EEx1p5_sfa1_std1_s7-8.mat",
+        "bytes": 38372,
+        "sha256": "86e7a3ad4a40a91b2b571eadc92d07b30fdb7185fd0fde7cd65666d8191263a8"
+      },
+      {
+        "file": "outlier_structures/ospec_EEx1p5_sfa3_stdc2_s7-8.mat",
+        "bytes": 45248,
+        "sha256": "fff0d8abe0172761fbbcfdb1c0ae62e6d9a8f61b96af16d993f7f2e8e6516a42"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_no_adaptation_s1-2.mat",
+        "bytes": 29435,
+        "sha256": "d17f2bc872f734c30ebf68ca8742e76802fc66283e4018c33d1856883075992c"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_sfa1_std1_s1-2.mat",
+        "bytes": 41506,
+        "sha256": "ff6d9c8557580341a17a7fe16ac76efa71726a00c2777006686a02128c2e19a2"
+      },
+      {
+        "file": "outlier_structures/ospec_lrA1p4W1p0_sfa3_stdc2_s1-2.mat",
+        "bytes": 47703,
+        "sha256": "be482432acdb31bbb6b843adb17cfa0ff15fa9129d862c669f4372a96772b774"
+      },
+      {
+        "file": "outlier_structures/ospec_reference-noise1_no_adaptation_s27-28.mat",
+        "bytes": 17407,
+        "sha256": "bd379e269a8b4e9913eb9db05d925a4fa433c6296dac6b238e68e5920f523152"
+      },
+      {
+        "file": "outlier_structures/ospec_reference-noise1_sfa1_std1_s27-28.mat",
+        "bytes": 38264,
+        "sha256": "8bab78f1791b71134b4b75670ab90455c3ba3fa7159428978f3417b799659c08"
+      },
+      {
+        "file": "outlier_structures/ospec_reference-noise1_sfa3_stdc2_s27-28.mat",
+        "bytes": 45377,
+        "sha256": "89ea7a87ac97d9fc61b2df9b7804d8383295160e6708b45415a16f6ab27d9f2c"
+      }
+    ],
+    "rust_fixture": "export_stage_outlier_structures"
+  },
+  "rust": {
+    "seconds": 0.16993120833333333,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-outlier/release/fracres",
+    "commit": "a4c0976458f9d04981bd206986e17808dc38560d",
+    "made": "2026-12-18 21:40",
+    "files": {
+      "file": "outlier_structures/outlier_structures.h5",
+      "bytes": 2.381814E+6,
+      "sha256": "65375f5d5e015a8052e7177ccccf2f1939880620d8e5de193c9044ea9286c34a"
+    }
+  }
+}

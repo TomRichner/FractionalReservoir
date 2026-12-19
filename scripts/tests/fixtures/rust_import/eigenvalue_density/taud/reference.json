@@ -1,0 +1,30 @@
+{
+  "stage": "eigenvalue_density",
+  "plan": "taud",
+  "plan_sha256": "1d375e369ea96defe9f7f6b34d6230f29f3c0270a839537bbbd6b8116affda90",
+  "matlab": {
+    "mode": "fastmedium",
+    "seconds": 2.4550835,
+    "release": "2026b",
+    "commit": "e5a27aa75a25643e4075b104c3cf2dd3ae8f8f0f",
+    "dirty": true,
+    "made": "2026-12-18 21:40",
+    "files": {
+      "file": "eigenvalue_density/eigenvalue_density_data.mat",
+      "bytes": 100732,
+      "sha256": "30fac8fe029c174053223528ee4e399f366dbf2e968daec3ceaf9b5a6cfdfde8"
+    }
+  },
+  "rust": {
+    "seconds": 0.045874333333333336,
+    "version": "fractional_reservoir 0.1.0",
+    "binary": "/Volumes/Data/local_data/FractionalReservoirRust/cargo_target_wt_taud-outlier/release/fracres",
+    "commit": "a4c0976458f9d04981bd206986e17808dc38560d",
+    "made": "2026-12-18 21:40",
+    "files": {
+      "file": "eigenvalue_density/eigenvalue_density.h5",
+      "bytes": 699477,
+      "sha256": "2ca0d8d8aa4dfccae90c551bb786df0e97ef153faf33c8a5dfa32e1bdd652a11"
+    }
+  }
+}

@@ -44,7 +44,11 @@
 %           make_rust_import_reference, test_rust_import_outlier_structures
 
 STAGE = 'outlier_spectra';
-CASE = 'tiny';
+% The tiny plan, and the same plan with a dendritic time constant per neuron
+% (the crate's plans/cases/outlier_spectra/taud.json, tau_d_spread 0.1): fixtures tiny and taud.
+CASES = {'tiny', 'taud'};
+for c_case = 1:numel(CASES)
+CASE = CASES{c_case};
 t_start = tic;
 root = fileparts(which('setup_paths'));
 F = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import', STAGE, CASE);
@@ -123,3 +127,4 @@ end
 
 fprintf('PASS test_rust_import_outlier_spectra: plan ''%s'', %d runs, %d leaves compared, from %s (%.1f s)\n', CASE, ...
     height(ref.runs), n_compared, strjoin(unique(sources, 'stable'), ' and '), toc(t_start));
+end

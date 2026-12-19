@@ -1,0 +1,14 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "eigenvalue_density",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through eigenvalue_density: the tiny plan, reading the outlier_spectra file of plans/cases/outlier_spectra/taud.json (the same plan name; make_rust_import_reference's NEEDS). It takes no tau_d_spread of its own: the runs it reads carry their time constants.",
+    "What it covers: item 6 of docs/TAU_D_SPREAD_DEFINITIONS.md (the counts in rates from the frozen-gain Jacobian's own eigenvalues; theory, radial law and rim in units of W, unchanged)."
+  ],
+  "floors": [
+    "as the tiny plan's"
+  ],
+  "settings": {}
+}

@@ -84,22 +84,24 @@ for k = ks
     s0 = ospec_snapshot(S, p0, ws0, 3, 8, ref);
     s1 = ospec_snapshot(S, p1, ws1, 3, 8, ref);
     ok_snap = ok_snap && isequal(s1.ev_top_tau, s0.ev_top) && s1.n_unstable == s0.n_unstable && ...
-        isequal(s1.mode.lam_tau, s0.mode.lam) && isequal(s1.ev_top, s0.ev_top);
+        abs(s1.mode.lam_tau - s0.mode.lam) < 1e-12 && max(abs(s1.ev_top - s0.ev_top)) < 1e-12;
     rng(5, 'twister'); c0 = ospec_null(S, p0, ws0, 4, 2);
     rng(5, 'twister'); c1 = ospec_null(S, p1, ws1, 4, 2);
-    ok_null = ok_null && isequal(c1.ev_M_tau, c0.ev_M) && isequal(c1.ev_null_tau, c0.ev_null) && isequal(c1.q95_re, c0.q95_re);
+    % The gains are fitted from M, whose diagonal is formed apart: the null draws to rounding.
+    ok_null = ok_null && isequal(c1.ev_M_tau, c0.ev_M) && isequal(c1.ev_null_tau, c1.ev_null) && ...
+        set_distance(c1.ev_null(:), c0.ev_null(:)) < 1e-12 && abs(c1.q95_re - c0.q95_re) < 1e-12;
     f0 = ospec_dense_spectrum(S, p0, ws0, ref);
     f1 = ospec_dense_spectrum(S, p1, ws1, ref);
     ok_dense = ok_dense && isequal(f1.lam1_M_tau, f0.lam1_M) && f1.rate1_M == f0.rate1_M && ...
-        isequal(f1.mode_lam_M_tau, f0.mode_lam_M) && isequal(f1.cont, f0.cont) && isequal(f1.mode_cont, f0.mode_cont);
+        abs(f1.mode_lam_M_tau - f0.mode_lam_M) < 1e-12 && isequal(f1.cont, f0.cont) && abs(f1.mode_cont - f0.mode_cont) < 1e-9;
     kappa = 1.1;
     e1 = taud_real_edge(d, ws1, ws1.tau, kappa);
     e0 = (kappa * s0.R_eff - 1) / m0.tau_d;
     edge_err = max(edge_err, abs(e1 - e0) / max(1, abs(e0)));
 end
-all_passed = check('the rate matrix is M to the bit', ok_M) && all_passed;
-all_passed = check('snapshot: the rate twins are the old fields to the bit', ok_snap) && all_passed;
-all_passed = check('null: the rate spectra are the old spectra to the bit', ok_null) && all_passed;
+all_passed = check('the rate matrix and M are the scalar run''s M to the bit', ok_M) && all_passed;
+all_passed = check('snapshot: the rate twins are the old fields (to the bit; the mode, chosen in M, to rounding)', ok_snap) && all_passed;
+all_passed = check('null: M_tau''s spectrum is the old M''s to the bit; the null draws to rounding, and their rate spectra are themselves', ok_null) && all_passed;
 all_passed = check('dense pass: the rate twins and both continuations are the old ones', ok_dense) && all_passed;
 all_passed = check(sprintf('the edge by halvings is (kappa R_eff - 1) / tau_d (relative %.1e)', edge_err), edge_err < 1e-13) && all_passed;
 

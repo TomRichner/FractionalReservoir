@@ -1,0 +1,41 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "outlier_spectra",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through outlier_spectra: the tiny plan (plans/tiny/outlier_spectra.json) with tau_d_spread 0.1, the bundle's cfg.tau_d_spread in MATLAB (bundle_tau_d_spread). Every network is built with tau_i = tau_d exp(0.1 z_i), drawn from its network seed (rng_seeds(1) + 67867967), so the conditions of one network share the values.",
+    "What it covers: items 2, 4 and 5 (the rates are the eigenvalues of T^-1 (M - I) through the rate matrix; the edge of the bulk is the root of kappa R~(x) = 1; what is in units of W stays M's), and the linear network of item 1 of docs/TAU_D_SPREAD_DEFINITIONS.md, accepted by Tom on 2026-12-18.",
+    "Everything else is the tiny plan's, whose 'about' and 'floors' hold for the sizes."
+  ],
+  "floors": [
+    "the floors of the tiny plan are kept so that the two differ in the spread alone; the figures (Figure 4, S7, S8) are drawn from it"
+  ],
+  "settings": {
+    "n_override": 40,
+    "networks": [
+      "reference",
+      "EEx1p25",
+      "EEx1p5"
+    ],
+    "full_networks": [
+      "reference",
+      "EEx1p5"
+    ],
+    "long_networks": [
+      "reference"
+    ],
+    "n_seeds": 2,
+    "T_settle": 6,
+    "window_s": 1,
+    "dt_sample": 0.05,
+    "full_window_s": 2,
+    "full_dt_sample": 0.1,
+    "n_cal": 2,
+    "n_null": 5,
+    "n_shuffle": 3,
+    "n_keep": 8,
+    "k_full": 6,
+    "tau_d_spread": 0.1
+  }
+}

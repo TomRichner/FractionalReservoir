@@ -39,7 +39,11 @@
 
 STAGE = 'switch_boundary';
 FILE = 'switch_boundary_data.mat';
-CASE = 'tiny';
+% The tiny plan, and the same plan with a dendritic time constant per neuron
+% (the crate's plans/cases/switch_boundary/taud.json, tau_d_spread 0.1): fixtures tiny and taud.
+CASES = {'tiny', 'taud'};
+for c_case = 1:numel(CASES)
+CASE = CASES{c_case};
 t_start = tic;
 root = fileparts(which('setup_paths'));
 fixtures = fullfile(root, 'scripts', 'tests', 'fixtures', 'rust_import');
@@ -115,3 +119,4 @@ end
 
 fprintf('PASS test_rust_import_switch_boundary: plan ''%s'', %d leaves compared, from %s (%.1f s)\n', CASE, n_compared, ...
     strjoin(unique(sources, 'stable'), ' and '), toc(t_start));
+end

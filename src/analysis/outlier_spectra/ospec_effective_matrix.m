@@ -45,7 +45,7 @@ function [Mf, d, J, pred, pop, Mt] = ospec_effective_matrix(S, params, ws)
 %         ws.tau_d0 the nominal value, ospec_with_tau) J_xx = T^(-1) (M - I)
 %         is not (M - I) / tau for any one tau, and Mt is formed from the
 %         Jacobian in today's order, J_xx .* tau_0 + I, so that with every
-%         tau_i equal to tau_0 it is Mf to the bit (item 2 of
+%         tau_i equal to tau_0 it is the scalar run's Mf to the bit (item 2 of
 %         docs/TAU_D_SPREAD_DEFINITIONS.md, FractionalReservoirRust,
 %         accepted 2026-12-18). Mf stays M = W D, in units of W, for
 %         everything measured in units of W (item 5).
@@ -65,6 +65,21 @@ J  = SRNNCellTypePairs.compute_Jacobian_fast(S, params);
 Jxx = full(J(L.x, L.x));
 Mf = Jxx .* params.tau_d;
 Mf(1:n + 1:end) = Mf(1:n + 1:end) + 1;
+if ~isscalar(params.tau_d)
+    % One tau_d per neuron: a neuron with zero gain onto its own type has
+    % J_jj = -1/tau_j exactly, and J_jj tau_j + 1 is then rounding unless
+    % tau_j is 0.1 (-1/tau_j times tau_j is not -1 for every tau_j). M = W D
+    % has a zero there (a zero column for a neuron with no gain at all). The
+    % rounding (a) was read back by the gains' fit below as a gain of 1e-18
+    % wherever W has a diagonal (the low-rank networks), which the
+    % snapshot's "responsive" (d > 0) counted, and (b) split the degenerate
+    % zero of M along its Jordan chains by up to 0.4i, differently on the
+    % two sides of the crate's tests. Found with the case taud. With every
+    % tau_j at 0.1 the entry is already +0, so equal values are the scalar
+    % run's to the bit.
+    pinned = diag(Jxx) == -1 ./ params.tau_d(:);
+    Mf(sub2ind([n n], find(pinned), find(pinned))) = 0;
+end
 if nargout >= 6
     if isscalar(params.tau_d)
         Mt = Mf;

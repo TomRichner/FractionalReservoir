@@ -1,0 +1,64 @@
+{
+  "format": "fractional_reservoir/plan/v1",
+  "stage": "outlier_structures",
+  "name": "taud",
+  "mode": "fastmedium",
+  "about": [
+    "The per-neuron dendritic time constant through outlier_structures: the tiny plan (plans/tiny/outlier_structures.json) with tau_d_spread 0.1, the bundle's cfg.tau_d_spread in MATLAB (bundle_tau_d_spread). Every network is built with tau_i = tau_d exp(0.1 z_i), drawn from its network seed (rng_seeds(1) + 67867967), so the conditions of one network share the values.",
+    "What it covers: items 2, 7 and 8 (the intended mode chosen in M, its rate from the same mode of T^-1 (M - I); the rule of thumb at the nominal tau_d) of docs/TAU_D_SPREAD_DEFINITIONS.md, accepted by Tom on 2026-12-18.",
+    "Everything else is the tiny plan's, whose 'about' and 'floors' hold for the sizes."
+  ],
+  "floors": [
+    "the floors of the tiny plan are kept so that the two differ in the spread alone; the figures (Figure 4, S7, S8) are drawn from it"
+  ],
+  "settings": {
+    "n_override": 40,
+    "networks": [
+      {
+        "name": "lrA1p5W0p0",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "lrA1p4W1p0",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "reference",
+        "weight_seed": [
+          27,
+          28
+        ],
+        "expect": "none"
+      },
+      {
+        "name": "EEx1p5",
+        "weight_seed": null,
+        "expect": null
+      },
+      {
+        "name": "ind200",
+        "weight_seed": [
+          25,
+          26
+        ],
+        "expect": [
+          1.16,
+          0.64
+        ]
+      }
+    ],
+    "n_seeds": 2,
+    "T_settle": 6,
+    "window_s": 1,
+    "n_cal": 2,
+    "n_null": 5,
+    "n_shuffle": 3,
+    "n_keep": 8,
+    "k_full": 6,
+    "check_tol": 0.25,
+    "check_min_re": 0.95,
+    "tau_d_spread": 0.1
+  }
+}
