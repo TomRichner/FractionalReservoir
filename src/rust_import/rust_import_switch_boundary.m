@@ -60,13 +60,21 @@ for i = 1:numel(cond_names)
         'match', struct('checked', logical(A.match_checked), 'max_rel_diff', A.match_max_rel_diff, ...
             'file', spectra_file, 'text', A.match_text), ...
         'seconds', A.seconds);
+    if isfield(D, 'R_frozen_plane')
+        % A dendritic time constant per neuron (run_switch_boundary_stage, item 10).
+        rows{i}.R_frozen_plane = D.R_frozen_plane;
+        rows{i}.edge_frozen_states = D.edge_frozen_states.';
+        rows{i}.edge_frozen_median = A.edge_frozen_median;
+        rows{i}.tau_d_vector = D.tau_d_vector(:);
+    end
 end
 results = [rows{:}]; %#ok<NASGU>
 settings = struct('preset_name', G.local_lyapunov_preset_name, 'run_mode', G.run_mode, 'seeds', G.seeds.', 'T', G.T, 'fs', G.fs, ...
     'ode_solver', G.ode_solver, 'lya_T_interval', G.lya_T_interval.', 'simulation_start_s', G.simulation_start_s, ...
     'step_duration_s', G.step_duration_s, 'n_override', G.n_override, 'n_samples', G.n_samples, ...
     'state_times', R.state_times.', 'sigma', R.sigma.', 'w', R.w.', 'input_directions', {directions}, ...
-    'match_rtol', G.match_rtol, 'trajectory', G.trajectory, 'pooling', G.pooling); %#ok<NASGU>
+    'match_rtol', G.match_rtol, 'trajectory', G.trajectory, 'pooling', G.pooling);
+if isfield(G, 'tau_d_spread'); settings.tau_d_spread = reshape(G.tau_d_spread, 1, []); end   % only with the option
 cond_names = reshape(cond_names, 1, []); %#ok<NASGU>
 
 out_dir = fullfile(run_dir, FOLDER);

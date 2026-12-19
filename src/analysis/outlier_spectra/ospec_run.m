@@ -350,7 +350,7 @@ if per_neuron
         rate_edge(k) = taud_real_edge(gains(:, :, k), ws, ws.tau, kappa_edge);
     end
     clear gains
-    cal.ev_M_tau = [null.ev_M_tau];
+    cal.ev_M_tau = complex([null.ev_M_tau]);   % complex, as cal.ev_M is kept
 end
 
 %% Full pass: the rightmost eigenvalues of the full Jacobian over the whole window

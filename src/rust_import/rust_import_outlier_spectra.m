@@ -84,6 +84,8 @@ settings.ode_solver = root.ode_solver;
 settings.folder = FOLDER;
 settings.preset_name = root.preset_name;
 settings.run_mode = root.fracres_mode;
+% A dendritic time constant per neuron: the plan's setting, only with it.
+if isfield(root, 'tau_d_spread'); settings.tau_d_spread = reshape(root.tau_d_spread, 1, []); end
 save(fullfile(out_dir, 'ospec_index.mat'), 'runs', 'settings');
 files = [{[FOLDER '/ospec_index.mat']}, files];
 end

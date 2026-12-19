@@ -54,7 +54,7 @@ arguments
     name (1,:) char
     root (1,1) struct
 end
-ROW = {'^(t|n_unstable|R_eff|rate_top|ratio_theory|vec_t|n_per_type|seed)$', '^cal/(t|idx|R_eff)$', '^full/', '^mode/', ...
+ROW = {'^(t|n_unstable|R_eff|rate_top|rate_edge|ratio_theory|vec_t|n_per_type|seed)$', '^cal/(t|idx|R_eff)$', '^full/', '^mode/', ...
     '^ref/p_type$', '^null/(q95_re|q95_abs|med_re|med_abs|obs_re|obs_pct_in_shuffle|typemean_re|uniform_re|uniform_mean_re)$', ...
     '^dense/[^/]+$'};
 INDEX = {'^cal/(idx|cell_type)$', '^ref/top$'};
@@ -101,6 +101,11 @@ R.rate = G.rate.';
 R.frac_on = G.frac_on.';
 R.rate_top = G.rate_top;
 R.ratio_theory = G.ratio_theory;
+per_neuron = isfield(G, 'tau_d_vector');      % a dendritic time constant per neuron (ospec_run's _tau twins)
+if per_neuron
+    R.ev_top_tau = cplx(G.ev_top_tau_re, G.ev_top_tau_im, true).';
+    R.rate_edge = G.rate_edge;
+end
 R.vec_t = G.vec_t;
 R.V_top = complex(permute(G.V_top, [3 2 1]));
 R.kappa = G.kappa_saved(1);
@@ -113,6 +118,9 @@ R.cal = struct('t', C.t, 'idx', C.idx, 'S', C.state, 'gain', C.gain.', 'gain_rou
     'slope', C.slope.', 'u', C.u.', 'rate', C.rate.', 'cell_type', C.cell_type, 'S_c', C.S_c, ...
     'ev_M', cplx(C.ev_M_re, C.ev_M_im, true).', 'ev_uniform', cplx(C.ev_uniform_re, C.ev_uniform_im, true).', ...
     'R_eff', C.R_eff);
+if per_neuron
+    R.cal.ev_M_tau = cplx(C.ev_M_tau_re, C.ev_M_tau_im, true).';
+end
 
 U = G.null;
 null = cell(1, n_cal);
@@ -124,6 +132,10 @@ for k = 1:n_cal
         'ev_M', R.cal.ev_M(:, k), ...
         'ev_null', permute(cplx(U.ev_null_re(k, :, :), U.ev_null_im(k, :, :), true), [3 2 1]), ...
         'ev_uniform', R.cal.ev_uniform(:, k));
+    if per_neuron
+        null{k}.ev_M_tau = R.cal.ev_M_tau(:, k);
+        null{k}.ev_null_tau = permute(cplx(U.ev_null_tau_re(k, :, :), U.ev_null_tau_im(k, :, :), true), [3 2 1]);
+    end
 end
 R.null = [null{:}];
 
@@ -141,6 +153,10 @@ if R.has_dense
             'mode_is_rightmost', logical(D.mode_is_rightmost(k)), ...
             'mode_cont', cplx(D.mode_cont_re(k), D.mode_cont_im(k), true), 'mode_cont_ov', D.mode_cont_ov(k), ...
             'mode_cont_xfrac', D.mode_cont_xfrac(k));
+        if per_neuron
+            dense{k}.mode_lam_M_tau = cplx(D.mode_lam_M_tau_re(k), D.mode_lam_M_tau_im(k), true);
+            dense{k}.lam1_M_tau = cplx(D.lam1_M_tau_re(k), D.lam1_M_tau_im(k), false);
+        end
     end
     R.dense = [dense{:}];
 end
@@ -162,6 +178,10 @@ R.ref = struct('lam0', cplx(Q.scalars(1), Q.scalars(2), false), 'r0', cplx(Q.r0_
     'coh', Q.scalars(4), 'cond', Q.scalars(5), 'p_type', Q.p_type, 'target', G.ref_target, ...
     'target_value', target_value, 'R_struct', Q.scalars(6), 'bulk_ratio', Q.scalars(7), 're_ratio', Q.scalars(8), ...
     'is_rightmost', logical(Q.scalars(9)), 'ev_W', cplx(Q.ev_W_re, Q.ev_W_im, true));
+if per_neuron
+    R.ref.ev_W_tau = cplx(Q.ev_W_tau_re, Q.ev_W_tau_im, true);
+    R.ref.lam0_tau = cplx(Q.lam0_tau_re, Q.lam0_tau_im, true);
+end
 
 if isfield(G, 'mode')
     M = G.mode;
@@ -169,10 +189,13 @@ if isfield(G, 'mode')
         'lam_right', cplx(M.lam_right_re, M.lam_right_im, true), 'lam_pred', cplx(M.lam_pred_re, M.lam_pred_im, false), ...
         'd_rms', M.d_rms, 'd_mean', M.d_mean, 'gain_w', M.gain_w, 'gain_ratio', M.gain_ratio, ...
         'shift_obs', cplx(M.shift_obs_re, M.shift_obs_im, false), 'shift_pred', cplx(M.shift_pred_re, M.shift_pred_im, false), ...
-        'on_top', M.on_top, 'on_rest', M.on_rest, 'gain_top', M.gain_top, 'gain_rest', M.gain_rest, 't', M.t);
+        'on_top', M.on_top, 'on_rest', M.on_rest, 'gain_top', M.gain_top, 'gain_rest', M.gain_rest);
+    if per_neuron; R.mode.lam_tau = cplx(M.lam_tau_re, M.lam_tau_im, true); end
+    R.mode.t = M.t;
 else
     R.mode = struct('t', zeros(1, 0));
 end
+if per_neuron; R.tau_d_vector = G.tau_d_vector(:); end
 R.seconds = struct('sim', G.seconds(1), 'fast', G.seconds(2), 'null', G.seconds(3), 'full', G.seconds(4), ...
     'dense', G.seconds(5));
 end

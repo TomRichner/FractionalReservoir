@@ -88,6 +88,12 @@ for k = 1:numel(names)
     r.R_eff_example = g.R_eff_example;
     r.k_example = g.k_example;
     r.seconds = g.seconds;
+    if isfield(g, 'ev_example_tau_re')
+        % A run with a dendritic time constant per neuron: the rate spectrum
+        % of the same state (eigdens_run_measures; item 2).
+        r.ev_example_tau = g.ev_example_tau_re;
+        if any(g.ev_example_tau_im); r.ev_example_tau = complex(g.ev_example_tau_re, g.ev_example_tau_im); end
+    end
     rows{k} = r;
 end
 runs = [rows{:}];

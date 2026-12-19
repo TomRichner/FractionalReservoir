@@ -155,6 +155,12 @@ for k = 1:numel(names)
     end
     r.seconds = struct('curves', A.seconds(1), 'plane', A.seconds(2), 'exact', A.seconds(3), 'single', A.seconds(4), ...
         'all', A.seconds(5));
+    if isfield(D, 'R_loop_both')
+        % A dendritic time constant per neuron: the loop gain (fresp_run_one, item 9).
+        r.R_loop = struct('both', D.R_loop_both, 'sfa', D.R_loop_sfa, 'std', D.R_loop_std);
+        r.K_loop = permute(complex(D.K_loop_re, D.K_loop_im), [3 2 1]);
+        r.tau_d_vector = D.tau_d_vector(:);
+    end
     rows{k} = r;
 end
 runs = [rows{:}];

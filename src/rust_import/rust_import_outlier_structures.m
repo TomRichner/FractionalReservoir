@@ -117,6 +117,8 @@ settings.preset_name = root.preset_name;
 settings.run_mode = root.fracres_mode;
 settings.full_networks = rust_import_text_list(root.full_networks);
 settings.full_window_s = root.full_window_s;
+% A dendritic time constant per neuron: the plan's setting, only with it.
+if isfield(root, 'tau_d_spread'); settings.tau_d_spread = reshape(root.tau_d_spread, 1, []); end
 save(fullfile(out_dir, 'ostruct_index.mat'), 'runs_table', 'checks', 'settings', 'networks');
 
 %% The runs that were made, and their index

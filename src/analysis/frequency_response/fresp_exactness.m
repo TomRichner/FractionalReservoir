@@ -62,9 +62,11 @@ function E = fresp_exactness(S, params, ws, opts)
 % frequency response with a spread is implemented right: sigma reads
 % rounding. One kind of eigenvalue is a root of det(I + z T) and not of the
 % condition: z = -1/tau_j of a neuron j with zero gain (its column of
-% M(z) is zero, its own leak). There sigma is rounding too, and eigd is
-% about 1 (the eigenvalue 0 of the zero column), where with one tau_d it is
-% Inf (division by 1 + tau_d z = 0).
+% M(z) is zero, its own leak). There sigma is rounding too, and eigd is NaN
+% (any |1 + z tau_j| below 1e-8: (I + z T)^-1 does not exist; computed, it
+% came out as about 1 from the zero column, or as NaN where the eigenvalue
+% routine returns -1/tau_j exactly, as the crate's does; with one tau_d the
+% same eigenvalue divides by 1 + tau_d z = 0).
 %
 % See also: fresp_gain, fresp_schur, fresp_matrix, fresp_run_one
 
@@ -117,7 +119,11 @@ for q = 1:m
         target = 1 + zq .* ws.tau;                  % n x 1: the diagonal I + z T
         sv = svd(Mz - diag(target));
         sigma(q) = sv(end) / norm(Mz);
-        eigd(q) = min(abs(eig(Mz ./ target.') - 1));
+        if min(abs(target)) < 1e-8
+            eigd(q) = NaN;                            % a root of det(I + z T): (I + z T)^-1 does not exist
+        else
+            eigd(q) = min(abs(eig(Mz ./ target.') - 1));
+        end
     else
         target = 1 + tau_d * zq;
         sv = svd(Mz - target * I);

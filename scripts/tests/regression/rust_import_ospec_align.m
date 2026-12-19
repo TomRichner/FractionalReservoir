@@ -123,6 +123,20 @@ if isequal(size(ref.null), size(new.null))
         end
     end
 end
+% A dendritic time constant per neuron (ospec_run's rate spectra, the _tau twins): sets as the others.
+if isfield(ref.cal, 'ev_M_tau') && isfield(new.cal, 'ev_M_tau')
+    [new.cal.ev_M_tau, note] = columns(ref.cal.ev_M_tau, new.cal.ev_M_tau, note);
+end
+if isfield(ref.ref, 'ev_W_tau') && isfield(new.ref, 'ev_W_tau')
+    [new.ref.ev_W_tau, note] = columns(ref.ref.ev_W_tau, new.ref.ev_W_tau, note);
+end
+if isfield(ref.null, 'ev_null_tau') && isfield(new.null, 'ev_null_tau') && isequal(size(ref.null), size(new.null))
+    for k = 1:numel(ref.null)
+        for f = {'ev_M_tau', 'ev_null_tau'}
+            [new.null(k).(f{1}), note] = columns(ref.null(k).(f{1}), new.null(k).(f{1}), note);
+        end
+    end
+end
 if isstruct(ref.dense) && isstruct(new.dense) && isequal(size(ref.dense), size(new.dense))
     for k = 1:numel(ref.dense)
         a = ref.dense(k).lam; b = new.dense(k).lam;
@@ -162,8 +176,8 @@ if isstruct(ref.dense) && isstruct(new.dense) && isequal(size(ref.dense), size(n
         end
         if isfield(ref.dense, 'mode_lam_M') && isfield(new.dense, 'mode_lam_M') && ...
                 abs(ref.dense(k).mode_lam_M) <= ZERO_CLUSTER && abs(new.dense(k).mode_lam_M) <= ZERO_CLUSTER
-            for f = {'mode_ov_M', 'mode_cont', 'mode_cont_ov', 'mode_cont_xfrac'}
-                new.dense(k).(f{1}) = ref.dense(k).(f{1});
+            for f = {'mode_ov_M', 'mode_cont', 'mode_cont_ov', 'mode_cont_xfrac', 'mode_lam_M_tau'}
+                if isfield(ref.dense, f{1}) && isfield(new.dense, f{1}); new.dense(k).(f{1}) = ref.dense(k).(f{1}); end
             end
             note.undefined_vectors = note.undefined_vectors + 1;
         end
@@ -242,6 +256,10 @@ if isfield(ref.mode, 'lam') && isfield(new.mode, 'lam') && isequal(size(ref.mode
         isequal(size(ref.mode.ov), size(new.mode.ov))
     sunk = abs(ref.mode.lam) <= ZERO_CLUSTER & abs(new.mode.lam) <= ZERO_CLUSTER;
     new.mode.ov(sunk) = ref.mode.ov(sunk);
+    % With a time constant per neuron the mode's rate is matched to M's chosen vector, undefined there too.
+    if isfield(ref.mode, 'lam_tau') && isfield(new.mode, 'lam_tau') && isequal(size(ref.mode.lam_tau), size(new.mode.lam_tau))
+        new.mode.lam_tau(sunk) = ref.mode.lam_tau(sunk);
+    end
     note.undefined_vectors = note.undefined_vectors + nnz(sunk);
 end
 for f = {'r0', 'l0'}
